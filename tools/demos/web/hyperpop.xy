@@ -1,4 +1,4 @@
-# SoundPlant demo: hyperpop, 162 BPM. Glitchy hyperpop in G# minor: 8-bit quantizer, wavetable leads, music-box break, +2st rave finale.
+# SoundPlant demo: hyperpop, 162 BPM. Glitchy hyperpop banger in G# minor: 8-bit wavetable lead, supersaws, music-box break, +2 st finale.
 bpm 162
 knob 9 e1 0
 knob 9 e2 8
@@ -7,38 +7,38 @@ knob 9 e3 1
 # ---- the sounds
 knob 1 d1.model 11
 knob 1 d1.k1 74
-knob 1 d1.k2 66
+knob 1 d1.k2 64
 knob 1 d1.k3 96
-knob 1 d1.volume 84
+knob 1 d1.volume 86
 knob 1 d2.model 20
 knob 1 d2.k1 78
-knob 1 d2.k2 62
-knob 1 d2.volume 80
-knob 1 d2.send2 32
+knob 1 d2.k2 60
+knob 1 d2.volume 82
+knob 1 d2.send2 30
 knob 1 d3.model 13
 knob 1 d3.k1 112
-knob 1 d3.k2 24
+knob 1 d3.k2 22
 knob 1 d3.volume 62
 knob 1 d4.model 13
 knob 1 d4.k1 108
-knob 1 d4.k2 62
+knob 1 d4.k2 60
 knob 1 d4.volume 58
 knob 1 d5.model 14
 knob 1 d5.k1 80
 knob 1 d5.volume 82
-knob 1 d5.send2 38
+knob 1 d5.send2 36
 knob 1 d6.model 19
 knob 1 d6.k1 72
 knob 1 d6.volume 66
 knob 1 d6.send1 28
-knob 1 level 82
+knob 1 level 84
 preset 2 trap_808 flora
 param 2 oct 2
 knob 2 brain 2
 knob 2 ltype pump
 knob 2 lspeed track_1
-knob 2 lamt 46
-knob 2 level 92
+knob 2 lamt 44
+knob 2 level 94
 preset 3 supersaw flora
 param 3 oct 2
 knob 3 brain 2
@@ -46,7 +46,7 @@ knob 3 e4 2
 knob 3 r 28
 knob 3 ltype pump
 knob 3 lspeed track_1
-knob 3 lamt 58
+knob 3 lamt 56
 knob 3 pan 36
 knob 3 send2 36
 knob 3 level 80
@@ -55,17 +55,17 @@ param 4 oct 2
 knob 4 brain 2
 knob 4 o2wave chip
 knob 4 o2shape 112
-knob 4 x2 56
+knob 4 x2 48
 knob 4 vmode poly
 knob 4 pan 68
 knob 4 send1 26
 knob 4 send2 28
-knob 4 level 84
+knob 4 level 86
 preset 5 sid_arp flora
 param 5 oct 2
 knob 5 brain 2
 knob 5 pan 96
-knob 5 send1 30
+knob 5 send1 28
 knob 5 level 76
 preset 6 8bit_bell flora
 param 6 oct 2
@@ -73,33 +73,34 @@ knob 6 brain 2
 knob 6 pan 42
 knob 6 send1 36
 knob 6 send2 48
-knob 6 level 82
+knob 6 level 102
 preset 7 vocal_pad flora
 param 7 oct 2
 knob 7 brain 2
+knob 7 a 12
 knob 7 pan 26
 knob 7 send2 48
-knob 7 level 72
+knob 7 level 96
 preset 8 chip_noise flora
 param 8 oct 2
 knob 8 brain no
 knob 8 pan 86
-knob 8 send1 34
+knob 8 send1 32
 knob 8 level 68
 knob 11 engine delay
 knob 11 e1 108
-knob 11 e3 48
-knob 11 e4 72
+knob 11 e3 46
+knob 11 e4 74
 knob 12 engine shimmer
 knob 12 e2 74
 knob 12 e3 70
 mst lo 62
 mst hi 68
-mst comp 54
-mst pump 30
+mst comp 44
+mst pump 26
 mst pumpby kick
-mst release 66
-mst level 82
+mst release 62
+mst level 116
 groove swing
 
 # ---- patterns
@@ -114,7 +115,8 @@ hits 1 2 1 X...X...X...X...X...X...X...X...X...X...X...X...X...X...X...X...
 hits 1 2 5 ....X.......X.......X.......X.......X.......X.......X.......X...
 hits 1 2 2 ....o.......o.......o.......o.......o.......o.......o.......o.x.
 hits 1 2 4 ..o...o...o...o...o...o...o...o...o...o...o...o...o...o...o...o.
-hits 1 2 6 ..............x...............................x.................
+pat 1 3 64 1 50
+hits 1 3 2 ....x.......x...x...x...x...x...x.x.x.x.x.x.x.x.12345678........
 pat 2 1 64 1 60
 notes 2 1 1 4 126 32
 notes 2 1 7 3 118 44
@@ -132,6 +134,39 @@ notes 2 1 49 4 126 30
 notes 2 1 55 3 118 42
 notes 2 1 59 4 122 30
 notes 2 1 63 2 116 37
+pat 2 2 64 1 55
+notes 2 2 1 1.5 127 32
+notes 2 2 3 1.5 120 44
+notes 2 2 5 1.5 124 32
+notes 2 2 7 1.5 122 44
+notes 2 2 9 1.5 126 32
+notes 2 2 11 1.5 120 44
+notes 2 2 13 1.5 124 39
+notes 2 2 15 1.5 124 44
+notes 2 2 17 1.5 127 28
+notes 2 2 19 1.5 120 40
+notes 2 2 21 1.5 124 28
+notes 2 2 23 1.5 122 40
+notes 2 2 25 1.5 126 28
+notes 2 2 27 1.5 120 40
+notes 2 2 29 1.5 124 35
+notes 2 2 31 1.5 124 40
+notes 2 2 33 1.5 127 35
+notes 2 2 35 1.5 120 47
+notes 2 2 37 1.5 124 35
+notes 2 2 39 1.5 122 47
+notes 2 2 41 1.5 126 35
+notes 2 2 43 1.5 120 47
+notes 2 2 45 1.5 124 42
+notes 2 2 47 1.5 124 47
+notes 2 2 49 1.5 127 30
+notes 2 2 51 1.5 120 42
+notes 2 2 53 1.5 124 30
+notes 2 2 55 1.5 122 42
+notes 2 2 57 1.5 126 30
+notes 2 2 59 1.5 120 42
+notes 2 2 61 1.5 124 37
+notes 2 2 63 1.5 124 42
 pat 3 1 64 1 60
 notes 3 1 1 4 92 56 59 63
 notes 3 1 7 4 92 56 59 63
@@ -145,13 +180,18 @@ notes 3 1 43 4 92 59 63 66
 notes 3 1 49 4 92 54 58 61
 notes 3 1 55 4 92 54 58 61
 notes 3 1 59 4 92 54 58 61
+pat 3 2 64 1 85
+notes 3 2 1 14 94 56 59 63
+notes 3 2 17 14 94 52 56 59
+notes 3 2 33 14 94 59 63 66
+notes 3 2 49 14 94 54 58 61
 pat 4 1 64 1 50
 notes 4 1 1 2 114 80
 notes 4 1 3 1.5 106 83
 notes 4 1 5 2 118 87
 notes 4 1 8 2 112 85
 notes 4 1 11 2 116 83
-notes 4 1 14 2 110 82
+notes 4 1 14 2 110 80
 notes 4 1 17 2 116 80
 notes 4 1 19 1.5 108 83
 notes 4 1 21 2 118 88
@@ -169,82 +209,134 @@ notes 4 1 53 2 120 90
 notes 4 1 56 2 114 87
 notes 4 1 59 4 118 85
 pat 4 2 64 1 50
-notes 4 2 1 2 114 80 77
+notes 4 2 1 2 114 80 75
 notes 4 2 3 1.5 106 83 80
-notes 4 2 5 2 118 87 84
-notes 4 2 8 2 112 85 82
+notes 4 2 5 2 118 87 83
+notes 4 2 8 2 112 85 80
 notes 4 2 11 2 116 83 80
-notes 4 2 14 2 110 82 79
-notes 4 2 17 2 116 80 77
+notes 4 2 14 2 110 80 75
+notes 4 2 17 2 116 80 76
 notes 4 2 19 1.5 108 83 80
-notes 4 2 21 2 118 88 85
-notes 4 2 24 2 112 87 84
+notes 4 2 21 2 118 88 83
+notes 4 2 24 2 112 87 83
 notes 4 2 27 4 116 83 80
 notes 4 2 33 2 116 78 75
-notes 4 2 35 1.5 108 83 80
-notes 4 2 37 2 120 87 84
+notes 4 2 35 1.5 108 83 78
+notes 4 2 37 2 120 87 83
 notes 4 2 40 2 114 90 87
-notes 4 2 43 2 116 87 84
-notes 4 2 46 2 110 85 82
-notes 4 2 49 2 116 82 79
+notes 4 2 43 2 116 87 83
+notes 4 2 46 2 110 85 78
+notes 4 2 49 2 116 82 78
 notes 4 2 51 1.5 108 85 82
-notes 4 2 53 2 120 90 87
-notes 4 2 56 2 114 87 84
+notes 4 2 53 2 120 90 85
+notes 4 2 56 2 114 87 82
 notes 4 2 59 4 118 85 82
+pat 4 3 64 1 50
+notes 4 3 1 2 116 87 83
+notes 4 3 4 1.5 108 85 80
+notes 4 3 7 2 120 83 80
+notes 4 3 11 2 112 80 75
+notes 4 3 14 2 116 83 80
+notes 4 3 17 2 118 88 83
+notes 4 3 20 1.5 110 87 83
+notes 4 3 23 2 120 83 80
+notes 4 3 27 4 116 80 76
+notes 4 3 33 2 118 90 87
+notes 4 3 36 1.5 110 87 83
+notes 4 3 39 2 122 83 78
+notes 4 3 43 2 114 85 78
+notes 4 3 46 2 118 87 83
+notes 4 3 49 2 120 85 82
+notes 4 3 52 1.5 112 82 78
+notes 4 3 55 2 120 78 73
+notes 4 3 59 4 122 82 78
 pat 5 1 64 1 40
-notes 5 1 1 0.8 98 68
-notes 5 1 3 0.8 80 71
-notes 5 1 5 0.8 98 75
-notes 5 1 7 0.8 80 80
-notes 5 1 9 0.8 98 75
-notes 5 1 11 0.8 80 71
-notes 5 1 13 0.8 98 80
-notes 5 1 15 0.8 80 75
-notes 5 1 17 0.8 98 64
-notes 5 1 19 0.8 80 68
-notes 5 1 21 0.8 98 71
-notes 5 1 23 0.8 80 76
-notes 5 1 25 0.8 98 71
-notes 5 1 27 0.8 80 68
-notes 5 1 29 0.8 98 76
-notes 5 1 31 0.8 80 71
-notes 5 1 33 0.8 98 71
-notes 5 1 35 0.8 80 75
-notes 5 1 37 0.8 98 78
-notes 5 1 39 0.8 80 83
-notes 5 1 41 0.8 98 78
-notes 5 1 43 0.8 80 75
-notes 5 1 45 0.8 98 83
-notes 5 1 47 0.8 80 78
-notes 5 1 49 0.8 98 66
-notes 5 1 51 0.8 80 70
-notes 5 1 53 0.8 98 73
-notes 5 1 55 0.8 80 78
-notes 5 1 57 0.8 98 73
-notes 5 1 59 0.8 80 70
-notes 5 1 61 0.8 98 78
-notes 5 1 63 0.8 80 73
-pat 6 1 64 1 50
-notes 6 1 1 3 98 80
-notes 6 1 5 3 92 83
-notes 6 1 9 4 102 87
-notes 6 1 13 3 94 83
-notes 6 1 17 3 98 76
-notes 6 1 21 3 92 80
-notes 6 1 25 4 102 83
-notes 6 1 29 3 94 80
-notes 6 1 33 3 98 83
-notes 6 1 37 3 92 87
-notes 6 1 41 4 104 90
-notes 6 1 45 3 94 87
-notes 6 1 49 4 100 85
-notes 6 1 53 4 94 82
-notes 6 1 57 6 102 78
+notes 5 1 1 0.8 96 68
+notes 5 1 3 0.8 78 71
+notes 5 1 5 0.8 96 75
+notes 5 1 7 0.8 78 80
+notes 5 1 9 0.8 96 75
+notes 5 1 11 0.8 78 71
+notes 5 1 13 0.8 96 80
+notes 5 1 15 0.8 78 75
+notes 5 1 17 0.8 96 64
+notes 5 1 19 0.8 78 68
+notes 5 1 21 0.8 96 71
+notes 5 1 23 0.8 78 76
+notes 5 1 25 0.8 96 71
+notes 5 1 27 0.8 78 68
+notes 5 1 29 0.8 96 76
+notes 5 1 31 0.8 78 71
+notes 5 1 33 0.8 96 71
+notes 5 1 35 0.8 78 75
+notes 5 1 37 0.8 96 78
+notes 5 1 39 0.8 78 83
+notes 5 1 41 0.8 96 78
+notes 5 1 43 0.8 78 75
+notes 5 1 45 0.8 96 83
+notes 5 1 47 0.8 78 78
+notes 5 1 49 0.8 96 66
+notes 5 1 51 0.8 78 70
+notes 5 1 53 0.8 96 73
+notes 5 1 55 0.8 78 78
+notes 5 1 57 0.8 96 73
+notes 5 1 59 0.8 78 70
+notes 5 1 61 0.8 96 78
+notes 5 1 63 0.8 78 73
+pat 5 2 64 1 40
+notes 5 2 1 0.8 98 80
+notes 5 2 3 0.8 80 75
+notes 5 2 5 0.8 98 71
+notes 5 2 7 0.8 80 68
+notes 5 2 9 0.8 98 71
+notes 5 2 11 0.8 80 75
+notes 5 2 13 0.8 98 68
+notes 5 2 15 0.8 80 71
+notes 5 2 17 0.8 98 76
+notes 5 2 19 0.8 80 71
+notes 5 2 21 0.8 98 68
+notes 5 2 23 0.8 80 64
+notes 5 2 25 0.8 98 68
+notes 5 2 27 0.8 80 71
+notes 5 2 29 0.8 98 64
+notes 5 2 31 0.8 80 68
+notes 5 2 33 0.8 98 83
+notes 5 2 35 0.8 80 78
+notes 5 2 37 0.8 98 75
+notes 5 2 39 0.8 80 71
+notes 5 2 41 0.8 98 75
+notes 5 2 43 0.8 80 78
+notes 5 2 45 0.8 98 71
+notes 5 2 47 0.8 80 75
+notes 5 2 49 0.8 98 78
+notes 5 2 51 0.8 80 73
+notes 5 2 53 0.8 98 70
+notes 5 2 55 0.8 80 66
+notes 5 2 57 0.8 98 70
+notes 5 2 59 0.8 80 73
+notes 5 2 61 0.8 98 66
+notes 5 2 63 0.8 80 70
+pat 6 1 64 1 55
+notes 6 1 1 3 100 80
+notes 6 1 5 3 94 83
+notes 6 1 9 4 104 87
+notes 6 1 13 3 96 83
+notes 6 1 17 3 100 76
+notes 6 1 21 3 94 80
+notes 6 1 25 4 104 83
+notes 6 1 29 3 96 80
+notes 6 1 33 3 100 83
+notes 6 1 37 3 94 87
+notes 6 1 41 4 106 90
+notes 6 1 45 3 96 87
+notes 6 1 49 4 102 85
+notes 6 1 53 4 96 82
+notes 6 1 57 6 104 78
 pat 7 1 64 1 85
-notes 7 1 1 15 82 56 59 63
-notes 7 1 17 15 82 52 56 59
-notes 7 1 33 15 82 59 63 66
-notes 7 1 49 15 82 54 58 61
+notes 7 1 1 14 80 56 59 63
+notes 7 1 17 14 80 52 56 59
+notes 7 1 33 14 80 59 63 66
+notes 7 1 49 14 80 54 58 61
 pat 8 1 64 1 40
 notes 8 1 15 1 96 80
 notes 8 1 16 1 104 87
@@ -268,24 +360,24 @@ scenemute 1 xxxx..x...
 # verse: bouncy 808 + quantized wavetable hook + SID arp
 scenedef 2 1 1 1 1 1 1 1 1 1 2
 scenemute 2 ..x..xx...
-# drop 1: 162 BPM rave supersaw + quantized lead!
-scenedef 3 2 1 1 1 1 1 1 1 1 1
-scenemute 3 .....x.x..
-# drop 1B: lead harmonized in thirds + 1-beat mute
-scenedef 4 2 1 1 2 1 1 1 1 1 3
-scenemute 4 .....x....
-# surprise: fragile music-box + vocal pad lullaby break
+# DROP 1A: 162 BPM rave supersaw + octave 808 + quantized lead!
+scenedef 3 2 2 1 1 1 1 1 1 1 1
+scenemute 3 .....xx...
+# DROP 1B: huge supersaw wall + lead in diatonic thirds + dead stop
+scenedef 4 2 2 2 2 2 1 1 1 1 3
+scenemute 4 .....xx...
+# SURPRISE: fragile music-box + vocal pad lullaby break
 scenedef 5 1 1 1 1 1 1 1 1 1 1
 scenemute 5 xxxxx..x..
-# build: supersaw + SID arp + glitch riser
-scenedef 6 1 1 1 1 1 1 1 1 1 2
-scenemute 6 xx..x.....
-# drop 2: full hyperpop overload!
-scenedef 7 2 1 1 2 1 1 1 1 1 1
+# build: glitch snare riser + supersaw + descending SID arp
+scenedef 6 3 1 2 1 2 1 1 1 1 2
+scenemute 6 .x..x.x...
+# DROP 2: soaring answer hook B + full hyperpop overload!
+scenedef 7 2 2 2 3 2 1 1 1 1 1
 scenemute 7 ......x...
-# chaotic +2 st pitched-up rave finale!
+# CHAOTIC +2 st pitched-up rave finale!
 knob 9 e3 9
-scenedef 8 2 1 1 2 1 1 1 1 2 2
+scenedef 8 2 2 2 3 2 1 1 1 2 2
 scenemute 8 ......x...
 knob 9 e3 1
 # outro: music-box ballad fade

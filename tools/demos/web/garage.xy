@@ -1,4 +1,4 @@
-# SoundPlant demo: garage, 132 BPM. Swung 2-step UK garage in C minor: FM donk bass, chopped Rhodes, grain cloud, speed-garage switch.
+# SoundPlant demo: garage, 132 BPM. Swung 2-step UK garage banger in C minor: FM donk bass, Rhodes, ecstasy break, 4x4 switch.
 bpm 132
 knob 9 e1 0
 knob 9 e2 0
@@ -9,12 +9,12 @@ knob 1 d1.model 21
 knob 1 d1.k1 48
 knob 1 d1.k2 36
 knob 1 d1.k3 54
-knob 1 d1.volume 86
+knob 1 d1.volume 88
 knob 1 d2.model 12
 knob 1 d2.k1 88
 knob 1 d2.k2 30
 knob 1 d2.k3 82
-knob 1 d2.volume 80
+knob 1 d2.volume 82
 knob 1 d2.send2 20
 knob 1 d3.model 26
 knob 1 d3.k1 72
@@ -26,7 +26,7 @@ knob 1 d4.k2 54
 knob 1 d4.volume 56
 knob 1 d5.model 14
 knob 1 d5.k1 80
-knob 1 d5.volume 72
+knob 1 d5.volume 74
 knob 1 d5.send2 24
 knob 1 d6.model 16
 knob 1 d6.k1 88
@@ -34,7 +34,7 @@ knob 1 d6.volume 64
 knob 1 d6.send1 24
 knob 1 d7.model 4
 knob 1 d7.volume 56
-knob 1 level 84
+knob 1 level 86
 preset 2 fm_donk flora
 param 2 oct 2
 knob 2 brain 2
@@ -42,7 +42,7 @@ knob 2 vmode legato
 knob 2 porta 22
 knob 2 ltype pump
 knob 2 lspeed track_1
-knob 2 lamt 38
+knob 2 lamt 36
 knob 2 level 94
 preset 3 organ flora
 param 3 oct 2
@@ -58,18 +58,18 @@ knob 4 ctype off
 knob 4 pan 86
 knob 4 send1 24
 knob 4 send2 36
-knob 4 level 84
+knob 4 level 86
 preset 5 break_16 flora
 param 5 oct 2
 knob 5 brain no
 knob 5 e2 15
-knob 5 level 72
+knob 5 level 74
 knob 5 send2 12
 preset 6 grain_cloud flora
 param 6 oct 2
 knob 6 brain 2
 knob 6 pan 42
-knob 6 send2 54
+knob 6 send2 52
 knob 6 level 70
 preset 7 vocal_pad flora
 param 7 oct 2
@@ -79,30 +79,30 @@ knob 7 d 44
 knob 7 s 0
 knob 7 r 24
 knob 7 pan 74
-knob 7 send1 38
+knob 7 send1 36
 knob 7 send2 36
-knob 7 level 84
+knob 7 level 86
 preset 8 marimba flora
 param 8 oct 2
 knob 8 brain 2
 knob 8 pan 26
-knob 8 send1 30
+knob 8 send1 28
 knob 8 send2 28
-knob 8 level 76
+knob 8 level 78
 knob 11 engine delay
 knob 11 e1 108
-knob 11 e3 48
-knob 11 e4 64
+knob 11 e3 46
+knob 11 e4 66
 knob 12 engine lush
 knob 12 e2 72
-knob 12 e3 62
+knob 12 e3 64
 mst lo 64
-mst hi 64
-mst comp 52
-mst pump 24
+mst hi 66
+mst comp 44
+mst pump 22
 mst pumpby kick
-mst release 66
-mst level 84
+mst release 62
+mst level 116
 groove swing
 
 # ---- patterns
@@ -111,67 +111,69 @@ hits 1 1 1 X.........x.....X.........x..g..X.........x.....X.....x.........
 hits 1 1 2 ....X.......X.......X.......X.......X.......X.......X.......X...
 hits 1 1 6 .......g.......g.......g.......g.......g.......g.......g....x...
 hits 1 1 3 ..x.g.x...x.g.x...x.g.x...x.g.xx..x.g.x...x.g.x...x.g.x...x.g.x.
-hits 1 1 4 ..............o...............................o.................
 hits 1 1 7 g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.
 pat 1 2 64 1 50 14
 hits 1 2 1 X...X...X...X...X...X...X...X...X...X...X...X...X...X...X...X...
 hits 1 2 5 ....X.......X.......X.......X.......X.......X.......X.......X...
 hits 1 2 3 ..x.g.x...x.g.x...x.g.x...x.g.x...x.g.x...x.g.x...x.g.x...x.g.x.
 hits 1 2 4 ..o...o...o...o...o...o...o...o...o...o...o...o...o...o...o...o.
+pat 1 3 64 1 50 14
+hits 1 3 6 .......g.......g.......g.......g.......g.......g.......g....x...
+hits 1 3 7 g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.
 pat 2 1 64 1 55 14
-notes 2 1 1 2 126 36
-notes 2 1 4 1.5 120 48
-notes 2 1 7 2 122 43
-notes 2 1 11 2 124 36
-notes 2 1 14 1.5 118 39
-notes 2 1 17 2 126 32
-notes 2 1 20 1.5 120 44
-notes 2 1 23 2 122 39
-notes 2 1 27 2 124 32
-notes 2 1 30 1.5 118 35
-notes 2 1 33 2 126 29
-notes 2 1 36 1.5 120 41
-notes 2 1 39 2 122 36
-notes 2 1 43 2 124 29
-notes 2 1 46 1.5 118 32
-notes 2 1 49 2 126 31
-notes 2 1 52 1.5 120 43
-notes 2 1 55 2 122 38
-notes 2 1 59 2 124 31
-notes 2 1 62 1.5 118 34
+notes 2 1 1 2 124 36
+notes 2 1 4 1.5 118 48
+notes 2 1 7 2 120 43
+notes 2 1 11 2 122 36
+notes 2 1 14 1.5 116 39
+notes 2 1 17 2 124 32
+notes 2 1 20 1.5 118 44
+notes 2 1 23 2 120 39
+notes 2 1 27 2 122 32
+notes 2 1 30 1.5 116 36
+notes 2 1 33 2 124 29
+notes 2 1 36 1.5 118 41
+notes 2 1 39 2 120 36
+notes 2 1 43 2 122 29
+notes 2 1 46 1.5 116 32
+notes 2 1 49 2 124 31
+notes 2 1 52 1.5 118 43
+notes 2 1 55 2 120 38
+notes 2 1 59 2 122 31
+notes 2 1 62 1.5 116 35
 pat 2 2 64 1 55 14
-notes 2 2 1 1.5 127 36
-notes 2 2 3 1.5 120 48
-notes 2 2 5 1.5 124 43
-notes 2 2 7 1.5 122 46
-notes 2 2 9 1.5 126 36
-notes 2 2 11 1.5 122 39
-notes 2 2 13 1.5 124 43
-notes 2 2 15 1.5 124 48
-notes 2 2 17 1.5 127 32
-notes 2 2 19 1.5 120 44
-notes 2 2 21 1.5 124 39
-notes 2 2 23 1.5 122 42
-notes 2 2 25 1.5 126 32
-notes 2 2 27 1.5 122 35
-notes 2 2 29 1.5 124 39
-notes 2 2 31 1.5 124 44
-notes 2 2 33 1.5 127 29
-notes 2 2 35 1.5 120 41
-notes 2 2 37 1.5 124 36
-notes 2 2 39 1.5 122 39
-notes 2 2 41 1.5 126 29
-notes 2 2 43 1.5 122 32
-notes 2 2 45 1.5 124 36
-notes 2 2 47 1.5 124 41
-notes 2 2 49 1.5 127 31
-notes 2 2 51 1.5 120 43
-notes 2 2 53 1.5 124 38
-notes 2 2 55 1.5 122 41
-notes 2 2 57 1.5 126 31
-notes 2 2 59 1.5 122 34
-notes 2 2 61 1.5 124 38
-notes 2 2 63 1.5 124 43
+notes 2 2 1 1.5 126 36
+notes 2 2 3 1.5 118 48
+notes 2 2 5 1.5 122 43
+notes 2 2 7 1.5 120 46
+notes 2 2 9 1.5 124 36
+notes 2 2 11 1.5 120 39
+notes 2 2 13 1.5 122 43
+notes 2 2 15 1.5 122 48
+notes 2 2 17 1.5 126 32
+notes 2 2 19 1.5 118 44
+notes 2 2 21 1.5 122 39
+notes 2 2 23 1.5 120 39
+notes 2 2 25 1.5 124 32
+notes 2 2 27 1.5 120 36
+notes 2 2 29 1.5 122 39
+notes 2 2 31 1.5 122 44
+notes 2 2 33 1.5 126 29
+notes 2 2 35 1.5 118 41
+notes 2 2 37 1.5 122 36
+notes 2 2 39 1.5 120 39
+notes 2 2 41 1.5 124 29
+notes 2 2 43 1.5 120 32
+notes 2 2 45 1.5 122 36
+notes 2 2 47 1.5 122 41
+notes 2 2 49 1.5 126 31
+notes 2 2 51 1.5 118 43
+notes 2 2 53 1.5 122 38
+notes 2 2 55 1.5 120 41
+notes 2 2 57 1.5 124 31
+notes 2 2 59 1.5 120 35
+notes 2 2 61 1.5 122 38
+notes 2 2 63 1.5 122 43
 pat 3 1 64 1 45 14
 notes 3 1 3 1.5 96 60
 notes 3 1 7 1.5 96 60
@@ -189,51 +191,115 @@ notes 3 1 51 1.5 96 55
 notes 3 1 55 1.5 96 55
 notes 3 1 59 1.5 96 55
 notes 3 1 63 1.5 96 55
+pat 3 2 64 1 45 14
+notes 3 2 1 1.5 100 60
+notes 3 2 4 1.5 100 60
+notes 3 2 7 1.5 100 60
+notes 3 2 11 1.5 100 60
+notes 3 2 14 1.5 100 60
+notes 3 2 17 1.5 100 56
+notes 3 2 20 1.5 100 56
+notes 3 2 23 1.5 100 56
+notes 3 2 27 1.5 100 56
+notes 3 2 30 1.5 100 56
+notes 3 2 33 1.5 100 53
+notes 3 2 36 1.5 100 53
+notes 3 2 39 1.5 100 53
+notes 3 2 43 1.5 100 53
+notes 3 2 46 1.5 100 53
+notes 3 2 49 1.5 100 55
+notes 3 2 52 1.5 100 55
+notes 3 2 55 1.5 100 55
+notes 3 2 59 1.5 100 55
+notes 3 2 62 1.5 100 55
 pat 4 1 64 1 60 14
-notes 4 1 1 5 92 48 51 55 62
-notes 4 1 10 5 92 48 51 55 62
-notes 4 1 17 5 92 44 48 51 55
-notes 4 1 26 5 92 44 48 51 55
-notes 4 1 33 5 92 53 56 60 67
-notes 4 1 42 5 92 53 56 60 67
-notes 4 1 49 5 92 55 59 62 65
-notes 4 1 58 5 92 55 59 62 65
+notes 4 1 1 5 94 48 51 55
+notes 4 1 10 5 94 48 51 55
+notes 4 1 17 5 94 44 48 51
+notes 4 1 26 5 94 44 48 51
+notes 4 1 33 5 94 53 56 60
+notes 4 1 42 5 94 53 56 60
+notes 4 1 49 5 94 55 59 62
+notes 4 1 58 5 94 55 59 62
+pat 4 2 64 1 75 14
+notes 4 2 1 6 96 53 56 60
+notes 4 2 10 6 96 53 56 60
+notes 4 2 17 6 96 46 50 53
+notes 4 2 26 6 96 46 50 53
+notes 4 2 33 6 96 51 55 58
+notes 4 2 42 6 96 51 55 58
+notes 4 2 49 6 96 55 59 62
+notes 4 2 58 6 96 55 59 62
 pat 5 1 64 1 100 14
-notes 5 1 1 2 94 53
+notes 5 1 1 2 96 53
 notes 5 1 3 2 78 55
-notes 5 1 5 2 94 57
+notes 5 1 5 2 96 57
 notes 5 1 7 2 78 59
-notes 5 1 9 2 94 61
+notes 5 1 9 2 96 61
 notes 5 1 11 2 78 63
-notes 5 1 13 2 94 65
+notes 5 1 13 2 96 65
 notes 5 1 15 2 78 67
-notes 5 1 17 2 94 53
+notes 5 1 17 2 96 53
 notes 5 1 19 2 78 55
-notes 5 1 21 2 94 57
+notes 5 1 21 2 96 57
 notes 5 1 23 2 78 59
-notes 5 1 25 2 94 61
+notes 5 1 25 2 96 61
 notes 5 1 27 2 78 63
-notes 5 1 29 2 94 65
+notes 5 1 29 2 96 65
 notes 5 1 31 2 78 67
-notes 5 1 33 2 94 53
+notes 5 1 33 2 96 53
 notes 5 1 35 2 78 55
-notes 5 1 37 2 94 57
+notes 5 1 37 2 96 57
 notes 5 1 39 2 78 59
-notes 5 1 41 2 94 61
+notes 5 1 41 2 96 61
 notes 5 1 43 2 78 63
-notes 5 1 45 2 94 65
+notes 5 1 45 2 96 65
 notes 5 1 47 2 78 67
-notes 5 1 49 2 94 53
+notes 5 1 49 2 96 53
 notes 5 1 51 2 78 55
-notes 5 1 53 2 94 57
+notes 5 1 53 2 96 57
 notes 5 1 55 2 78 59
-notes 5 1 57 2 94 61
+notes 5 1 57 2 96 61
 notes 5 1 59 2 78 63
-notes 5 1 61 2 94 65
+notes 5 1 61 2 96 65
 notes 5 1 63 2 78 67
+pat 5 2 64 1 100 14
+notes 5 2 1 2 98 53
+notes 5 2 3 2 80 55
+notes 5 2 5 2 98 57
+notes 5 2 7 2 80 57
+notes 5 2 9 2 98 61
+notes 5 2 11 2 80 63
+notes 5 2 13 2 98 65
+notes 5 2 15 2 80 67
+notes 5 2 17 2 98 53
+notes 5 2 19 2 80 55
+notes 5 2 21 2 98 57
+notes 5 2 23 2 80 57
+notes 5 2 25 2 98 61
+notes 5 2 27 2 80 63
+notes 5 2 29 2 98 65
+notes 5 2 31 2 80 67
+notes 5 2 33 2 98 53
+notes 5 2 35 2 80 55
+notes 5 2 37 2 98 57
+notes 5 2 39 2 80 57
+notes 5 2 41 2 98 61
+notes 5 2 43 2 80 63
+notes 5 2 45 2 98 65
+notes 5 2 47 2 80 67
+notes 5 2 49 2 98 57
+notes 5 2 51 2 80 59
+notes 5 2 53 2 98 57
+notes 5 2 55 2 80 59
+notes 5 2 57 2 98 61
+notes 5 2 59 2 80 63
+notes 5 2 61 2 98 65
+notes 5 2 63 2 80 57
 pat 6 1 64 1 90
 notes 6 1 1 30 86 60
-notes 6 1 33 30 86 67
+notes 6 1 33 15 86 65
+notes 6 1 49 15 86 67
 pat 7 1 64 1 45 14
 notes 7 1 1 2 108 79
 notes 7 1 4 1.5 100 75
@@ -253,23 +319,55 @@ notes 7 1 49 2 112 74
 notes 7 1 52 1.5 104 77
 notes 7 1 55 2 116 79
 notes 7 1 59 3 110 71
+pat 7 2 64 1 45 14
+notes 7 2 1 2 114 84
+notes 7 2 4 1.5 104 82
+notes 7 2 7 2 116 79
+notes 7 2 11 2 108 75
+notes 7 2 14 2 112 79
+notes 7 2 17 2 114 80
+notes 7 2 20 1.5 104 79
+notes 7 2 23 2 116 75
+notes 7 2 27 4 112 72
+notes 7 2 33 2 114 77
+notes 7 2 36 1.5 106 80
+notes 7 2 39 2 118 84
+notes 7 2 43 2 110 82
+notes 7 2 46 2 114 80
+notes 7 2 49 2 116 79
+notes 7 2 52 1.5 108 77
+notes 7 2 55 2 118 74
+notes 7 2 59 4 116 79
+pat 7 3 64 1 45 14
+notes 7 3 1 3 110 84
+notes 7 3 7 3 104 80
+notes 7 3 13 3 108 77
+notes 7 3 17 3 110 82
+notes 7 3 23 3 104 77
+notes 7 3 29 3 108 74
+notes 7 3 33 3 112 79
+notes 7 3 39 3 106 82
+notes 7 3 45 3 110 75
+notes 7 3 49 3 114 74
+notes 7 3 55 3 108 79
+notes 7 3 61 4 116 83
 pat 8 1 64 1 45 14
 notes 8 1 1 1.5 96 72
 notes 8 1 5 1.5 96 75
 notes 8 1 9 1.5 96 79
-notes 8 1 13 1.5 96 82
+notes 8 1 13 1.5 96 72
 notes 8 1 17 1.5 96 68
 notes 8 1 21 1.5 96 72
 notes 8 1 25 1.5 96 75
-notes 8 1 29 1.5 96 79
+notes 8 1 29 1.5 96 68
 notes 8 1 33 1.5 96 65
 notes 8 1 37 1.5 96 68
 notes 8 1 41 1.5 96 72
-notes 8 1 45 1.5 96 75
+notes 8 1 45 1.5 96 65
 notes 8 1 49 1.5 96 67
 notes 8 1 53 1.5 96 71
 notes 8 1 57 1.5 96 74
-notes 8 1 61 1.5 96 77
+notes 8 1 61 1.5 96 67
 pat 10 2 64 1 50
 notes 10 2 57 8 100 8
 pat 10 3 64 1 50
@@ -277,26 +375,26 @@ notes 10 3 57 4 100 5
 notes 10 3 61 4 100 2
 
 # ---- scenes & song
-# intro: Rhodes + granular cloud + vocal chop
-scenedef 1 1 1 1 1 1 1 1 1 1 1
-scenemute 1 xxx..x.x..
-# 2-step verse: swung UKG kit + FM donk + Rhodes
+# intro: skippy shaker + DX7 Rhodes + vocal chop
+scenedef 1 3 1 1 1 1 1 1 1 1 1
+scenemute 1 .xx.xx.x..
+# 2-step verse: swung UKG + FM donk + Rhodes
 scenedef 2 1 1 1 1 1 1 1 1 1 1
 scenemute 2 ..x.xx.x..
-# 2-step peak: organ skank + vocal chop + wheel-up rewind!
-scenedef 3 1 1 1 1 1 1 1 1 1 2
+# 2-step peak: organ skank + high vocal chop + wheel-up rewind!
+scenedef 3 1 1 1 1 1 1 2 1 1 2
 scenemute 3 .....x.x..
-# surprise: 4x4 SPEED GARAGE bassline switch!
-scenedef 4 2 2 1 1 1 1 1 1 1 1
+# SURPRISE: 4x4 SPEED GARAGE bassline + syncopated organ switch!
+scenedef 4 2 2 2 1 1 1 2 1 1 1
 scenemute 4 .....x....
-# soulful break: Rhodes + organ + grain cloud
-scenedef 5 1 1 1 1 1 1 1 1 1 1
-scenemute 5 xx.x.x.x..
-# final drop: 4x4 + swing break + all 8 tracks!
-scenedef 6 2 2 1 1 1 1 1 1 1 3
+# soulful break: Fm-Bb-Eb-G7 Rhodes + grain cloud + vocal chop!
+scenedef 5 3 1 1 2 1 1 3 1 1 1
+scenemute 5 xxx.x..x..
+# FINAL DROP: 4x4 + chopped ecstasy break + all 8 tracks!
+scenedef 6 2 2 2 1 2 1 2 1 1 3
 scenemute 6 ..........
-# outro: 2-step + Rhodes + vocal chop echo
-scenedef 7 1 1 1 1 1 1 1 1 1 1
+# outro: rim + Rhodes + vocal chop echo
+scenedef 7 3 1 1 1 1 1 1 1 1 1
 scenemute 7 .xx.xx.x..
 song 1:8 2:16 3:16 4:16 5:8 6:16 7:8
 songloop 0

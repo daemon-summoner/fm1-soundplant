@@ -1,4 +1,4 @@
-# SoundPlant demo: metal, 166 BPM. Melodic metalcore & alt-metal in Drop-D Phrygian: shoegaze intro, double-kick chugs, djent breakdown + 808 sub-drops, shred solo.
+# SoundPlant demo: metal, 166 BPM. Melodic metalcore & alt-metal banger in Drop-D: roaring RAT chugs, djent breakdown + 808 sub-drops, shred solo.
 bpm 166
 knob 9 e1 0
 knob 9 e2 2
@@ -12,50 +12,51 @@ knob 1 d1.k3 108
 knob 1 d1.volume 92
 knob 1 d2.model 12
 knob 1 d2.k1 78
-knob 1 d2.k2 44
+knob 1 d2.k2 42
 knob 1 d2.k3 96
-knob 1 d2.volume 88
-knob 1 d2.send2 30
+knob 1 d2.volume 90
+knob 1 d2.send2 28
 knob 1 d3.model 26
 knob 1 d3.k1 64
 knob 1 d3.k2 36
 knob 1 d3.volume 58
 knob 1 d4.model 27
 knob 1 d4.k1 56
-knob 1 d4.k2 76
+knob 1 d4.k2 74
 knob 1 d4.volume 62
 knob 1 d5.model 29
 knob 1 d5.k1 52
-knob 1 d5.k2 90
+knob 1 d5.k2 88
 knob 1 d5.volume 68
-knob 1 d5.send2 28
+knob 1 d5.send2 26
 knob 1 d6.model 19
 knob 1 d6.k1 68
-knob 1 d6.k2 72
-knob 1 d6.volume 64
-knob 1 d6.send2 26
+knob 1 d6.k2 70
+knob 1 d6.volume 66
+knob 1 d6.send2 24
 knob 1 d7.model 8
 knob 1 d7.k1 44
 knob 1 d7.volume 76
 knob 1 d8.model 28
 knob 1 d8.k1 62
 knob 1 d8.volume 56
-knob 1 level 84
+knob 1 level 86
 preset 2 trap_808 flora
 param 2 oct 2
 knob 2 brain 2
 knob 2 cut 64
-knob 2 ksync 58
+knob 2 ksync 52
 knob 2 level 94
 preset 3 metal_chug flora
 param 3 oct 2
 knob 3 brain 2
-knob 3 pan 30
-knob 3 level 88
+knob 3 cut 76
+knob 3 pan 28
+knob 3 level 100
 preset 4 power_chug flora
 param 4 oct 2
 knob 4 brain 2
-knob 4 pan 96
+knob 4 pan 98
 knob 4 level 84
 preset 5 shred_lead flora
 param 5 oct 2
@@ -70,34 +71,35 @@ knob 6 brain 2
 knob 6 pan 42
 knob 6 send1 36
 knob 6 send2 54
-knob 6 level 84
+knob 6 level 114
 preset 7 vocal_pad flora
 param 7 oct 2
 knob 7 brain 2
+knob 7 a 12
 knob 7 pan 82
-knob 7 send2 56
-knob 7 level 76
+knob 7 send2 54
+knob 7 level 94
 preset 8 dark_bell flora
 param 8 oct 2
 knob 8 brain 2
 knob 8 pan 26
 knob 8 send1 38
 knob 8 send2 52
-knob 8 level 80
+knob 8 level 90
 knob 11 engine delay
 knob 11 e1 108
-knob 11 e3 46
+knob 11 e3 44
 knob 11 e4 58
 knob 12 engine hall
-knob 12 e2 82
+knob 12 e2 80
 knob 12 e3 54
 mst lo 66
 mst hi 66
-mst comp 58
-mst pump 18
+mst comp 44
+mst pump 16
 mst pumpby kick
-mst release 66
-mst level 94
+mst release 62
+mst level 116
 groove swing
 
 # ---- patterns
@@ -155,68 +157,111 @@ pat 2 3 64 1 80
 notes 2 3 1 14 126 26
 notes 2 3 17 10 122 27
 notes 2 3 33 14 126 26
-notes 2 3 49 12 124 22
-pat 3 1 64 1 45
-notes 3 1 1 1.5 122 38
+notes 2 3 49 12 124 24
+pat 3 1 64 1 40
+notes 3 1 1 1.5 124 38
 notes 3 1 3 1.2 112 38
-notes 3 1 5 1.5 120 39
+notes 3 1 5 1.5 122 39
 notes 3 1 7 1.2 114 38
-notes 3 1 9 1.5 122 38
+notes 3 1 9 1.5 124 38
 notes 3 1 11 1.2 112 38
 notes 3 1 13 2 122 41
 notes 3 1 15 1.5 116 40
-notes 3 1 17 1.5 122 38
+notes 3 1 17 1.5 124 38
 notes 3 1 19 1.2 112 38
-notes 3 1 21 1.5 120 36
+notes 3 1 21 1.5 122 36
 notes 3 1 23 1.2 114 38
 notes 3 1 25 2 122 46
 notes 3 1 29 2 120 45
 notes 3 1 31 2 118 43
-notes 3 1 33 1.5 122 38
+notes 3 1 33 1.5 124 38
 notes 3 1 35 1.2 112 38
-notes 3 1 37 1.5 120 39
+notes 3 1 37 1.5 122 39
 notes 3 1 39 1.2 114 38
 notes 3 1 41 2 124 43
 notes 3 1 45 2 122 41
 notes 3 1 47 1.5 116 39
-notes 3 1 49 2 122 46
+notes 3 1 49 2 124 46
 notes 3 1 51 1.5 114 38
 notes 3 1 53 2 122 48
 notes 3 1 55 1.5 114 38
-notes 3 1 57 2 124 51
-notes 3 1 61 3 124 38
-pat 3 2 64 1 45
+notes 3 1 57 2 126 51
+notes 3 1 61 3 126 38
+pat 3 2 64 1 35
 notes 3 2 1 1.2 126 38
 notes 3 2 3 1.2 120 38
-notes 3 2 5 2 126 38
-notes 3 2 11 1.2 122 39
-notes 3 2 13 1.5 124 38
-notes 3 2 17 2 126 38
+notes 3 2 5 1.8 126 38
+notes 3 2 11 1.2 124 39
+notes 3 2 13 1.5 126 38
+notes 3 2 17 1.8 126 38
 notes 3 2 23 1.2 122 38
 notes 3 2 25 1.2 120 38
 notes 3 2 27 2 126 39
 notes 3 2 33 1.2 126 38
 notes 3 2 35 1.2 120 38
-notes 3 2 37 2 126 38
-notes 3 2 43 1.2 122 38
-notes 3 2 45 1.5 124 41
+notes 3 2 37 1.8 126 38
+notes 3 2 43 1.2 124 38
+notes 3 2 45 1.5 126 41
 notes 3 2 49 1.2 126 39
 notes 3 2 51 1.2 122 38
-notes 3 2 55 4 126 39
+notes 3 2 55 3 126 39
+pat 3 3 64 1 35
+notes 3 3 1 1 124 38
+notes 3 3 2 1 112 38
+notes 3 3 3 1.5 122 41
+notes 3 3 5 1 124 38
+notes 3 3 6 1 112 38
+notes 3 3 7 1.5 122 43
+notes 3 3 9 1 124 38
+notes 3 3 10 1 112 38
+notes 3 3 11 1.5 122 45
+notes 3 3 13 2 124 46
+notes 3 3 15 2 120 45
+notes 3 3 17 1 124 34
+notes 3 3 18 1 112 34
+notes 3 3 19 1.5 122 41
+notes 3 3 21 1 124 34
+notes 3 3 22 1 112 34
+notes 3 3 23 1.5 122 43
+notes 3 3 25 1 124 36
+notes 3 3 26 1 112 36
+notes 3 3 27 1.5 122 43
+notes 3 3 29 2 124 45
+notes 3 3 31 2 120 43
+notes 3 3 33 1 124 38
+notes 3 3 34 1 112 38
+notes 3 3 35 1.5 122 41
+notes 3 3 37 1 124 38
+notes 3 3 38 1 112 38
+notes 3 3 39 1.5 122 43
+notes 3 3 41 1 124 38
+notes 3 3 42 1 112 38
+notes 3 3 43 1.5 122 46
+notes 3 3 45 2 124 45
+notes 3 3 47 2 120 41
+notes 3 3 49 1 124 33
+notes 3 3 50 1 114 33
+notes 3 3 51 1.5 124 40
+notes 3 3 53 1 124 33
+notes 3 3 54 1 114 33
+notes 3 3 55 1.5 124 43
+notes 3 3 57 2 126 45
+notes 3 3 59 2 124 49
+notes 3 3 61 4 126 38
 pat 4 1 64 1 85
 notes 4 1 1 14 118 50
 notes 4 1 17 14 116 46
 notes 4 1 33 14 118 41
 notes 4 1 49 14 118 48
-pat 4 2 64 1 40
-notes 4 2 1 3 124 50
-notes 4 2 5 3 122 50
-notes 4 2 11 3 124 51
-notes 4 2 17 4 124 50
-notes 4 2 27 3 124 51
-notes 4 2 33 3 124 50
-notes 4 2 45 3 124 53
-notes 4 2 49 4 126 51
+pat 4 2 64 1 35
+notes 4 2 1 2 124 50
+notes 4 2 5 2 122 50
+notes 4 2 11 2 124 51
+notes 4 2 17 3 124 50
+notes 4 2 27 2 124 51
+notes 4 2 33 2 124 50
+notes 4 2 45 2 124 53
+notes 4 2 49 3 126 51
 pat 5 1 64 1 60
 notes 5 1 1 5 118 81
 notes 5 1 7 4 114 82
@@ -259,29 +304,42 @@ notes 5 2 57 4 124 85
 notes 5 2 61 4 126 86
 lock 5 2 1 x2 64
 lock 5 2 9 x2 72
-lock 5 2 17 x2 81
-lock 5 2 25 x2 89
-lock 5 2 33 x2 97
-lock 5 2 41 x2 105
-lock 5 2 49 x2 114
-lock 5 2 57 x2 122
-pat 6 1 64 1 60
-notes 6 1 1 2.5 104 62
-notes 6 1 5 2.5 104 69
-notes 6 1 9 2.5 104 76
-notes 6 1 13 2.5 104 77
-notes 6 1 17 2.5 104 58
-notes 6 1 21 2.5 104 65
-notes 6 1 25 2.5 104 69
-notes 6 1 29 2.5 104 76
-notes 6 1 33 2.5 104 55
-notes 6 1 37 2.5 104 62
-notes 6 1 41 2.5 104 69
-notes 6 1 45 2.5 104 70
-notes 6 1 49 2.5 104 57
-notes 6 1 53 2.5 104 64
-notes 6 1 57 2.5 104 70
-notes 6 1 61 2.5 104 73
+lock 5 2 17 x2 80
+lock 5 2 25 x2 88
+lock 5 2 33 x2 96
+lock 5 2 41 x2 104
+lock 5 2 49 x2 112
+lock 5 2 57 x2 120
+pat 5 3 64 1 60
+notes 5 3 1 5 120 86
+notes 5 3 7 4 116 84
+notes 5 3 11 5 122 81
+notes 5 3 17 5 120 82
+notes 5 3 23 4 116 81
+notes 5 3 27 6 122 77
+notes 5 3 33 5 122 89
+notes 5 3 39 4 116 88
+notes 5 3 43 5 120 84
+notes 5 3 49 5 120 88
+notes 5 3 55 4 116 86
+notes 5 3 59 6 124 84
+pat 6 1 64 1 65
+notes 6 1 1 2.5 108 62
+notes 6 1 5 2.5 108 69
+notes 6 1 9 2.5 108 77
+notes 6 1 13 2.5 108 81
+notes 6 1 17 2.5 108 58
+notes 6 1 21 2.5 108 65
+notes 6 1 25 2.5 108 74
+notes 6 1 29 2.5 108 77
+notes 6 1 33 2.5 108 53
+notes 6 1 37 2.5 108 60
+notes 6 1 41 2.5 108 69
+notes 6 1 45 2.5 108 72
+notes 6 1 49 2.5 108 48
+notes 6 1 53 2.5 108 55
+notes 6 1 57 2.5 108 64
+notes 6 1 61 2.5 108 67
 pat 7 1 64 1 85
 notes 7 1 1 14 82 50 57 65
 notes 7 1 17 14 82 46 53 62
@@ -289,35 +347,34 @@ notes 7 1 33 14 82 53 60 69
 notes 7 1 49 14 82 48 55 64
 pat 8 1 64 1 60
 notes 8 1 1 6 108 74
-notes 8 1 13 4 100 75
 notes 8 1 17 6 108 69
 notes 8 1 33 6 110 77
-notes 8 1 49 6 110 73
+notes 8 1 49 6 110 76
 pat 10 2 64 1 50
 notes 10 2 57 4 100 5
 notes 10 2 61 4 100 1
 
 # ---- scenes & song
-# intro: haunting Deftones clean guitar + choir pad + bell
+# intro: haunting Deftones clean guitar + choir + bell
 scenedef 1 1 1 1 1 1 1 1 1 1 1
 scenemute 1 xxxxx.....
-# dead-stop fill into Drop-D chug riff!
+# dead-stop drum fill into Drop-D chug riff!
 scenedef 2 4 1 1 1 1 1 1 1 1 2
 scenemute 2 .x.xx..x..
-# VERSE 1: relentless double-kick + palm-muted chugs!
+# VERSE 1: relentless double-kick + roaring RAT chugs!
 scenedef 3 1 1 1 1 1 1 1 1 1 1
 scenemute 3 ...xx.xx..
-# CHORUS 1: huge anthemic metalcore power chords + soaring lead!
+# CHORUS 1: huge anthemic metalcore power chords + lead!
 scenedef 4 2 2 1 1 1 1 1 1 1 1
 scenemute 4 ..x..x.x..
 # SURPRISE: BRUTAL HALF-TIME DJENT BREAKDOWN + 808 sub-drops!
 scenedef 5 3 3 2 2 1 1 1 1 1 2
 scenemute 5 ....xx.x..
-# SHRED SOLO: harmonic-minor high-gain guitar solo over double-kick!
-scenedef 6 1 1 1 1 2 1 1 1 1 1
+# SHRED SOLO: galloping melodeath riff + harmonic-minor RAT solo!
+scenedef 6 1 1 3 1 2 1 1 1 1 1
 scenemute 6 ...x.xxx..
-# FINAL CHORUS: anthemic metalcore peak + cathedral bells!
-scenedef 7 2 2 1 1 1 1 1 1 1 1
+# FINAL CHORUS: soaring high-register metalcore climax + bells!
+scenedef 7 2 2 1 1 3 1 1 1 1 1
 scenemute 7 ..x..x....
 # outro: shoegaze clean guitar + choir + warm bass fade
 scenedef 8 1 2 1 1 1 1 1 1 1 1

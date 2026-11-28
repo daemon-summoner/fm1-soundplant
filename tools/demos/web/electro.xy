@@ -1,4 +1,4 @@
-# SoundPlant demo: electro, 126 BPM. Crunchy Detroit/Kraftwerk electrofunk in A minor: wavefolder bass, DX7 slap, vocoder chords, ring-mod break.
+# SoundPlant demo: electro, 126 BPM. Crunchy Detroit electrofunk banger in A minor: wavefolder bass, clavinet, sync lead, ring-mod break.
 bpm 126
 knob 9 e1 0
 knob 9 e2 9
@@ -14,7 +14,7 @@ knob 1 d2.model 1
 knob 1 d2.k1 74
 knob 1 d2.k2 44
 knob 1 d2.k3 82
-knob 1 d2.volume 82
+knob 1 d2.volume 84
 knob 1 d2.send2 24
 knob 1 d3.model 2
 knob 1 d3.k1 104
@@ -38,7 +38,7 @@ knob 1 d7.volume 70
 knob 1 d8.model 8
 knob 1 d8.k1 84
 knob 1 d8.volume 68
-knob 1 level 84
+knob 1 level 86
 preset 2 fold_bass flora
 param 2 oct 2
 knob 2 brain 2
@@ -46,59 +46,71 @@ knob 2 level 94
 preset 3 clav flora
 param 3 oct 2
 knob 3 brain 2
+knob 3 ctype off
+knob 3 r 14
 knob 3 pan 36
-knob 3 send1 26
-knob 3 level 82
+knob 3 send1 24
+knob 3 level 84
 preset 4 sync_lead flora
 param 4 oct 2
 knob 4 brain 2
+knob 4 ctype off
 knob 4 pan 70
 knob 4 send1 30
 knob 4 send2 26
-knob 4 level 84
-preset 5 cond_stab flora
+knob 4 level 86
+preset 5 vocal_pad flora
 param 5 oct 2
 knob 5 brain 2
+knob 5 ctype off
+knob 5 a 0
+knob 5 d 40
+knob 5 s 14
+knob 5 r 14
 knob 5 pan 92
 knob 5 send1 32
 knob 5 send2 28
-knob 5 level 80
+knob 5 level 84
 preset 6 ring_sci flora
 param 6 oct 2
 knob 6 brain 2
+knob 6 ctype off
+knob 6 r 28
 knob 6 pan 30
-knob 6 send1 40
+knob 6 send1 38
 knob 6 send2 44
-knob 6 level 76
+knob 6 level 98
 preset 7 brass_stab flora
 param 7 oct 2
 knob 7 brain 2
-knob 7 e4 2
+knob 7 ctype off
+knob 7 e4 0
+knob 7 r 18
 knob 7 pan 84
 knob 7 send1 20
 knob 7 send2 28
-knob 7 level 82
+knob 7 level 88
 preset 8 zap flora
 param 8 oct 2
 knob 8 brain no
 knob 8 pan 24
-knob 8 send1 38
+knob 8 send1 36
 knob 8 send2 26
 knob 8 level 74
 knob 11 engine delay
 knob 11 e1 108
-knob 11 e3 46
+knob 11 e3 44
 knob 11 e4 68
 knob 12 engine plate
-knob 12 e2 68
+knob 12 e2 66
 knob 12 e3 66
 mst lo 62
 mst hi 66
-mst comp 54
-mst pump 24
+mst comp 44
+mst pump 22
 mst pumpby kick
-mst release 66
-mst level 84
+mst release 62
+mst level 116
 groove swing
 
 # ---- patterns
@@ -110,6 +122,11 @@ hits 1 1 3 x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.
 hits 1 1 6 x..x..x...x..x..x..x..x...x..x..x..x..x...x..x..x..x..x...x..x..
 hits 1 1 8 ..........................................................x.o...
 hits 1 1 7 ..............................................................x.
+pat 1 2 64 1 50
+hits 1 2 1 X.....X...X.....X.....X.........X.....X...X.....X.....X.........
+hits 1 2 6 x..x..x...x..x..x..x..x...x..x..x..x..x...x..x..x..x..x...x..x..
+pat 1 3 64 1 50
+hits 1 3 2 ....x.......x...x...x...x...x...x.x.x.x.x.x.x.x.12345678........
 pat 2 1 64 1 55
 notes 2 1 1 2 126 33
 notes 2 1 4 1.5 116 33
@@ -135,14 +152,39 @@ notes 2 1 55 2 122 40
 notes 2 1 58 1.5 118 38
 notes 2 1 59 2 122 40
 notes 2 1 62 2 120 35
-lock 2 1 1 ksync 56
-lock 2 1 9 ksync 65
-lock 2 1 17 ksync 74
-lock 2 1 25 ksync 83
+lock 2 1 1 ksync 54
+lock 2 1 9 ksync 63
+lock 2 1 17 ksync 72
+lock 2 1 25 ksync 81
 lock 2 1 33 ksync 91
 lock 2 1 41 ksync 100
 lock 2 1 49 ksync 109
 lock 2 1 57 ksync 118
+pat 2 2 64 1 55
+notes 2 2 1 1.5 127 33
+notes 2 2 3 1.5 122 45
+notes 2 2 6 1.5 124 33
+notes 2 2 9 1.5 126 40
+notes 2 2 11 1.5 124 45
+notes 2 2 14 2 124 43
+notes 2 2 17 1.5 127 31
+notes 2 2 19 1.5 122 43
+notes 2 2 22 1.5 124 31
+notes 2 2 25 1.5 126 38
+notes 2 2 27 1.5 124 43
+notes 2 2 30 2 124 41
+notes 2 2 33 1.5 127 29
+notes 2 2 35 1.5 122 41
+notes 2 2 38 1.5 124 29
+notes 2 2 41 1.5 126 36
+notes 2 2 43 1.5 124 41
+notes 2 2 46 2 124 39
+notes 2 2 49 1.5 127 28
+notes 2 2 51 1.5 122 40
+notes 2 2 54 1.5 124 28
+notes 2 2 57 1.5 126 35
+notes 2 2 59 1.5 124 40
+notes 2 2 62 2 124 38
 pat 3 1 64 1 40
 notes 3 1 3 1 104 57
 notes 3 1 5 1 96 60
@@ -168,6 +210,39 @@ notes 3 1 55 1 110 59
 notes 3 1 57 1 104 62
 notes 3 1 60 1 108 59
 notes 3 1 63 1 104 56
+pat 3 2 64 1 40
+notes 3 2 3 1.5 104 57 64
+notes 3 2 6 1.5 104 57 64
+notes 3 2 10 1.5 104 57 64
+notes 3 2 14 1.5 104 57 64
+notes 3 2 19 1.5 104 57 67
+notes 3 2 22 1.5 104 57 67
+notes 3 2 26 1.5 104 57 67
+notes 3 2 30 1.5 104 57 67
+notes 3 2 35 1.5 104 53 60
+notes 3 2 38 1.5 104 53 60
+notes 3 2 42 1.5 104 53 60
+notes 3 2 46 1.5 104 53 60
+notes 3 2 51 1.5 104 52 59
+notes 3 2 54 1.5 104 52 59
+notes 3 2 58 1.5 104 52 59
+notes 3 2 62 1.5 104 52 59
+lock 3 2 1 cut 54
+lock 3 2 5 cut 102
+lock 3 2 9 cut 64
+lock 3 2 13 cut 112
+lock 3 2 17 cut 54
+lock 3 2 21 cut 102
+lock 3 2 25 cut 64
+lock 3 2 29 cut 112
+lock 3 2 33 cut 54
+lock 3 2 37 cut 102
+lock 3 2 41 cut 64
+lock 3 2 45 cut 112
+lock 3 2 49 cut 54
+lock 3 2 53 cut 102
+lock 3 2 57 cut 64
+lock 3 2 61 cut 112
 pat 4 1 64 1 50
 notes 4 1 1 2 114 69
 notes 4 1 4 1.5 108 72
@@ -196,19 +271,68 @@ lock 4 1 33 x2 89
 lock 4 1 41 x2 98
 lock 4 1 49 x2 107
 lock 4 1 57 x2 116
+pat 4 2 64 1 50
+notes 4 2 1 2 118 81
+notes 4 2 4 1.5 110 79
+notes 4 2 7 2 120 76
+notes 4 2 10 1.5 112 72
+notes 4 2 13 3 118 76
+notes 4 2 17 2 118 79
+notes 4 2 20 1.5 110 76
+notes 4 2 23 2 120 74
+notes 4 2 27 4 118 72
+notes 4 2 33 2 118 81
+notes 4 2 36 1.5 110 77
+notes 4 2 39 2 120 84
+notes 4 2 42 1.5 112 81
+notes 4 2 45 3 118 77
+notes 4 2 49 2 120 80
+notes 4 2 52 1.5 112 76
+notes 4 2 55 2 122 83
+notes 4 2 58 2 116 80
+notes 4 2 61 4 124 81
+lock 4 2 1 x2 74
+lock 4 2 9 x2 81
+lock 4 2 17 x2 88
+lock 4 2 25 x2 95
+lock 4 2 33 x2 103
+lock 4 2 41 x2 110
+lock 4 2 49 x2 117
+lock 4 2 57 x2 124
 pat 5 1 64 1 50
-notes 5 1 1 2 98 69
-notes 5 1 7 2 98 69
-notes 5 1 13 2 98 69
-notes 5 1 17 2 98 69
-notes 5 1 23 2 98 69
-notes 5 1 29 2 98 69
-notes 5 1 33 2 98 65
-notes 5 1 39 2 98 65
-notes 5 1 45 2 98 65
-notes 5 1 49 2 98 64
-notes 5 1 55 2 98 64
-notes 5 1 61 2 98 64
+notes 5 1 1 2 98 57 60 64
+notes 5 1 7 2 98 57 60 64
+notes 5 1 13 2 98 57 60 64
+notes 5 1 17 2 98 57 60 67
+notes 5 1 23 2 98 57 60 67
+notes 5 1 29 2 98 57 60 67
+notes 5 1 33 2 98 53 57 60
+notes 5 1 39 2 98 53 57 60
+notes 5 1 45 2 98 53 57 60
+notes 5 1 49 2 98 52 56 59
+notes 5 1 55 2 98 52 56 59
+notes 5 1 61 2 98 52 56 59
+pat 5 2 64 1 50
+notes 5 2 1 1.5 102 57 64
+notes 5 2 4 1.5 102 57 64
+notes 5 2 7 1.5 102 57 64
+notes 5 2 11 1.5 102 57 64
+notes 5 2 15 1.5 102 57 64
+notes 5 2 17 1.5 102 57 67
+notes 5 2 20 1.5 102 57 67
+notes 5 2 23 1.5 102 57 67
+notes 5 2 27 1.5 102 57 67
+notes 5 2 31 1.5 102 57 67
+notes 5 2 33 1.5 102 53 60
+notes 5 2 36 1.5 102 53 60
+notes 5 2 39 1.5 102 53 60
+notes 5 2 43 1.5 102 53 60
+notes 5 2 47 1.5 102 53 60
+notes 5 2 49 1.5 102 52 59
+notes 5 2 52 1.5 102 52 59
+notes 5 2 55 1.5 102 52 59
+notes 5 2 59 1.5 102 52 59
+notes 5 2 63 1.5 102 52 59
 pat 6 1 64 1 55
 notes 6 1 1 2 100 69
 notes 6 1 5 2 100 76
@@ -221,11 +345,44 @@ notes 6 1 29 2 100 72
 notes 6 1 33 2 100 65
 notes 6 1 37 2 100 72
 notes 6 1 41 2 100 69
-notes 6 1 45 2 100 76
+notes 6 1 45 2 100 77
 notes 6 1 49 2 100 64
 notes 6 1 53 2 100 71
 notes 6 1 57 2 100 68
 notes 6 1 61 2 100 74
+pat 6 2 64 1 55
+notes 6 2 1 1.2 102 69
+notes 6 2 3 1.2 84 72
+notes 6 2 5 1.2 102 76
+notes 6 2 7 1.2 84 81
+notes 6 2 9 1.2 102 76
+notes 6 2 11 1.2 84 72
+notes 6 2 13 1.2 102 81
+notes 6 2 15 1.2 84 76
+notes 6 2 17 1.2 102 69
+notes 6 2 19 1.2 84 72
+notes 6 2 21 1.2 102 76
+notes 6 2 23 1.2 84 79
+notes 6 2 25 1.2 102 76
+notes 6 2 27 1.2 84 72
+notes 6 2 29 1.2 102 79
+notes 6 2 31 1.2 84 76
+notes 6 2 33 1.2 102 65
+notes 6 2 35 1.2 84 69
+notes 6 2 37 1.2 102 72
+notes 6 2 39 1.2 84 77
+notes 6 2 41 1.2 102 72
+notes 6 2 43 1.2 84 69
+notes 6 2 45 1.2 102 77
+notes 6 2 47 1.2 84 72
+notes 6 2 49 1.2 102 64
+notes 6 2 51 1.2 84 68
+notes 6 2 53 1.2 102 71
+notes 6 2 55 1.2 84 76
+notes 6 2 57 1.2 102 71
+notes 6 2 59 1.2 84 68
+notes 6 2 61 1.2 102 76
+notes 6 2 63 1.2 84 71
 pat 7 1 64 1 50
 notes 7 1 1 3 108 57 64 69
 notes 7 1 15 2 102 55 62 67
@@ -248,30 +405,33 @@ notes 10 2 57 4 100 5
 notes 10 2 61 4 100 2
 
 # ---- scenes & song
-# intro: 808 electro break + wavefolder bass
-scenedef 1 1 1 1 1 1 1 1 1 1 1
+# intro: 808 cowbell break + wavefolder bass
+scenedef 1 2 1 1 1 1 1 1 1 1 1
 scenemute 1 ..xxxx.x..
-# verse: clavinet + vocoder stabs + laser zaps
+# verse: clavinet + in-key vocoder stabs + zaps
 scenedef 2 1 1 1 1 1 1 1 1 1 1
 scenemute 2 ...x.xx...
-# chorus 1: sync lead + funk brass + stutter!
-scenedef 3 1 1 1 1 1 1 1 1 1 2
+# CHORUS 1: Prophet sync lead A + wah clav + funk brass + stutter!
+scenedef 3 1 2 2 1 2 1 1 1 1 2
 scenemute 3 .....x....
-# surprise: robotic ring-mod breakdown + bass + zaps
-scenedef 4 1 1 1 1 1 1 1 1 1 1
+# SURPRISE: robotic ring-mod breakdown + wavefolder bass
+scenedef 4 2 1 1 1 1 1 1 1 1 1
 scenemute 4 x.xxx.x...
-# drop 2: full Detroit electrofunk jam (all 8 tracks!)
-scenedef 5 1 1 1 1 1 1 1 1 1 2
-scenemute 5 ..........
-# funky +2 st key-lifted finale!
+# build: snare riser + high sync lead B
+scenedef 5 3 2 2 2 2 1 1 1 1 2
+scenemute 5 ..xx.xx...
+# DROP 2: high sync answer B + full Detroit electrofunk jam!
+scenedef 6 1 2 2 2 2 1 1 1 1 1
+scenemute 6 .....x....
+# FUNKY +2 st key-lifted finale!
 knob 9 e3 9
-scenedef 6 1 1 1 1 1 1 1 1 2 2
-scenemute 6 ..........
+scenedef 7 1 2 2 2 2 1 1 1 2 2
+scenemute 7 .....x....
 knob 9 e3 1
 # outro: wavefolder bass + 808 cowbell + sync echo
-scenedef 7 1 1 1 1 1 1 1 1 1 1
-scenemute 7 ..x.xx.x..
-song 1:8 2:12 3:16 4:12 5:16 6:12 7:8
+scenedef 8 2 1 1 1 1 1 1 1 1 1
+scenemute 8 ..x.xx.x..
+song 1:8 2:12 3:12 4:12 5:4 6:16 7:12 8:8
 songloop 0
 expect lanes <65
 

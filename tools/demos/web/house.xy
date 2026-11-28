@@ -1,4 +1,4 @@
-# SoundPlant demo: house, 122 BPM. Hypnotic deep house in A minor (demorule-clean): DX7 Rhodes, dub chord stabs, Moog sub.
+# SoundPlant demo: house, 122 BPM. Hypnotic deep house banger in A minor (demorule-clean): DX7 Rhodes, in-key dub stabs, Moog sub.
 bpm 122
 knob 9 e1 0
 knob 9 e2 9
@@ -9,7 +9,7 @@ knob 1 d1.model 0
 knob 1 d1.k1 58
 knob 1 d1.k2 56
 knob 1 d1.k3 76
-knob 1 d1.volume 86
+knob 1 d1.volume 88
 knob 1 d2.model 1
 knob 1 d2.volume 68
 knob 1 d2.send2 28
@@ -22,7 +22,7 @@ knob 1 d4.k1 92
 knob 1 d4.k2 66
 knob 1 d4.volume 62
 knob 1 d5.model 3
-knob 1 d5.volume 74
+knob 1 d5.volume 76
 knob 1 d5.send2 36
 knob 1 d6.model 4
 knob 1 d6.volume 56
@@ -30,14 +30,14 @@ knob 1 d7.model 7
 knob 1 d7.k1 64
 knob 1 d7.volume 60
 knob 1 d7.send1 24
-knob 1 level 82
+knob 1 level 84
 preset 2 moog_bass flora
 param 2 oct 2
 knob 2 brain 2
-knob 2 cut 50
+knob 2 cut 52
 knob 2 ltype pump
 knob 2 lspeed track_1
-knob 2 lamt 46
+knob 2 lamt 44
 knob 2 level 94
 preset 3 dx7_ep flora
 param 3 oct 2
@@ -46,17 +46,24 @@ knob 3 ctype off
 knob 3 pan 38
 knob 3 send1 30
 knob 3 send2 38
-knob 3 level 84
-preset 4 deep_stab flora
+knob 3 level 86
+preset 4 tape_keys flora
 param 4 oct 2
 knob 4 brain 2
+knob 4 ctype off
+knob 4 e4 1
+knob 4 a 0
+knob 4 d 44
+knob 4 s 10
+knob 4 r 16
 knob 4 pan 86
-knob 4 send1 46
+knob 4 send1 52
 knob 4 send2 34
-knob 4 level 78
+knob 4 level 84
 preset 5 organ flora
 param 5 oct 2
 knob 5 brain 2
+knob 5 ctype off
 knob 5 pan 26
 knob 5 send1 20
 knob 5 send2 34
@@ -67,38 +74,40 @@ knob 6 brain 2
 knob 6 e4 1
 knob 6 ltype pump
 knob 6 lspeed track_1
-knob 6 lamt 50
+knob 6 lamt 48
 knob 6 pan 78
 knob 6 send2 48
 knob 6 level 76
 preset 7 dx7_marim flora
 param 7 oct 2
 knob 7 brain 2
+knob 7 ctype off
 knob 7 pan 94
-knob 7 send1 38
+knob 7 send1 36
 knob 7 send2 32
 knob 7 level 78
 preset 8 nylon flora
 param 8 oct 2
 knob 8 brain 2
+knob 8 ctype off
 knob 8 pan 48
 knob 8 send1 34
 knob 8 send2 38
-knob 8 level 80
+knob 8 level 84
 knob 11 engine delay
 knob 11 e1 108
 knob 11 e3 54
-knob 11 e4 58
+knob 11 e4 60
 knob 12 engine lush
 knob 12 e2 78
-knob 12 e3 60
+knob 12 e3 62
 mst lo 62
-mst hi 62
-mst comp 50
-mst pump 28
+mst hi 64
+mst comp 44
+mst pump 24
 mst pumpby kick
-mst release 66
-mst level 84
+mst release 62
+mst level 116
 groove swing
 
 # ---- patterns
@@ -111,6 +120,9 @@ hits 1 2 5 ....X.......X.......X.......X.......X.......X.......X.......X...
 hits 1 2 4 ..o...o...o...o...o...o...o...o...o...o...o...o...o...o...o...o.
 hits 1 2 3 g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.
 hits 1 2 7 .......g...o...........g...o...........g...o...........g...o....
+pat 1 3 64 1 50 8
+hits 1 3 6 .g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o
+hits 1 3 7 .......g...o...........g...o...........g...o...........g...o....
 pat 2 1 64 1 55 8
 notes 2 1 1 2 122 33
 notes 2 1 4 2 116 33
@@ -141,7 +153,7 @@ notes 2 2 14 2 116 40
 notes 2 2 17 2 118 29
 notes 2 2 20 2 112 33
 notes 2 2 23 2 116 36
-notes 2 2 27 2 114 40
+notes 2 2 27 2 114 38
 notes 2 2 30 2 114 36
 notes 2 2 33 2 118 38
 notes 2 2 36 2 112 41
@@ -154,31 +166,69 @@ notes 2 2 55 2 116 47
 notes 2 2 59 3 118 43
 notes 2 2 63 2 112 40
 pat 3 1 64 1 65 8
-notes 3 1 1 6 92 57 60 64 71
-notes 3 1 11 6 92 57 60 64 71
-notes 3 1 17 6 92 53 57 60 64
-notes 3 1 27 6 92 53 57 60 64
-notes 3 1 33 6 92 50 53 57 64
-notes 3 1 43 6 92 50 53 57 64
-notes 3 1 49 6 92 52 55 59 62
-notes 3 1 59 6 92 52 55 59 62
+notes 3 1 1 6 94 57 60 64
+notes 3 1 11 6 94 57 60 64
+notes 3 1 17 6 94 53 57 60
+notes 3 1 27 6 94 53 57 60
+notes 3 1 33 6 94 50 53 57
+notes 3 1 43 6 94 50 53 57
+notes 3 1 49 6 94 52 55 59
+notes 3 1 59 6 94 52 55 59
+pat 3 2 64 1 75 8
+notes 3 2 1 6 96 50 53 57
+notes 3 2 11 6 96 50 53 57
+notes 3 2 17 6 96 55 59 62
+notes 3 2 27 6 96 55 59 62
+notes 3 2 33 6 96 48 52 55
+notes 3 2 43 6 96 48 52 55
+notes 3 2 49 6 96 53 57 60
+notes 3 2 59 6 96 53 57 60
 pat 4 1 64 1 45 8
-notes 4 1 4 2.5 96 57
-notes 4 1 11 2.5 96 57
-notes 4 1 20 2.5 96 53
-notes 4 1 27 2.5 96 53
-notes 4 1 36 2.5 96 50
-notes 4 1 43 2.5 96 50
-notes 4 1 52 2.5 96 52
-notes 4 1 59 2.5 96 52
-lock 4 1 1 cut 48
-lock 4 1 9 cut 54
-lock 4 1 17 cut 61
-lock 4 1 25 cut 67
-lock 4 1 33 cut 73
-lock 4 1 41 cut 79
-lock 4 1 49 cut 86
-lock 4 1 57 cut 92
+notes 4 1 4 2.5 96 57 60 64
+notes 4 1 11 2.5 96 57 60 64
+notes 4 1 20 2.5 96 53 57 60
+notes 4 1 27 2.5 96 53 57 60
+notes 4 1 36 2.5 96 50 53 57
+notes 4 1 43 2.5 96 50 53 57
+notes 4 1 52 2.5 96 52 55 59
+notes 4 1 59 2.5 96 52 55 59
+lock 4 1 1 cut 52
+lock 4 1 9 cut 58
+lock 4 1 17 cut 65
+lock 4 1 25 cut 71
+lock 4 1 33 cut 77
+lock 4 1 41 cut 83
+lock 4 1 49 cut 90
+lock 4 1 57 cut 96
+pat 4 2 64 1 45 8
+notes 4 2 1 2.0 100 57 60 64
+notes 4 2 4 2.0 100 57 60 64
+notes 4 2 7 2.0 100 57 60 64
+notes 4 2 11 2.0 100 57 60 64
+notes 4 2 14 2.0 100 57 60 64
+notes 4 2 17 2.0 100 53 57 60
+notes 4 2 20 2.0 100 53 57 60
+notes 4 2 23 2.0 100 53 57 60
+notes 4 2 27 2.0 100 53 57 60
+notes 4 2 30 2.0 100 53 57 60
+notes 4 2 33 2.0 100 50 53 57
+notes 4 2 36 2.0 100 50 53 57
+notes 4 2 39 2.0 100 50 53 57
+notes 4 2 43 2.0 100 50 53 57
+notes 4 2 46 2.0 100 50 53 57
+notes 4 2 49 2.0 100 52 55 59
+notes 4 2 52 2.0 100 52 55 59
+notes 4 2 55 2.0 100 52 55 59
+notes 4 2 59 2.0 100 52 55 59
+notes 4 2 62 2.0 100 52 55 59
+lock 4 2 1 cut 64
+lock 4 2 9 cut 71
+lock 4 2 17 cut 78
+lock 4 2 25 cut 85
+lock 4 2 33 cut 91
+lock 4 2 41 cut 98
+lock 4 2 49 cut 105
+lock 4 2 57 cut 112
 pat 5 1 64 1 50 8
 notes 5 1 7 2 92 57
 notes 5 1 15 2 92 57
@@ -189,10 +239,15 @@ notes 5 1 47 2 92 50
 notes 5 1 55 2 92 52
 notes 5 1 63 2 92 52
 pat 6 1 64 1 85
-notes 6 1 1 15 82 57 60 64 71
-notes 6 1 17 15 82 53 57 60 64
-notes 6 1 33 15 82 50 53 57 64
-notes 6 1 49 15 82 52 55 59 62
+notes 6 1 1 14 80 57 60 64
+notes 6 1 17 14 80 53 57 60
+notes 6 1 33 14 80 50 53 57
+notes 6 1 49 14 80 52 55 59
+pat 6 2 64 1 85
+notes 6 2 1 14 84 50 53 57
+notes 6 2 17 14 84 55 59 62
+notes 6 2 33 14 84 48 52 55
+notes 6 2 49 14 84 53 57 60
 pat 7 1 64 1 45 8
 notes 7 1 1 1.5 96 69
 notes 7 1 5 1.5 96 72
@@ -210,6 +265,23 @@ notes 7 1 49 1.5 96 64
 notes 7 1 53 1.5 96 67
 notes 7 1 57 1.5 96 71
 notes 7 1 61 1.5 96 74
+pat 7 2 64 1 45 8
+notes 7 2 1 1.5 98 62
+notes 7 2 5 1.5 98 65
+notes 7 2 9 1.5 98 69
+notes 7 2 13 1.5 98 72
+notes 7 2 17 1.5 98 67
+notes 7 2 21 1.5 98 71
+notes 7 2 25 1.5 98 74
+notes 7 2 29 1.5 98 77
+notes 7 2 33 1.5 98 60
+notes 7 2 37 1.5 98 64
+notes 7 2 41 1.5 98 67
+notes 7 2 45 1.5 98 71
+notes 7 2 49 1.5 98 65
+notes 7 2 53 1.5 98 69
+notes 7 2 57 1.5 98 72
+notes 7 2 61 1.5 98 76
 pat 8 1 64 1 55 8
 notes 8 1 1 3 106 76
 notes 8 1 5 2 98 79
@@ -225,6 +297,25 @@ notes 8 1 45 3 102 69
 notes 8 1 49 3 108 71
 notes 8 1 53 3 102 74
 notes 8 1 57 5 112 76
+pat 8 2 64 1 55 8
+notes 8 2 1 3 110 81
+notes 8 2 4 2 102 79
+notes 8 2 7 3 112 76
+notes 8 2 11 3 106 72
+notes 8 2 14 2 108 76
+notes 8 2 17 3 110 81
+notes 8 2 20 2 102 79
+notes 8 2 23 3 112 77
+notes 8 2 27 4 108 72
+notes 8 2 33 3 112 81
+notes 8 2 36 2 104 77
+notes 8 2 39 3 114 74
+notes 8 2 43 3 108 77
+notes 8 2 46 2 110 81
+notes 8 2 49 3 114 83
+notes 8 2 52 2 106 79
+notes 8 2 55 3 114 76
+notes 8 2 59 5 116 79
 pat 10 2 64 1 50
 notes 10 2 57 4 100 5
 notes 10 2 61 4 100 1
@@ -232,23 +323,23 @@ pat 10 3 64 1 50
 notes 10 3 57 8 100 20
 
 # ---- scenes & song
-# intro: deep kick + DX7 Rhodes + nylon guitar
-scenedef 1 1 1 1 1 1 1 1 1 1 1
+# intro: shaker + DX7 Rhodes + nylon guitar
+scenedef 1 3 1 1 1 1 1 1 1 1 1
 scenemute 1 .x.xxxx...
-# groove 1: Moog bass + dub stabs + withheld drop
+# groove 1: Moog bass + in-key dub stabs + withheld drop
 scenedef 2 2 1 1 1 1 1 1 1 1 2
 scenemute 2 ....xxx...
-# drop 1: gospel organ + marimba arp join
+# drop 1: gospel organ + marimba arp
 scenedef 3 2 1 1 1 1 1 1 1 1 1
 scenemute 3 .....x.x..
-# lush break: DX7 Rhodes + Juno PWM + nylon hook
-scenedef 4 1 1 1 1 1 1 1 1 1 3
-scenemute 4 xx.xx..x..
-# drop 2: melodic bass takes the hook (all 8 tracks!)
-scenedef 5 2 2 1 1 1 1 1 1 1 1
-scenemute 5 ..........
-# peak groove: dub echo out
-scenedef 6 2 2 1 1 1 1 1 1 1 3
+# SURPRISE: lush Dm9-G13-Cmaj7-Fmaj7 Rhodes + Juno PWM + marimba break!
+scenedef 4 3 1 2 1 1 2 2 1 1 3
+scenemute 4 .x.xx..x..
+# DROP 2: melodic bass takes the hook + soaring nylon guitar solo!
+scenedef 5 2 2 1 2 1 1 1 2 1 1
+scenemute 5 .....x....
+# peak groove: syncopated dub echo out
+scenedef 6 2 2 1 2 1 1 1 2 1 3
 scenemute 6 ....x.....
 # outro: Rhodes + kick + nylon fade
 scenedef 7 1 1 1 1 1 1 1 1 1 1

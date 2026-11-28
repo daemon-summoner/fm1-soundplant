@@ -1,4 +1,4 @@
-# SoundPlant demo: acid_rave, 134 BPM. Warehouse acid rave in E Phrygian: locked diode 303, rave stabs, 909 kit.
+# SoundPlant demo: acid_rave, 134 BPM. Warehouse acid rave banger in E Phrygian: twin 303s, in-key rave stabs, 909 kit.
 bpm 134
 knob 9 e1 0
 knob 9 e2 4
@@ -9,11 +9,11 @@ knob 1 d1.model 21
 knob 1 d1.k1 38
 knob 1 d1.k2 56
 knob 1 d1.k3 40
-knob 1 d1.volume 84
+knob 1 d1.volume 86
 knob 1 d2.model 22
 knob 1 d2.k2 44
 knob 1 d2.k3 72
-knob 1 d2.volume 74
+knob 1 d2.volume 76
 knob 1 d2.send2 22
 knob 1 d3.model 26
 knob 1 d3.k1 64
@@ -25,21 +25,21 @@ knob 1 d4.k2 60
 knob 1 d4.volume 74
 knob 1 d5.model 25
 knob 1 d5.k1 66
-knob 1 d5.volume 74
+knob 1 d5.volume 76
 knob 1 d5.send2 26
 knob 1 d6.model 23
 knob 1 d6.volume 60
 knob 1 d7.model 24
 knob 1 d7.volume 62
 knob 1 d7.send1 28
-knob 1 level 84
+knob 1 level 86
 preset 2 acid_303 flora
 param 2 oct 2
 knob 2 brain no
 knob 2 res 96
 knob 2 ltype pump
 knob 2 lspeed track_1
-knob 2 lamt 42
+knob 2 lamt 40
 knob 2 send1 20
 knob 2 level 94
 preset 3 acid_sqr flora
@@ -48,10 +48,16 @@ knob 3 brain no
 knob 3 pan 88
 knob 3 send1 30
 knob 3 send2 20
-knob 3 level 78
-preset 4 rave_stab flora
+knob 3 level 82
+preset 4 brass_stab flora
 param 4 oct 2
 knob 4 brain no
+knob 4 ctype off
+knob 4 e4 2
+knob 4 a 0
+knob 4 d 46
+knob 4 s 12
+knob 4 r 18
 knob 4 pan 32
 knob 4 send1 36
 knob 4 send2 34
@@ -62,17 +68,19 @@ knob 5 brain no
 knob 5 cut 44
 knob 5 ltype pump
 knob 5 lspeed track_1
-knob 5 lamt 48
-knob 5 level 80
+knob 5 lamt 46
+knob 5 level 82
 preset 6 vocal_pad flora
 param 6 oct 2
 knob 6 brain no
+knob 6 a 14
 knob 6 pan 48
 knob 6 send2 54
-knob 6 level 78
+knob 6 level 102
 preset 7 tabla flora
 param 7 oct 2
 knob 7 brain no
+knob 7 ctype off
 knob 7 pan 92
 knob 7 send1 32
 knob 7 level 80
@@ -80,23 +88,23 @@ preset 8 zap flora
 param 8 oct 2
 knob 8 brain no
 knob 8 pan 26
-knob 8 send1 42
+knob 8 send1 40
 knob 8 send2 32
 knob 8 level 74
 knob 11 engine delay
 knob 11 e1 108
-knob 11 e3 54
-knob 11 e4 58
+knob 11 e3 52
+knob 11 e4 60
 knob 12 engine hall
-knob 12 e2 80
-knob 12 e3 56
+knob 12 e2 78
+knob 12 e3 58
 mst lo 64
-mst hi 64
-mst comp 56
-mst pump 30
+mst hi 66
+mst comp 44
+mst pump 26
 mst pumpby kick
-mst release 66
-mst level 82
+mst release 62
+mst level 116
 groove swing
 
 # ---- patterns
@@ -111,139 +119,191 @@ hits 1 2 4 ..o...o...o...o...o...o...o...o...o...o...o...o...o...o...o...o.
 hits 1 2 3 g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.
 hits 1 2 2 ..........................................................2.4.68
 pat 1 3 64 1 50 4
-hits 1 3 2 ....x.......x...x...x...x...x...x.x.x.x.x.x.x.x.1234567812345678
-hits 1 3 4 ..o...o...o...o...o...o...o...o.................................
+hits 1 3 2 ....x.......x...x...x...x...x...x.x.x.x.x.x.x.x.12345678........
 pat 2 1 64 1 50 4
 notes 2 1 1 0.7 122 40
 notes 2 1 2 0.7 88 40
 notes 2 1 4 1.2 120 52
-notes 2 1 6 0.7 94 41
-notes 2 1 7 1.2 118 43
+notes 2 1 6 0.7 94 43
+notes 2 1 7 1.2 118 47
 notes 2 1 9 0.7 122 40
 notes 2 1 11 0.7 96 47
-notes 2 1 13 1.2 124 53
-notes 2 1 15 0.7 100 52
-notes 2 1 17 0.7 122 40
-notes 2 1 18 0.7 88 40
-notes 2 1 20 1.2 120 52
-notes 2 1 22 0.7 94 41
-notes 2 1 23 1.2 118 43
-notes 2 1 25 0.7 122 40
-notes 2 1 27 0.7 96 47
+notes 2 1 13 1.2 124 52
+notes 2 1 15 0.7 100 43
+notes 2 1 17 0.7 122 41
+notes 2 1 18 0.7 88 41
+notes 2 1 20 1.2 120 53
+notes 2 1 22 0.7 94 45
+notes 2 1 23 1.2 118 48
+notes 2 1 25 0.7 122 41
+notes 2 1 27 0.7 96 48
 notes 2 1 29 1.2 124 53
-notes 2 1 31 0.7 100 52
-notes 2 1 33 0.7 122 40
-notes 2 1 34 0.7 88 40
-notes 2 1 36 1.2 120 52
+notes 2 1 31 0.7 100 45
+notes 2 1 33 0.7 122 38
+notes 2 1 34 0.7 88 38
+notes 2 1 36 1.2 120 50
 notes 2 1 38 0.7 94 41
-notes 2 1 39 1.2 118 43
-notes 2 1 41 0.7 122 40
-notes 2 1 43 0.7 96 47
-notes 2 1 45 1.2 124 53
-notes 2 1 47 0.7 100 52
+notes 2 1 39 1.2 118 45
+notes 2 1 41 0.7 122 38
+notes 2 1 43 0.7 96 45
+notes 2 1 45 1.2 124 50
+notes 2 1 47 0.7 100 41
 notes 2 1 49 0.7 122 40
 notes 2 1 50 0.7 88 40
 notes 2 1 52 1.2 120 52
-notes 2 1 54 0.7 94 41
-notes 2 1 55 1.2 118 43
+notes 2 1 54 0.7 94 43
+notes 2 1 55 1.2 118 47
 notes 2 1 57 0.7 122 40
 notes 2 1 59 0.7 96 47
-notes 2 1 61 1.2 124 53
-notes 2 1 63 0.7 100 52
-lock 2 1 1 cut 34
-lock 2 1 5 cut 37
-lock 2 1 9 cut 41
-lock 2 1 13 cut 44
-lock 2 1 17 cut 48
-lock 2 1 21 cut 51
-lock 2 1 25 cut 55
-lock 2 1 29 cut 58
-lock 2 1 33 cut 62
-lock 2 1 37 cut 65
-lock 2 1 41 cut 69
-lock 2 1 45 cut 72
-lock 2 1 49 cut 76
-lock 2 1 53 cut 79
-lock 2 1 57 cut 83
-lock 2 1 61 cut 86
+notes 2 1 61 1.2 124 52
+notes 2 1 63 0.7 100 43
+lock 2 1 1 cut 36
+lock 2 1 5 cut 39
+lock 2 1 9 cut 43
+lock 2 1 13 cut 46
+lock 2 1 17 cut 50
+lock 2 1 21 cut 53
+lock 2 1 25 cut 57
+lock 2 1 29 cut 60
+lock 2 1 33 cut 64
+lock 2 1 37 cut 67
+lock 2 1 41 cut 71
+lock 2 1 45 cut 74
+lock 2 1 49 cut 78
+lock 2 1 53 cut 81
+lock 2 1 57 cut 85
+lock 2 1 61 cut 88
 pat 2 2 64 1 50 4
-notes 2 2 1 0.7 122 40
-notes 2 2 2 0.7 88 40
-notes 2 2 4 1.2 120 52
-notes 2 2 6 0.7 94 41
-notes 2 2 7 1.2 118 43
-notes 2 2 9 0.7 122 40
-notes 2 2 11 0.7 96 47
-notes 2 2 13 1.2 124 53
-notes 2 2 15 0.7 100 52
-notes 2 2 17 0.7 122 40
-notes 2 2 18 0.7 88 40
-notes 2 2 20 1.2 120 52
-notes 2 2 22 0.7 94 41
-notes 2 2 23 1.2 118 43
-notes 2 2 25 0.7 122 40
-notes 2 2 27 0.7 96 47
-notes 2 2 29 1.2 124 53
-notes 2 2 31 0.7 100 52
-notes 2 2 33 0.7 122 41
-notes 2 2 34 0.7 88 41
-notes 2 2 36 1.2 120 53
-notes 2 2 38 0.7 94 42
-notes 2 2 39 1.2 118 44
-notes 2 2 41 0.7 122 41
-notes 2 2 43 0.7 96 48
-notes 2 2 45 1.2 124 54
-notes 2 2 47 0.7 100 53
-notes 2 2 49 0.7 122 43
-notes 2 2 50 0.7 88 43
-notes 2 2 52 1.2 120 55
-notes 2 2 54 0.7 94 44
-notes 2 2 55 1.2 118 46
-notes 2 2 57 0.7 122 43
-notes 2 2 59 0.7 96 50
-notes 2 2 61 1.2 124 56
-notes 2 2 63 0.7 100 55
-lock 2 2 1 cut 58
-lock 2 2 5 cut 62
-lock 2 2 9 cut 66
-lock 2 2 13 cut 70
-lock 2 2 17 cut 74
-lock 2 2 21 cut 78
-lock 2 2 25 cut 82
-lock 2 2 29 cut 86
-lock 2 2 33 cut 90
-lock 2 2 37 cut 94
-lock 2 2 41 cut 98
-lock 2 2 45 cut 102
-lock 2 2 49 cut 106
-lock 2 2 53 cut 110
-lock 2 2 57 cut 114
-lock 2 2 61 cut 118
-lock 2 2 1 res 84
-lock 2 2 9 res 89
-lock 2 2 17 res 94
-lock 2 2 25 res 99
-lock 2 2 33 res 103
-lock 2 2 41 res 108
-lock 2 2 49 res 113
-lock 2 2 57 res 118
+notes 2 2 1 0.7 124 52
+notes 2 2 3 0.7 108 47
+notes 2 2 4 1.2 124 52
+notes 2 2 6 0.7 102 43
+notes 2 2 7 1.2 122 40
+notes 2 2 9 0.7 124 52
+notes 2 2 11 0.7 112 43
+notes 2 2 13 1.2 126 52
+notes 2 2 15 0.7 116 47
+notes 2 2 17 0.7 124 53
+notes 2 2 19 0.7 108 48
+notes 2 2 20 1.2 124 53
+notes 2 2 22 0.7 102 45
+notes 2 2 23 1.2 122 41
+notes 2 2 25 0.7 124 53
+notes 2 2 27 0.7 112 45
+notes 2 2 29 1.2 126 53
+notes 2 2 31 0.7 116 48
+notes 2 2 33 0.7 124 50
+notes 2 2 35 0.7 108 45
+notes 2 2 36 1.2 124 50
+notes 2 2 38 0.7 102 41
+notes 2 2 39 1.2 122 38
+notes 2 2 41 0.7 124 50
+notes 2 2 43 0.7 112 41
+notes 2 2 45 1.2 126 50
+notes 2 2 47 0.7 116 45
+notes 2 2 49 0.7 124 52
+notes 2 2 51 0.7 108 47
+notes 2 2 52 1.2 124 52
+notes 2 2 54 0.7 102 43
+notes 2 2 55 1.2 122 40
+notes 2 2 57 0.7 124 52
+notes 2 2 59 0.7 112 43
+notes 2 2 61 1.2 126 52
+notes 2 2 63 0.7 116 47
+lock 2 2 1 cut 60
+lock 2 2 5 cut 64
+lock 2 2 9 cut 68
+lock 2 2 13 cut 72
+lock 2 2 17 cut 76
+lock 2 2 21 cut 80
+lock 2 2 25 cut 84
+lock 2 2 29 cut 88
+lock 2 2 33 cut 92
+lock 2 2 37 cut 96
+lock 2 2 41 cut 100
+lock 2 2 45 cut 104
+lock 2 2 49 cut 108
+lock 2 2 53 cut 112
+lock 2 2 57 cut 116
+lock 2 2 61 cut 120
+lock 2 2 1 res 88
+lock 2 2 9 res 93
+lock 2 2 17 res 97
+lock 2 2 25 res 102
+lock 2 2 33 res 106
+lock 2 2 41 res 111
+lock 2 2 49 res 115
+lock 2 2 57 res 120
+pat 2 3 64 1 50 4
+notes 2 3 1 0.7 124 40
+notes 2 3 2 0.7 110 52
+notes 2 3 3 0.7 118 47
+notes 2 3 5 0.7 124 40
+notes 2 3 7 1.0 122 52
+notes 2 3 9 0.7 124 43
+notes 2 3 11 0.7 116 52
+notes 2 3 13 1.0 126 47
+notes 2 3 15 0.7 120 52
+notes 2 3 17 0.7 124 41
+notes 2 3 18 0.7 110 53
+notes 2 3 19 0.7 118 48
+notes 2 3 21 0.7 124 41
+notes 2 3 23 1.0 122 53
+notes 2 3 25 0.7 124 45
+notes 2 3 27 0.7 116 53
+notes 2 3 29 1.0 126 48
+notes 2 3 31 0.7 120 53
+notes 2 3 33 0.7 124 38
+notes 2 3 34 0.7 110 50
+notes 2 3 35 0.7 118 45
+notes 2 3 37 0.7 124 38
+notes 2 3 39 1.0 122 50
+notes 2 3 41 0.7 124 41
+notes 2 3 43 0.7 116 50
+notes 2 3 45 1.0 126 45
+notes 2 3 47 0.7 120 50
+notes 2 3 49 0.7 124 40
+notes 2 3 50 0.7 110 52
+notes 2 3 51 0.7 118 47
+notes 2 3 53 0.7 124 40
+notes 2 3 55 1.0 122 52
+notes 2 3 57 0.7 124 43
+notes 2 3 59 0.7 116 52
+notes 2 3 61 1.0 126 47
+notes 2 3 63 0.7 120 52
+lock 2 3 1 cut 52
+lock 2 3 5 cut 56
+lock 2 3 9 cut 61
+lock 2 3 13 cut 65
+lock 2 3 17 cut 69
+lock 2 3 21 cut 73
+lock 2 3 25 cut 78
+lock 2 3 29 cut 82
+lock 2 3 33 cut 86
+lock 2 3 37 cut 90
+lock 2 3 41 cut 95
+lock 2 3 45 cut 99
+lock 2 3 49 cut 103
+lock 2 3 53 cut 107
+lock 2 3 57 cut 112
+lock 2 3 61 cut 116
 pat 3 1 64 1 45 4
-notes 3 1 3 1 108 59
-notes 3 1 8 1.2 114 65
-notes 3 1 12 1 104 64
-notes 3 1 16 1 110 67
-notes 3 1 19 1 108 59
-notes 3 1 24 1.2 114 65
-notes 3 1 28 1 104 64
-notes 3 1 32 1 110 67
-notes 3 1 35 1 108 59
-notes 3 1 40 1.2 114 65
-notes 3 1 44 1 104 64
-notes 3 1 48 1 110 67
-notes 3 1 51 1 108 59
-notes 3 1 56 1.2 114 65
-notes 3 1 60 1 104 64
-notes 3 1 64 1 110 67
+notes 3 1 3 1 108 47
+notes 3 1 8 1.2 114 55
+notes 3 1 12 1 104 59
+notes 3 1 16 1 110 55
+notes 3 1 19 1 108 48
+notes 3 1 24 1.2 114 57
+notes 3 1 28 1 104 60
+notes 3 1 32 1 110 57
+notes 3 1 35 1 108 45
+notes 3 1 40 1.2 114 53
+notes 3 1 44 1 104 57
+notes 3 1 48 1 110 53
+notes 3 1 51 1 108 47
+notes 3 1 56 1.2 114 55
+notes 3 1 60 1 104 59
+notes 3 1 64 1 110 55
 lock 3 1 1 cut 44
 lock 3 1 9 cut 52
 lock 3 1 17 cut 61
@@ -252,66 +312,105 @@ lock 3 1 33 cut 77
 lock 3 1 41 cut 85
 lock 3 1 49 cut 94
 lock 3 1 57 cut 102
+pat 3 2 64 1 45 4
+notes 3 2 1 2 116 64
+notes 3 2 4 2 110 67
+notes 3 2 7 2 118 71
+notes 3 2 11 3 114 67
+notes 3 2 17 2 116 65
+notes 3 2 20 2 110 69
+notes 3 2 23 2 118 72
+notes 3 2 27 3 114 69
+notes 3 2 33 2 116 62
+notes 3 2 36 2 110 65
+notes 3 2 39 2 118 69
+notes 3 2 43 3 114 65
+notes 3 2 49 2 118 64
+notes 3 2 52 2 112 71
+notes 3 2 55 2 120 76
+notes 3 2 59 4 118 71
 pat 4 1 64 1 50 4
-notes 4 1 1 2 114 64
-notes 4 1 4 2 104 64
-notes 4 1 7 2 116 65
-notes 4 1 11 2 108 64
-notes 4 1 17 2 114 64
-notes 4 1 20 2 104 67
-notes 4 1 23 2 118 65
-notes 4 1 29 2 110 62
-notes 4 1 33 2 114 64
-notes 4 1 36 2 104 64
-notes 4 1 39 2 116 69
-notes 4 1 43 2 108 67
-notes 4 1 49 2 116 65
-notes 4 1 52 2 108 64
-notes 4 1 55 2 118 62
-notes 4 1 61 2 112 59
+notes 4 1 1 2 108 64 67 71
+notes 4 1 4 2 108 64 67 71
+notes 4 1 7 2 108 64 67 71
+notes 4 1 11 2 108 64 67 71
+notes 4 1 17 2 108 65 69 72
+notes 4 1 20 2 108 65 69 72
+notes 4 1 23 2 108 65 69 72
+notes 4 1 27 2 108 65 69 72
+notes 4 1 33 2 108 62 65 69
+notes 4 1 36 2 108 62 65 69
+notes 4 1 39 2 108 62 65 69
+notes 4 1 43 2 108 62 65 69
+notes 4 1 49 2 108 64 67 71
+notes 4 1 52 2 108 64 67 71
+notes 4 1 55 2 108 64 67 71
+notes 4 1 59 2 108 64 67 71
+pat 4 2 64 1 60 4
+notes 4 2 1 2.5 112 64 67 71
+notes 4 2 7 2.5 112 64 67 71
+notes 4 2 13 2.5 112 64 67 71
+notes 4 2 15 2.5 112 64 67 71
+notes 4 2 17 2.5 112 65 69 72
+notes 4 2 23 2.5 112 65 69 72
+notes 4 2 29 2.5 112 65 69 72
+notes 4 2 31 2.5 112 65 69 72
+notes 4 2 33 2.5 112 62 65 69
+notes 4 2 39 2.5 112 62 65 69
+notes 4 2 45 2.5 112 62 65 69
+notes 4 2 47 2.5 112 62 65 69
+notes 4 2 49 2.5 112 64 67 71
+notes 4 2 55 2.5 112 64 67 71
+notes 4 2 61 2.5 112 64 67 71
+notes 4 2 63 2.5 112 64 67 71
 pat 5 1 64 1 60 4
 notes 5 1 3 2 106 40
 notes 5 1 7 2 112 40
 notes 5 1 11 2 106 40
 notes 5 1 15 2 114 40
-notes 5 1 19 2 106 40
-notes 5 1 23 2 112 40
-notes 5 1 27 2 106 40
-notes 5 1 31 2 114 40
-notes 5 1 35 2 106 41
-notes 5 1 39 2 112 41
-notes 5 1 43 2 106 41
-notes 5 1 47 2 114 41
-notes 5 1 51 2 106 38
-notes 5 1 55 2 112 38
-notes 5 1 59 2 106 38
-notes 5 1 63 2 114 38
+notes 5 1 19 2 106 41
+notes 5 1 23 2 112 41
+notes 5 1 27 2 106 41
+notes 5 1 31 2 114 41
+notes 5 1 35 2 106 38
+notes 5 1 39 2 112 38
+notes 5 1 43 2 106 38
+notes 5 1 47 2 114 38
+notes 5 1 51 2 106 40
+notes 5 1 55 2 112 40
+notes 5 1 59 2 106 40
+notes 5 1 63 2 114 40
 pat 6 1 64 1 85
-notes 6 1 1 15 86 52 59 67
-notes 6 1 17 15 86 53 60 69
-notes 6 1 33 15 86 50 57 65
-notes 6 1 49 15 86 52 59 64
+notes 6 1 1 14 84 52 59 67
+notes 6 1 17 14 84 53 60 69
+notes 6 1 33 14 84 50 57 65
+notes 6 1 49 14 84 52 59 64
+pat 6 2 64 1 85
+notes 6 2 1 14 86 64 67 71
+notes 6 2 17 14 86 65 69 72
+notes 6 2 33 14 86 62 65 69
+notes 6 2 49 14 86 64 67 71
 pat 7 1 64 1 40 4
 notes 7 1 2 1 96 64
 notes 7 1 6 1 88 71
-notes 7 1 10 1 98 65
-notes 7 1 14 1 92 67
-notes 7 1 18 1 96 64
-notes 7 1 22 1 88 71
-notes 7 1 26 1 98 65
-notes 7 1 30 1 92 67
-notes 7 1 34 1 96 64
-notes 7 1 38 1 88 71
+notes 7 1 10 1 98 67
+notes 7 1 14 1 92 71
+notes 7 1 18 1 96 65
+notes 7 1 22 1 88 72
+notes 7 1 26 1 98 69
+notes 7 1 30 1 92 72
+notes 7 1 34 1 96 62
+notes 7 1 38 1 88 69
 notes 7 1 42 1 98 65
-notes 7 1 46 1 92 67
+notes 7 1 46 1 92 69
 notes 7 1 50 1 96 64
 notes 7 1 54 1 88 71
-notes 7 1 58 1 98 65
-notes 7 1 62 1 92 67
+notes 7 1 58 1 98 67
+notes 7 1 62 1 92 71
 pat 8 1 64 1 40
 notes 8 1 15 1 104 76
-notes 8 1 31 1 108 83
-notes 8 1 47 1 104 77
+notes 8 1 31 1 108 84
+notes 8 1 47 1 104 81
 notes 8 1 63 2 114 88
 pat 10 2 64 1 50
 notes 10 2 57 4 100 5
@@ -320,26 +419,26 @@ pat 10 3 64 1 50
 notes 10 3 61 4 100 1
 
 # ---- scenes & song
-# intro: 909 kick + squelching 303 + modular tabla
+# intro: 909 kick + squelching 303 + tabla
 scenedef 1 1 1 1 1 1 1 1 1 1 1
 scenemute 1 ..xxxx.x..
-# groove 1: rave stabs enter + 909 claps + stutter
+# groove 1: in-key rave stabs + 909 claps + stutter
 scenedef 2 2 1 1 1 1 1 1 1 1 2
 scenemute 2 ..x.xx.x..
 # peak 1: twin 303s + Moog sub + rave stabs!
 scenedef 3 2 1 1 1 1 1 1 1 1 1
 scenemute 3 .....x.x..
-# surprise: euphoric beatless vocal pad + zaps
-scenedef 4 1 1 1 1 1 1 1 1 1 1
-scenemute 4 xxxx..x...
-# surprise: 16-bar unfiltered screaming 303 acid solo!
-scenedef 5 1 2 1 1 1 1 1 1 1 1
-scenemute 5 ..xxxx.x..
-# build: 909 snare roll + twin 303s + 1-beat silence
-scenedef 6 3 2 1 1 1 1 1 1 1 3
+# SURPRISE: beatless euphoric vocal pad + acid zaps
+scenedef 4 1 1 1 1 1 2 1 1 1 1
+scenemute 4 xxxxx.x...
+# SOLO: 16-bar unfiltered screaming twin-303 acid battle!
+scenedef 5 1 2 2 1 1 1 1 1 1 1
+scenemute 5 ...xxx.x..
+# build: 909 snare roll + twin 303s + dead stop
+scenedef 6 3 2 2 2 1 2 1 1 1 3
 scenemute 6 ....x.....
-# warehouse explosion: all 8 tracks raging!
-scenedef 7 2 2 1 1 1 1 1 1 1 1
+# WAREHOUSE EXPLOSION: frantic octave acid + all 8 tracks!
+scenedef 7 2 3 2 2 1 2 1 1 1 1
 scenemute 7 ..........
 # outro: 303 + 909 kick cool-down
 scenedef 8 1 1 1 1 1 1 1 1 1 1

@@ -11,7 +11,7 @@ P("acid 303", "bass", "analog", 64, 0, 1, mode="legato", glide=24, amp=(0, 62, 7
   filter=("acid", 48, 86, 116, 40), shaper=32, env_mod=80, env_dst="shape", fx1=("drive", 46, 84, 70),
   genres=("acid", "techno"))
 P("acid sqr", "bass", "analog", 96, 0, 1, mode="legato", glide=28, amp=(0, 58, 60, 26), fenv=(0, 44, 0, 24),
-  filter=("acid", 42, 96, 120, 48), shaper=44, fx1=("rat", 38, 76, 56), genres=("acid", "techno"))
+  filter=("acid", 42, 96, 120, 48), shaper=44, fx1=("rat", 54, 48, 84, 72), genres=("acid", "techno"))
 P("reese", "bass", "analog", 64, 68, 5, mode="legato", glide=34, amp=(0, 70, 120, 46), fenv=(12, 76, 48, 46),
   filter=("lp24", 62, 34, 84, 52), g2=("sub", 64, 72, 68), width=78, shaper=36, drift=26,
   fx1=("chorus", 36, 54, 64), genres=("dnb", "dubstep"))
@@ -28,7 +28,7 @@ P("808 boom", "bass", "analog", 0, 0, 1, mode="mono", glide=26, amp=(0, 96, 0, 6
 # ---- KEYS & EPIANO (fm, wavetable, analog, modal) ----------------------------------------
 P("epiano", "keys", "fm", 1, 52, 96, amp=(0, 86, 42, 48), fenv=(0, 68, 16, 44),
   filter=("lp12", 92, 8, 86, 64), width=42, env_mod=96, env_dst="timbre", drift=20,
-  fx1=("juno", 0, 0, 48), sends=(12, 28), genres=("lofi", "house", "neosoul"))
+  fx1=("juno", 0, 84, 52), sends=(12, 28), genres=("lofi", "house", "neosoul"))
 P("wurli", "keys", "fm", 5, 44, 52, amp=(0, 82, 54, 42), fenv=(0, 64, 22, 38),
   filter=("lp12", 84, 14, 82, 64), shaper=26, drift=24, lfo=("wobble", 88, 64, 88, 64, 0),
   fx1=("drive", 24, 72, 44), sends=(10, 24), genres=("lofi", "soul"))
@@ -46,7 +46,7 @@ P("organ", "keys", "chord", 0, 64, 18, amp=(0, 64, 120, 24), fenv=(0, 64, 127, 2
 
 # ---- CHORDS & STABS (chord, analog, wavetable) -------------------------------------------
 P("deep stab", "chord", "chord", 3, 64, 60, amp=(4, 72, 64, 52), fenv=(0, 56, 18, 44),
-  filter=("lp24", 66, 36, 98, 64), width=84, drift=24, fx1=("juno", 1, 0, 64), fx2=("delay", 70, 54, 58, 64),
+  filter=("lp24", 66, 36, 98, 64), width=84, drift=24, fx1=("juno", 1, 78, 64), fx2=("delay", 70, 54, 58, 64),
   sends=(24, 34), genres=("house", "techno", "dub"))
 P("in key pad", "chord", "chord", 16, 72, 48, amp=(48, 88, 104, 82), fenv=(42, 86, 56, 76),
   filter=("lp12", 78, 22, 88, 64), width=96, drift=32, fx1=("chorus", 42, 60, 72), sends=(22, 48),
@@ -82,7 +82,7 @@ P("acid lead", "lead", "analog", 80, 16, 2, mode="legato", glide=26, amp=(0, 64,
 # ---- PADS & STRINGS (analog, wavetable, chord, modal) ------------------------------------
 P("warm pad", "pad", "analog", 72, 48, 5, amp=(64, 92, 110, 88), fenv=(58, 92, 64, 84),
   filter=("ladder", 64, 26, 92, 64), g2=("analog", 76, 28, 40), width=96, drift=38,
-  lfo=("wave", 36, 78, "filter free", 0, 1), fx1=("juno", 2, 0, 84), sends=(24, 54), genres=("ambient", "house"))
+  lfo=("wave", 36, 78, "filter free", 0, 1), fx1=("juno", 2, 80, 84), sends=(24, 54), genres=("ambient", "house"))
 P("wt drift", "pad", "wavetable", 4, 44, 46, amp=(60, 90, 108, 86), fenv=(54, 90, 60, 82),
   filter=("lp12", 78, 22, 88, 64), width=108, drift=28, lfo=("drift", 28, 64, "synth free", 2, 64),
   fx1=("chorus", 40, 64, 76), sends=(28, 58), genres=("ambient", "generative"))
@@ -90,10 +90,10 @@ P("vocal pad", "voice", "wavetable", 3, 56, 32, amp=(54, 88, 106, 82), fenv=(48,
   filter=("bp12", 74, 42, 86, 64), g2=("noise", 82, 0, 18), width=92, drift=26,
   lfo=("wave", 32, 76, "synth free", 2, 1), sends=(24, 52), genres=("ambient", "lofi"))
 P("strings", "strings", "analog", 64, 52, 7, amp=(52, 86, 114, 78), fenv=(44, 84, 70, 74),
-  filter=("lp12", 86, 14, 80, 64), width=102, drift=30, lowcut=36, fx1=("juno", 2, 0, 92), sends=(18, 48),
+  filter=("lp12", 86, 14, 80, 64), width=102, drift=30, lowcut=36, fx1=("juno", 2, 86, 92), sends=(18, 48),
   genres=("synthpop", "ambient", "house"))
 P("spiral pad", "pad", "wavetable", 5, 30, 84, amp=(58, 92, 104, 88), fenv=(52, 90, 52, 84),
-  filter=("lp24", 72, 34, 92, 64), width=112, env_mod=96, env_dst="timbre", fx1=("phaser", 36, 64, 72),
+  filter=("lp24", 72, 34, 92, 64), width=112, env_mod=96, env_dst="timbre", fx1=("phaser", 46, 78, 42, 72),
   sends=(30, 56), genres=("ambient", "dub"))
 P("choir", "voice", "wavetable", 3, 74, 18, amp=(56, 90, 112, 82), fenv=(48, 88, 66, 78),
   filter=("lp12", 82, 24, 82, 64), g2=("analog", 76, 0, 34), width=96, drift=24, fx1=("chorus", 32, 58, 72),
@@ -146,26 +146,26 @@ P("grain cloud", "pad", "sample", smp("bowl"), 42, 5, amp=(48, 92, 108, 86), fen
   filter=("lp12", 96, 16, 78, 64), width=92, sends=(32, 60), genres=("ambient", "generative"))
 
 # ---- HARD DIGITAL CHIPTUNES (FG2_CHIP: NES, Game Boy, C64 SID, Arcade) -------------------
-P("nes pulse", "lead", "analog", 118, 0, 1, mode="mono", glide=10, amp=(0, 52, 92, 18), fenv=(0, 44, 0, 16),
-  filter=("lp12", 122, 8, 68, 64), g2=("chip", 64, 34, 92), env_mod=80, env_dst="shape",
+P("nes pulse", "lead", "analog", 118, 0, 1, mode="mono", glide=8, volume=118, amp=(0, 54, 96, 16), fenv=(0, 42, 0, 14),
+  filter=("lp12", 120, 6, 68, 64), g2=("chip", 64, 34, 88), env_mod=76, env_dst="shape",
   sends=(14, 10), genres=("chiptune", "electro", "hyperpop"))
-P("nes tri", "bass", "analog", 32, 0, 1, mode="mono", volume=124, amp=(0, 68, 114, 22), fenv=(0, 48, 12, 20),
-  filter=("lp12", 98, 12, 74, 48), g2=("chip", 64, 12, 116), sub=48, sub_wave="sine",
+P("nes tri", "bass", "analog", 32, 0, 1, mode="mono", volume=124, amp=(0, 68, 114, 20), fenv=(0, 48, 12, 18),
+  filter=("lp12", 96, 10, 74, 48), g2=("chip", 64, 12, 116), sub=48, sub_wave="sine",
   genres=("chiptune", "electro"))
-P("sid arp", "pluck", "chord", 2, 64, 112, amp=(0, 46, 20, 22), fenv=(0, 38, 0, 18),
-  filter=("lp12", 116, 24, 90, 64), g2=("chip", 76, 48, 74), width=64,
-  sends=(20, 14), genres=("chiptune", "synthwave", "hyperpop"))
-P("chip noise", "fx", "analog", 112, 0, 1, mode="mono", amp=(0, 42, 0, 24), fenv=(0, 32, 0, 20),
+P("sid arp", "pluck", "analog", 112, 14, 1, mode="poly", volume=112, amp=(0, 44, 14, 18), fenv=(0, 36, 0, 16),
+  filter=("lp12", 116, 20, 86, 64), g2=("chip", 76, 44, 78), width=56,
+  sends=(18, 12), genres=("chiptune", "synthwave", "hyperpop"))
+P("chip noise", "fx", "analog", 112, 0, 1, mode="mono", amp=(0, 42, 0, 22), fenv=(0, 32, 0, 18),
   filter=("hp12", 42, 34, 96, 64), g2=("chip", 76, 78, 118), env_mod=112, env_dst="pitch",
   sends=(22, 18), genres=("chiptune", "electro", "fx"))
-P("8bit bell", "bell", "fm", 19, 64, 88, amp=(0, 74, 0, 48), fenv=(0, 56, 0, 42),
-  filter=("lp12", 118, 10, 74, 64), g2=("chip", 54, 112, 72), width=70,
-  sends=(26, 36), genres=("chiptune", "hyperpop", "trap"))
+P("8bit bell", "bell", "fm", 6, 56, 84, volume=114, amp=(0, 72, 0, 44), fenv=(0, 54, 0, 38),
+  filter=("lp12", 118, 8, 74, 64), g2=("chip", 58, 108, 52), width=66,
+  sends=(24, 34), genres=("chiptune", "hyperpop", "trap"))
 
 # ---- DX7 FM CLASSICS (crystalline tine, slap bass, glossy brass, woody mallet) -----------
 P("dx7 ep", "keys", "fm", 1, 46, 112, amp=(0, 88, 36, 52), fenv=(0, 62, 12, 46),
   filter=("lp12", 104, 6, 82, 64), width=56, env_mod=104, env_dst="timbre", drift=14,
-  fx1=("juno", 1, 0, 54), sends=(16, 32), genres=("synthwave", "house", "dnb"))
+  fx1=("juno", 1, 88, 54), sends=(16, 32), genres=("synthwave", "house", "dnb"))
 P("dx7 slap", "bass", "fm", 3, 86, 38, mode="mono", volume=122, amp=(0, 56, 32, 22), fenv=(0, 36, 0, 20),
   filter=("lp12", 98, 16, 94, 56), sub=56, env_mod=116, env_dst="timbre", shaper=24,
   genres=("electro", "electronica", "funk"))
@@ -182,7 +182,7 @@ P("prophet syn", "lead", "analog", 64, 10, 1, mode="legato", glide=20, amp=(0, 7
   shaper=28, drift=18, sends=(24, 28), genres=("electronica", "synthwave", "electro"))
 P("juno pwm", "pad", "analog", 104, 34, 3, amp=(34, 88, 112, 74), fenv=(28, 84, 64, 68),
   filter=("lp24", 76, 18, 88, 64), width=96, drift=28, lfo=("wave", 42, 88, "synth free", 3, 1),
-  fx1=("juno", 2, 0, 88), sends=(22, 48), genres=("synthwave", "electronica", "house"))
+  fx1=("juno", 2, 84, 88), sends=(22, 48), genres=("synthwave", "electronica", "house"))
 P("moog bass", "bass", "analog", 64, 16, 2, mode="mono", glide=14, volume=122, amp=(0, 60, 82, 28), fenv=(0, 44, 10, 24),
   filter=("ladder", 52, 42, 108, 48), sub=76, sub_wave="square", shaper=34, drift=16,
   genres=("electro", "synthwave", "electronica"))
@@ -201,16 +201,16 @@ P("dark bell", "bell", "modal", 3, 72, 28, amp=(0, 86, 0, 68), fenv=(0, 66, 0, 5
   filter=("lp12", 108, 16, 80, 64), g2=("x-mod", 71, 18, 28), width=88, drift=22,
   sends=(34, 56), genres=("trap", "dnb", "techno"))
 
-# ---- METAL / POP PUNK / ALT / EMO GUITARS (RAT amp, cab filter, modal string, power chord)
-P("power chug", "chord", "chord", 1, 64, 68, amp=(0, 64, 104, 24), fenv=(0, 52, 68, 22),
-  filter=("lp24", 68, 22, 82, 56), shaper=58, width=82, drift=18, lowcut=42,
-  fx1=("rat", 96, 60, 112), sends=(6, 18), genres=("metal", "punk", "alt"))
-P("metal chug", "lead", "modal", 0, 96, 56, mode="mono", glide=8, volume=124, amp=(0, 60, 88, 18), fenv=(0, 44, 28, 16),
-  filter=("lp24", 66, 26, 92, 52), shaper=66, width=68, lowcut=36,
-  fx1=("rat", 108, 56, 118), sends=(4, 14), genres=("metal", "punk", "alt"))
-P("emo clean", "pluck", "modal", 0, 86, 24, amp=(0, 88, 28, 58), fenv=(0, 74, 20, 52),
-  filter=("lp12", 112, 10, 74, 64), width=74, drift=14,
-  fx1=("juno", 1, 0, 56), sends=(26, 44), genres=("emo", "punk", "alt"))
-P("shred lead", "lead", "analog", 64, 14, 2, mode="legato", glide=18, amp=(0, 74, 114, 34), fenv=(0, 56, 36, 30),
-  filter=("lp24", 78, 30, 88, 60), g2=("x-mod", 71, 104, 66), env_mod=106, env_dst="gen 2",
-  shaper=48, width=64, fx1=("rat", 88, 64, 104), sends=(26, 34), genres=("metal", "punk", "alt"))
+# ---- METAL / POP PUNK / ALT / EMO GUITARS (RAT amp with proper level, cab filter, modal string, power chord)
+P("power chug", "chord", "chord", 1, 64, 72, volume=118, amp=(0, 64, 108, 22), fenv=(0, 48, 66, 20),
+  filter=("lp24", 74, 24, 84, 56), shaper=56, width=96, drift=18, lowcut=44,
+  fx1=("rat", 92, 46, 88, 116), sends=(6, 16), genres=("metal", "punk", "alt"))
+P("metal chug", "lead", "analog", 70, 22, 2, mode="mono", glide=6, volume=122, amp=(0, 44, 64, 14), fenv=(0, 34, 18, 14),
+  filter=("lp24", 66, 28, 96, 54), g2=("analog", 71, 72, 92), shaper=62, width=82, lowcut=38,
+  fx1=("rat", 104, 44, 92, 120), sends=(4, 12), genres=("metal", "punk", "alt"))
+P("emo clean", "pluck", "modal", 0, 92, 20, volume=126, amp=(0, 92, 34, 62), fenv=(0, 78, 24, 56),
+  filter=("lp12", 116, 10, 76, 64), width=78, drift=14,
+  fx1=("juno", 1, 96, 56), sends=(24, 42), genres=("emo", "punk", "alt"))
+P("shred lead", "lead", "analog", 64, 16, 2, mode="legato", glide=16, volume=118, amp=(0, 76, 116, 32), fenv=(0, 54, 34, 28),
+  filter=("lp24", 82, 28, 88, 60), g2=("x-mod", 71, 104, 62), env_mod=104, env_dst="gen 2",
+  shaper=44, width=68, fx1=("rat", 86, 46, 86, 108), sends=(24, 32), genres=("metal", "punk", "alt"))
