@@ -25,11 +25,13 @@
  * Levels: a balanced gain per key: every model is trimmed (SPEC[].trim) so that its defaults at
  * velocity 127 and volume 0 dB peak between -12 and -6 dBFS, the kick and snare on top (-6), the hats
  * and the shaker under them. The key's DP_VOLUME, DP_PAN and the hit's velocity are applied here;
- * the track's TP_SEND1/2/T scale the three send buffers (mono, pre track fader, pre filter). The track's TP_LEVEL and TP_PAN (and the punch-in mute) belong to the
+ * the track's TP_SEND1/2/T scale the three send buffers (mono, pre track fader; through the dynamic filter as the pair,
+ * since 2026-11-26). The track's TP_LEVEL and TP_PAN (and the punch-in mute) belong to the
  * engine layer, which applies them to all five buffers after drumline_render. Pan, volume and the
  * sends are re-read every SY_CHUNK samples and ramped across the chunk, so a knob turn is heard
  * without zipper noise. The dynamic filter (drumline_filter, FT_DYNAMIC) runs on the summed dry
- * output of the track: a 12 dB low cut and hi cut, a one-knob compressor and a tanh-shaped drive.
+ * output of the track and its two sends: a 12 dB low cut and hi cut, a one-knob compressor (keyed by the pair) and a
+ * tanh-shaped drive.
  *
  * Threads: drumline_hit / release / choke / filter and drumline_render run in one context (the
  * audio interrupt: the engine queues the keys' hits and the page's knobs). par[] is written by the
@@ -51,34 +53,66 @@ const char *const DM_NAME[NDM] = {"kick", "snare", "hat", "clap", "shaker", "tam
                                   "conga", "tom", "fm", "sample", "x kick", "x snare", "x hat", "x clap", "x tom",
                                   "x rim", "x fm", "x noise", "clang", "sophie", "909 kick", "909 snare", "909 tom",
                                   "909 rim", "909 clap", "909 hat", "909 open", "909 ride", "909 crash"};
-const char *const DM_KNOB[NDM][4] = {
-    [DM_KICK] = {"pitch", "length", "punch", "tone"},    [DM_SNARE] = {"pitch", "length", "wires", "punch"},
-    [DM_HIHAT] = {"pitch", "length", "metal", "focus"},  [DM_CLAP] = {"tone", "length", "spread", "tail"},
-    [DM_SHAKER] = {"color", "length", "swell", "return"}, [DM_TAMB] = {"tone", "length", "jingle", "hiss"},
-    [DM_RESO] = {"pitch", "length", "bright", "pluck"},  [DM_CONGA] = {"pitch", "length", "slide", "drive"},
-    [DM_TOM] = {"pitch", "length", "sweep", "rate"},     [DM_FM] = {"pitch", "length", "mod", "feedback"},
-    [DM_SAMPLE] = {"sample", "pitch", "start", "reverse"},
-    [DM_XKICK] = {"pitch", "length", "tone", "sweep"},   [DM_XSNARE] = {"pitch", "length", "tone", "snap"},
-    [DM_XHAT] = {"pitch", "length", "tone", "res"},      [DM_XCLAP] = {"tone", "length", "drive"},
-    [DM_XTOM] = {"pitch", "length", "tone", "sweep"},    [DM_XRIM] = {"pitch", "length", "tone", "sweep"},
-    [DM_XFM] = {"pitch", "length", "ratio", "mod decay"}, [DM_XNOISE] = {"tone", "length", "drive"},
-    [DM_CLANG] = {"pitch", "length", "color", "metal"},   [DM_SOPHIE] = {"pitch", "length", "color", "metal"},
+/* knob names (0..7) stored as 1-byte indices into a flat NUL-delimited word pool (saves ~700 B of pointer tables) */
+enum {
+    DW_NONE, DW_PITCH, DW_LENGTH, DW_PUNCH, DW_TONE, DW_WIRES, DW_METAL, DW_FOCUS, DW_SPREAD, DW_TAIL,
+    DW_COLOR, DW_SWELL, DW_RETURN, DW_JINGLE, DW_HISS, DW_BRIGHT, DW_PLUCK, DW_SLIDE, DW_DRIVE, DW_SWEEP,
+    DW_RATE, DW_MOD, DW_FEEDBACK, DW_SAMPLE, DW_START, DW_REVERSE, DW_SNAP, DW_RES, DW_RATIO, DW_MODDEC,
+    DW_DECAY, DW_ATTACK, DW_SNAPPY, DW_SIZE, DW_SHAPE, DW_CLICK, DW_HARM, DW_WIRE, DW_BODY, DW_NOISE,
+    DW_FM, DW_INDEX, DW_MODEL, DW_FOLD, DW_CRUSH, DW_DEPTH
+};
+static const char DM_WORDS[] =
+    "\0pitch\0length\0punch\0tone\0wires\0metal\0focus\0spread\0tail\0"
+    "color\0swell\0return\0jingle\0hiss\0bright\0pluck\0slide\0drive\0sweep\0"
+    "rate\0mod\0feedback\0sample\0start\0reverse\0snap\0res\0ratio\0mod decay\0"
+    "decay\0attack\0snappy\0size\0shape\0click\0harm\0wire\0body\0noise\0"
+    "fm\0index\0model\0fold\0crush\0depth";
+static const uint8_t DM_KNOB_W[NDM][8] = {
+    [DM_KICK]     = {DW_PITCH, DW_LENGTH, DW_PUNCH, DW_TONE},
+    [DM_SNARE]    = {DW_PITCH, DW_LENGTH, DW_WIRES, DW_PUNCH},
+    [DM_HIHAT]    = {DW_PITCH, DW_LENGTH, DW_METAL, DW_FOCUS},
+    [DM_CLAP]     = {DW_TONE, DW_LENGTH, DW_SPREAD, DW_TAIL},
+    [DM_SHAKER]   = {DW_COLOR, DW_LENGTH, DW_SWELL, DW_RETURN},
+    [DM_TAMB]     = {DW_TONE, DW_LENGTH, DW_JINGLE, DW_HISS},
+    [DM_RESO]     = {DW_PITCH, DW_LENGTH, DW_BRIGHT, DW_PLUCK},
+    [DM_CONGA]    = {DW_PITCH, DW_LENGTH, DW_SLIDE, DW_DRIVE},
+    [DM_TOM]      = {DW_PITCH, DW_LENGTH, DW_SWEEP, DW_RATE},
+    [DM_FM]       = {DW_PITCH, DW_LENGTH, DW_MOD, DW_FEEDBACK},
+    [DM_SAMPLE]   = {DW_SAMPLE, DW_PITCH, DW_START, DW_REVERSE},
+    [DM_XKICK]    = {DW_PITCH, DW_LENGTH, DW_TONE, DW_SWEEP, DW_CLICK, DW_HARM, DW_DRIVE},
+    [DM_XSNARE]   = {DW_PITCH, DW_LENGTH, DW_TONE, DW_SNAP, DW_WIRE, DW_BODY, DW_DRIVE},
+    [DM_XHAT]     = {DW_PITCH, DW_LENGTH, DW_TONE, DW_RES, DW_NOISE, DW_METAL, DW_DRIVE},
+    [DM_XCLAP]    = {DW_TONE, DW_LENGTH, DW_DRIVE},
+    [DM_XTOM]     = {DW_PITCH, DW_LENGTH, DW_TONE, DW_SWEEP, DW_NOISE, DW_FM, DW_DRIVE},
+    [DM_XRIM]     = {DW_PITCH, DW_LENGTH, DW_TONE, DW_SWEEP, DW_NOISE, DW_DRIVE},
+    [DM_XFM]      = {DW_PITCH, DW_LENGTH, DW_RATIO, DW_MODDEC, DW_CLICK, DW_INDEX, DW_DRIVE},
+    [DM_XNOISE]   = {DW_TONE, DW_LENGTH, DW_DRIVE},
+    [DM_CLANG]    = {DW_PITCH, DW_LENGTH, DW_COLOR, DW_METAL, DW_MODEL, DW_SWEEP, DW_FEEDBACK, DW_FOLD},
+    [DM_SOPHIE]   = {DW_PITCH, DW_LENGTH, DW_COLOR, DW_METAL, DW_MODEL, DW_FEEDBACK, DW_SWEEP, DW_CRUSH},
     /* 9W9's pots (d909.h): the kick's sweep is its Tune (the drop's time), the snare's tone its wires' decay */
-    [DM_909KICK] = {"pitch", "decay", "attack", "sweep"}, [DM_909SNARE] = {"pitch", "decay", "snappy", "tone"},
-    [DM_909TOM] = {"pitch", "decay", "attack", "size"},   [DM_909RIM] = {"pitch", "drive", "shape"},
-    [DM_909CLAP] = {"tone", "tail", "drive", "shape"},
-    [DM_909CH] = {"pitch", "decay", "drive", "shape"},    [DM_909OH] = {"pitch", "decay", "drive", "shape"},
-    [DM_909RIDE] = {"pitch", "decay", "drive", "shape"},  [DM_909CRASH] = {"pitch", "decay", "drive", "shape"},
+    [DM_909KICK]  = {DW_PITCH, DW_DECAY, DW_ATTACK, DW_SWEEP, DW_DEPTH, DW_DRIVE, DW_SHAPE},
+    [DM_909SNARE] = {DW_PITCH, DW_DECAY, DW_SNAPPY, DW_TONE, DW_DRIVE, DW_SHAPE},
+    [DM_909TOM]   = {DW_PITCH, DW_DECAY, DW_ATTACK, DW_SIZE, DW_DRIVE, DW_SHAPE},
+    [DM_909RIM]   = {DW_PITCH, DW_DRIVE, DW_SHAPE},
+    [DM_909CLAP]  = {DW_TONE, DW_TAIL, DW_DRIVE, DW_SHAPE},
+    [DM_909CH]    = {DW_PITCH, DW_DECAY, DW_DRIVE, DW_SHAPE},
+    [DM_909OH]    = {DW_PITCH, DW_DECAY, DW_DRIVE, DW_SHAPE},
+    [DM_909RIDE]  = {DW_PITCH, DW_DECAY, DW_DRIVE, DW_SHAPE},
+    [DM_909CRASH] = {DW_PITCH, DW_DECAY, DW_DRIVE, DW_SHAPE},
 };
-/* knobs 5..8 (a model with more than four) */
-const char *const DM_KNOB2[NDM][4] = {
-    [DM_XKICK] = {"click", "harm", "drive"},   [DM_XSNARE] = {"wire", "body", "drive"},
-    [DM_XHAT] = {"noise", "metal", "drive"},
-    [DM_XTOM] = {"noise", "fm", "drive"},      [DM_XRIM] = {"noise", "drive"},
-    [DM_XFM] = {"click", "index", "drive"},
-    [DM_CLANG] = {"model", "sweep", "feedback", "fold"}, [DM_SOPHIE] = {"model", "feedback", "sweep", "crush"},
-    [DM_909KICK] = {"depth", "drive", "shape"}, [DM_909SNARE] = {"drive", "shape"}, [DM_909TOM] = {"drive", "shape"},
-};
+const char *dm_knob_name(int m, int k)
+{
+    uint8_t id;
+    const char *p = DM_WORDS;
+    if (m < 0 || m >= NDM || k < 0 || k >= 8)
+        return 0;
+    id = DM_KNOB_W[m][k];
+    if (!id)
+        return 0;
+    while (id--)
+        while (*p++) {}
+    return p;
+}
 const char *const SPH_MODEL_N[7] = {"fuse", "stack", "split", "shard", "pipe", "boom", "kick"};
 const char *const CLANG_MODEL_N[4] = {"fuse", "boom", "pipe", "shard"};
 const char *const DM9_SHAPE_N[7] = {"diode", "clip", "sat", "fuzz", "pdist", "fold", "crush"};   /* (9W9's dists) */
@@ -238,8 +272,10 @@ typedef struct {
             struct ds_params dp;
             uint8_t dtrig, dfold;
         };
-        struct {                      /* the 909 models: the slot of d9_slot its hit plays in */
+        struct {                      /* the 909 models: the slot of d9_slot its hit plays in; how long it has been
+                                       * under D9_QUIET (samples, held at its most) */
             uint8_t d9s;
+            uint16_t d9q;
         };
     };
     /* the key's own stage (DP_ATTACK..DP_FTYPE) */
@@ -247,7 +283,8 @@ typedef struct {
     float eatt, ehold, edec;          /* the attack's end, the hold's end (samples); the decay's log a sample (0: off) */
     float eg;                         /* the envelope now (at the sub-block's start) */
     float fz1, fz2;                   /* the filter's states */
-    uint8_t ftype, sidx, sci, rsv2;   /* the filter's type (DF_*); the sample model's sample, its cache + 1 */
+    uint8_t ftype, sidx, sci, mq;     /* the filter's type (DF_*); the sample model's sample, its cache + 1; the Mix
+                                       * page's mute of its key, faded: 0 heard .. 255 silent (control) */
 } dvoice_t;
 
 
@@ -258,7 +295,7 @@ typedef struct {
     float thr, slope, makeup;         /* the compressor: threshold (linear), dB taken per dB over, gain */
     float drive, dcomp;               /* tanh drive and its level compensation */
     float env, gain;                  /* the follower and the gain it last chose */
-    float lo[4], hi[4];               /* low cut L1 L2 R1 R2, hi cut the same */
+    float lo[8], hi[8];               /* low cut L1 L2 R1 R2, then the sends' (S1 two, S2 two), hi cut the same */
 } dynf_t;
 
 #define NDSC 4                        /* sample caches: sample keys sounding at once (a fifth takes the oldest's) */
@@ -267,6 +304,7 @@ struct drumline {
     dvoice_t v[NDVOICE];
     smp_cache_t sc[NDSC];             /* the sample model's decoded windows (dsp/sample.h) */
     int8_t sc_owner[NDSC];            /* the voice holding each, -1 */
+    uint16_t amute;                   /* the keys muted at the mixer (bit k: key k; drumline_amute) */
     dynf_t f;
 };
 /* every kit's strings and 909 voices (2026-10-30: the strings were each kit's own two, 6 KB for three kits; shared,
@@ -274,13 +312,16 @@ struct drumline {
  * too). The kits all render on the first core, and their hits come between renders: one owner at a time */
 #ifdef PLAT_HOST
 #define DL_POOL
+#define DL_SPARE
 #else
 #define DL_POOL __attribute__((section(".pool")))   /* (the pool: zeroed at start, as .bss) */
+#define DL_SPARE __attribute__((section(".spare")))   /* (NOINIT's spare room, fm1-base plat.h PLAT_SPARE: zeroed at
+                                                       * start, outside the SRAM budget) */
 #endif
 typedef struct { drumline_t *d; int8_t vi; } dl_own_t;
-static int16_t dl_line[NRESO][RESO_LEN] DL_POOL;
+static int16_t dl_line[NRESO][RESO_LEN] DL_SPARE;
 static dl_own_t dl_lown[NRESO] DL_POOL;
-static d909_t d9_slot[N909] DL_POOL;
+static d909_t d9_slot[N909] DL_SPARE;
 static dl_own_t d9_own[N909] DL_POOL;
 _Static_assert(sizeof(struct drumline) <= DRUMLINE_BYTES, "drumline_t does not fit DRUMLINE_BYTES");
 #ifdef PLAT_HOST
@@ -729,7 +770,7 @@ static void sophie_start(dvoice_t *v, float note, float dec, const float *kn, co
 /* drive 58: Sophie's curve (its units 66, a gain of 5.95), and the gain that brings a full output back to 1 */
 #define SPH_DG 5.95f
 #define SPH_DN 1.14600f
-static void sophie_render(dvoice_t *v, float *t, int m, float *envp)
+static __attribute__((noinline)) void sophie_render(dvoice_t *v, float *t, int m, float *envp)
 {
     const int model = v->smodel, kick = v->skick, shaped = model >= SPH_PIPE;
     const int need_m2 = kick || model <= SPH_SPLIT, need_m3 = !kick && (model == SPH_STACK || model == SPH_SPLIT);
@@ -1009,14 +1050,15 @@ static void start(drumline_t *d, dvoice_t *v, int sound, int vel, int pitch_semi
         v->b = 0.25f + 0.9f * k4;                     /* the tail's level */
         reso_set(v, hz, 900.0f + 600.0f * k4);
         break;
-    case DM_SHAKER:                                   /* noise through a resonator (color), a fade-in
-                                                       * (swell), then the shake back (return = how soon) */
-        hz = 2000.0f * fm_exp2f(k1 * 2.2f + semi * (1.0f / 12.0f));
-        v->k2 = dec_k(0.002f + 0.06f * k3);           /* the swell: 2 .. 60 ms */
-        v->cnt = (int32_t)(0.2f * fm_exp2f(-3.0f * k4) * SR);
+    case DM_SHAKER:                                   /* differenced noise (no lows) through a broad band high
+                                                       * up (color 3.2 .. 9.7 kHz), a short fade-in (swell),
+                                                       * then a softer second grain (return = how soon) */
+        hz = 3200.0f * fm_exp2f(k1 * 1.6f + semi * (1.0f / 12.0f));
+        v->k2 = dec_k(0.0005f + 0.0145f * k3);        /* the swell: 0.5 .. 15 ms */
+        v->cnt = (int32_t)((0.008f + 0.06f * (1.0f - k4)) * SR);   /* the grain back: 8 .. 68 ms */
         v->bursts = 1;
-        reso_set(v, hz, 2500.0f - 1500.0f * k1);
-        v->g *= 1.0f + 0.5f * k1;                     /* a narrow band is quieter in RMS, peakier */
+        v->a = 0.0f;                                  /* the last noise sample (the difference) */
+        reso_set(v, hz, hz * 1.1f);
         break;
     case DM_TAMB: {                                   /* jingles: six high partials (jingle = how long they
                                                        * ring, their share) and a high-passed noise (hiss = its share and
@@ -1235,7 +1277,7 @@ static inline float x_sqfix(uint32_t p, uint32_t i)
 
 /* the x models, m samples into t[]: env / k the gate (a choke), env2 / k2 layer 1, ph / inc oscillator 1. Returns
  * with env 0 when the layers have all faded (the voice ends) */
-static void x_render(dvoice_t *v, float *t, int m, float *envp, float *env2p, float *php)
+static __attribute__((noinline)) void x_render(dvoice_t *v, float *t, int m, float *envp, float *env2p, float *php)
 {
     int i, model = v->model;
     float env = *envp, k = v->k, env2 = *env2p, k2 = v->k2, ph = *php, inc = v->inc, g = v->g;
@@ -1445,8 +1487,12 @@ static void clang_render(dvoice_t *v, float *t, int m, float *envp)
     *envp = env;
 }
 
+#define D9_QUIET 1e-5f                                /* (-100 dB) */
+#define D9_QUIET_N 1323                               /* (30 ms) */
 /* ---- one voice, m samples (<= SUB) of mono into t[] (nine: its 909 slot, held; else 0) ---- */
-static void render_voice(dvoice_t *v, int16_t *line, smp_cache_t *sc, d909_t *nine, float *t, int m)
+/* (out of line, and x_render, sophie_render and dynf_run: inlined into drumline_render_kick, the -O2 build came to
+ * 2 KB more for the same loops; a call a voice every 32 samples) */
+static __attribute__((noinline)) void render_voice(dvoice_t *v, int16_t *line, smp_cache_t *sc, d909_t *nine, float *t, int m)
 {
     int i;
     float env = v->env, k = v->k, env2 = v->env2, k2 = v->k2, ph = v->ph, inc = v->inc, g = v->g;
@@ -1556,18 +1602,19 @@ static void render_voice(dvoice_t *v, int16_t *line, smp_cache_t *sc, d909_t *ni
         break;
     }
     case DM_SHAKER: {
-        float c1 = v->c1, c2 = v->c2, c3 = v->c3, f1 = v->f1, f2 = v->f2;
+        float c1 = v->c1, c2 = v->c2, c3 = v->c3, f1 = v->f1, f2 = v->f2, x1 = v->a;
         int32_t cnt = v->cnt, bursts = v->bursts;
         for (i = 0; i < m; i++) {
-            float n = noise(&rng) * c3 + c1 * f1 + c2 * f2;
+            float x = noise(&rng), n = (x - x1) * c3 + c1 * f1 + c2 * f2;
+            x1 = x;
             f2 = f1;
             f1 = n;
-            if (bursts && --cnt == 0) {               /* the shake back: a second, softer hit */
+            if (bursts && --cnt == 0) {               /* the shake back: a second grain, ~10 dB under the
+                                                       * first, on top of what still sounds (never a gap) */
                 bursts--;
-                env2 = 1.0f;
-                env = fm_maxf(env, 0.7f);
+                env = fm_maxf(env, 0.32f);
             }
-            t[i] = n * env * (1.0f - env2) * 0.8f * g;
+            t[i] = n * env * (1.0f - env2) * g;
             env *= k;
             env2 *= k2;
         }
@@ -1575,6 +1622,7 @@ static void render_voice(dvoice_t *v, int16_t *line, smp_cache_t *sc, d909_t *ni
         v->bursts = bursts;
         v->f1 = f1;
         v->f2 = f2;
+        v->a = x1;
         break;
     }
     case DM_TAMB: {
@@ -1733,9 +1781,17 @@ static void render_voice(dvoice_t *v, int16_t *line, smp_cache_t *sc, d909_t *ni
     case DM_909CH: case DM_909OH: case DM_909RIDE: case DM_909CRASH:
         if (!nine || !d909_render(nine, t, m))       /* (its slot taken, or the hit done: the voice ends) */
             env = 0.0f;
-        for (i = 0; i < m; i++) {                     /* the velocity, and the choke's fade */
-            t[i] *= g * env;
-            env *= k;
+        {
+            float pk = 0.0f;
+            for (i = 0; i < m; i++) {                 /* the velocity, and the choke's fade */
+                t[i] *= g * env;
+                env *= k;
+                pk = fm_maxf(pk, fm_fabsf(t[i]));
+            }
+            v->d9q = pk < D9_QUIET ? (uint16_t)(v->d9q + m < 65535 ? v->d9q + m : 65535) : 0;
+            if (v->d9q >= D9_QUIET_N)                 /* under -100 dB for 30 ms: done (9W9's countdown ran on to
+                                                       * its end; a clap's gaps are shorter) */
+                env = 0.0f;
         }
         break;
     default:
@@ -1833,12 +1889,20 @@ static float volume_lin(int v)
     return fm_db2lin((float)(v - VOL0) * (20.0f / (float)(127 - VOL0)));
 }
 
-/* the chunk's targets from par[]: volume, pan, the key's sends; ramped over m samples */
-static void control(const uint8_t *par, dvoice_t *v, int m)
+/* the chunk's targets from par[]: volume, pan, the key's sends; ramped over m samples. A key muted at the mixer
+ * (amute) fades out over ~5 ms, its output and its sends (v->mq: at once on a fresh voice) */
+static void control(const uint8_t *par, dvoice_t *v, int m, uint32_t amute)
 {
     const uint8_t *p = par + TP_DRUM(v->sound, 0);
     float a = (float)p[DP_PAN] * (1.0f / 127.0f), lin, l, r, s1, s2, im;
+    const int mt = amute >> v->sound & 1u ? 255 : 0, st = (m * 255 + 219) / 220;
     lin = volume_lin(p[DP_VOLUME]);
+    if (v->age == 0)
+        v->mq = (uint8_t)mt;
+    else if (v->mq != mt)
+        v->mq = (uint8_t)(mt ? (v->mq + st > 255 ? 255 : v->mq + st) : (v->mq - st < 0 ? 0 : v->mq - st));
+    if (v->mq)
+        lin *= (float)(255 - v->mq) * (1.0f / 255.0f);
     l = lin * fm_sin_turns(0.25f * (1.0f - a));       /* constant power: cos, sin of a quarter turn */
     r = lin * fm_sin_turns(0.25f * a);
     s1 = lin * (float)p[DP_SEND1] * (1.0f / 127.0f);
@@ -1862,7 +1926,7 @@ void drumline_filter(drumline_t *d, int type, int locut, int comp, int drive, in
     if (type != FT_DYNAMIC) {
         if (f->on) {                                  /* leaving: the states start clean next time */
             int i;
-            for (i = 0; i < 4; i++)
+            for (i = 0; i < 8; i++)
                 f->lo[i] = f->hi[i] = 0.0f;
             f->env = 0.0f;
             f->gain = 1.0f;
@@ -1888,39 +1952,44 @@ void drumline_filter(drumline_t *d, int type, int locut, int comp, int drive, in
 }
 
 
-/* m samples (<= SUB) of the dry pair through the filter, in place */
-static void dynf_run(dynf_t *f, float *l, float *r, int m)
+/* a channel through the low cut (two one-poles' high-passes) or the hi cut (two low-passes), its states st[2] */
+static void dynf_lo(float c, float *st, float *x, int m)
 {
-    int i;
+    float a0 = st[0], a1 = st[1];
+    for (int i = 0; i < m; i++) {
+        float y;
+        a0 += c * (x[i] - a0);
+        y = x[i] - a0;
+        a1 += c * (y - a1);
+        x[i] = y - a1;
+    }
+    st[0] = fm_flush(a0);
+    st[1] = fm_flush(a1);
+}
+static void dynf_hi(float c, float *st, float *x, int m)
+{
+    float a0 = st[0], a1 = st[1];
+    for (int i = 0; i < m; i++) {
+        a0 += c * (x[i] - a0);
+        a1 += c * (a0 - a1);
+        x[i] = a1;
+    }
+    st[0] = fm_flush(a0);
+    st[1] = fm_flush(a1);
+}
+/* m samples (<= SUB) of the dry pair and its two sends (mono) through the filter, in place: the sends as the pair (its
+ * cuts, the compressor's gain the pair's, the drive) */
+static __attribute__((noinline)) void dynf_run(dynf_t *f, float *l, float *r, float *s1, float *s2, int m)
+{
+    int i, c;
     float pk = 0.0f, g0 = f->gain, g1, dg;
-    if (f->lo_on) {
-        float c = f->lc, a0 = f->lo[0], a1 = f->lo[1], b0 = f->lo[2], b1 = f->lo[3];
-        for (i = 0; i < m; i++) {
-            float x = l[i], y;
-            a0 += c * (x - a0);
-            y = x - a0;
-            a1 += c * (y - a1);
-            l[i] = y - a1;
-            x = r[i];
-            b0 += c * (x - b0);
-            y = x - b0;
-            b1 += c * (y - b1);
-            r[i] = y - b1;
-        }
-        f->lo[0] = fm_flush(a0); f->lo[1] = fm_flush(a1); f->lo[2] = fm_flush(b0); f->lo[3] = fm_flush(b1);
-    }
-    if (f->hi_on) {
-        float c = f->hc, a0 = f->hi[0], a1 = f->hi[1], b0 = f->hi[2], b1 = f->hi[3];
-        for (i = 0; i < m; i++) {
-            a0 += c * (l[i] - a0);
-            a1 += c * (a0 - a1);
-            l[i] = a1;
-            b0 += c * (r[i] - b0);
-            b1 += c * (b0 - b1);
-            r[i] = b1;
-        }
-        f->hi[0] = fm_flush(a0); f->hi[1] = fm_flush(a1); f->hi[2] = fm_flush(b0); f->hi[3] = fm_flush(b1);
-    }
+    float *x[4] = {l, r, s1, s2};
+    if (f->lo_on)
+        for (c = 0; c < 4; c++)
+            dynf_lo(f->lc, f->lo + 2 * c, x[c], m);
+    if (f->hi_on)
+        for (c = 0; c < 4; c++)
+            dynf_hi(f->hc, f->hi + 2 * c, x[c], m);
     /* the compressor: a peak follower (instant up, ~100 ms down, stepped per sub-block), the gain
      * ramped across the block */
     for (i = 0; i < m; i++)
@@ -1934,18 +2003,21 @@ static void dynf_run(dynf_t *f, float *l, float *r, int m)
         g1 *= fm_exp2f(-f->slope * fm_log2f(f->env / f->thr));
     f->gain = g1;
     dg = (g1 - g0) * (1.0f / (float)m);
-    if (f->drv_on) {
-        float dv = f->drive, dc = f->dcomp;
-        for (i = 0; i < m; i++) {
-            g0 += dg;
-            l[i] = tanh_r(l[i] * g0 * dv) * dc;
-            r[i] = tanh_r(r[i] * g0 * dv) * dc;
-        }
-    } else {
-        for (i = 0; i < m; i++) {
-            g0 += dg;
-            l[i] *= g0;
-            r[i] *= g0;
+    for (c = 0; c < 4; c += 2) {                 /* (the pair, then the sends) */
+        float g = g0, *a = x[c], *b = x[c + 1];
+        if (f->drv_on) {
+            float dv = f->drive, dc = f->dcomp;
+            for (i = 0; i < m; i++) {
+                g += dg;
+                a[i] = tanh_r(a[i] * g * dv) * dc;
+                b[i] = tanh_r(b[i] * g * dv) * dc;
+            }
+        } else {
+            for (i = 0; i < m; i++) {
+                g += dg;
+                a[i] *= g;
+                b[i] *= g;
+            }
         }
     }
 }
@@ -1957,13 +2029,17 @@ static void dynf_run(dynf_t *f, float *l, float *r, int m)
  * filters l / r in place) */
 void drumline_render(drumline_t *d, float *l, float *r, float *s1, float *s2, uint32_t n)
 {
+    drumline_render_kick(d, l, r, s1, s2, 0, n);
+}
+void drumline_render_kick(drumline_t *d, float *l, float *r, float *s1, float *s2, float *kick, uint32_t n)
+{
     uint32_t c, any = 0;
     int vi;
     for (vi = 0; vi < NDVOICE; vi++) {
         dvoice_t *v = &d->v[vi];
         for (c = 0; c < n && v->on; c += CR) {
             int m = (int)(n - c < CR ? n - c : CR), o;
-            control(d->par, v, m);
+            control(d->par, v, m, d->amute);
             for (o = 0; o < m && v->on; o += SUB) {
                 float t[SUB];
                 int mm = m - o < SUB ? m - o : SUB, i, from = 0;
@@ -2007,6 +2083,14 @@ void drumline_render(drumline_t *d, float *l, float *r, float *s1, float *s2, ui
                     p1[i] += x * gs1;
                     p2[i] += x * gs2;
                 }
+                if (kick && (v->sound == 0 || v->model == DM_KICK)) {   /* (the kicks again, alone: the first key or a
+                                                       * kick model, as the master's PUMP hears them) */
+                    float *pk = kick + c + o, a2 = v->att;
+                    for (i = 0; i < mm; i++) {
+                        pk[i] += t[i] * a2 * 0.70710678f;
+                        a2 = fm_minf(a2 + attk, 1.0f);
+                    }
+                }
                 v->gl = gl;
                 v->gr = gr;
                 v->att = att;
@@ -2023,10 +2107,11 @@ void drumline_render(drumline_t *d, float *l, float *r, float *s1, float *s2, ui
         for (c = 0; c < n; c += SUB) {
             int mm = (int)(n - c < SUB ? n - c : SUB);
             if ((any >> (c / SUB) & 1u) || d->f.env > 1e-5f)
-                dynf_run(&d->f, l + c, r + c, mm);
+                dynf_run(&d->f, l + c, r + c, s1 + c, s2 + c, mm);
         }
 }
 
+void drumline_amute(drumline_t *d, uint32_t keys) { d->amute = (uint16_t)keys; }
 int drumline_sounding(const drumline_t *d)
 {
     int i;

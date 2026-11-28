@@ -5,7 +5,7 @@ expect theme 3
 expect still 0
 # the autosave redraws the header when it runs, an unrelated change: off, so nothing but motion moves the screen
 tap GLO
-turn SELECT 5
+turn SELECT 8
 expect page Setup
 tap SEL
 row AUTOSAVE
@@ -70,14 +70,13 @@ tap LFO
 expect page LFO
 settle
 changes 400 0 0
-tap FX
-turn SELECT 1
+tap GLO
+tap GLO
 turn SELECT 1
 expect page FX_I
 settle
 changes 400 0 0
-tap GLO
-turn SELECT 1
+turn SELECT 2
 expect page Master_EQ
 settle
 changes 400 0 0
@@ -92,12 +91,13 @@ expect playing 1
 wait 700
 tap LFO
 changes 400 20 2000
-tap FX
-turn SELECT 1
-turn SELECT 1
-changes 400 20 2000
+tap GLO
 tap GLO
 turn SELECT 1
+expect page FX_I
+changes 400 20 2000
+turn SELECT 2
+expect page Master_EQ
 changes 400 10 2000
 # the song stops: the scope and the pictures come to rest once the tail is quiet
 tap PLAY
@@ -107,7 +107,8 @@ changes 400 0 0
 tap HOME
 # MOTION still: a turned knob and a picked row land at once
 tap GLO
-turn SELECT 5
+tap GLO
+turn SELECT 8
 expect page Setup
 tap SEL
 row MOTION
@@ -154,13 +155,12 @@ wait 700
 changes 1000 8 120
 tap LFO
 changes 400 0 8
-tap FX
-turn SELECT 1
+tap GLO
+tap GLO
 turn SELECT 1
 expect page FX_I
 changes 400 0 8
-tap GLO
-turn SELECT 1
+turn SELECT 2
 expect page Master_EQ
 changes 400 0 0
 tap PLAY
@@ -168,19 +168,20 @@ expect playing 0
 tap LFO
 settle
 changes 400 0 0
-tap FX
-turn SELECT 1
-turn SELECT 1
-settle
-changes 400 0 0
+tap GLO
 tap GLO
 turn SELECT 1
+expect page FX_I
+settle
+changes 400 0 0
+turn SELECT 2
+expect page Master_EQ
 settle
 changes 400 0 0
 tap HOME
 # the setting is the FM-1's: kept when project 1 loads, over a restart and by a new project
 projsave 1
-tap HOME
+tap GLO
 tap SEL
 row LOAD PROJECT
 tap SEL

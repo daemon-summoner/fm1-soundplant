@@ -1,0 +1,18 @@
+# Flora's chord source EDIT pages: Engine, Osc 2, Mod, Mix, Play, Play 2
+wait 300
+knob 2 engine flora
+knob 2 e1 chord
+spin ALGO 1
+expect trk 2
+tap EDIT
+expect page Engine
+turn SELECT 1
+expect page Osc_2
+turn SELECT 1
+expect page Mod
+turn SELECT 1
+expect page Mix
+turn SELECT 1
+expect page Play
+turn SELECT 1
+expect page Play_2

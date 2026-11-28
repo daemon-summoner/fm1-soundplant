@@ -26,6 +26,7 @@ wait 100
 expect dirty 0
 expect demo 0
 # LOAD PROJECT's rows: the slots, then the songs, and round again; each way
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -60,6 +61,7 @@ rowtext Proj 1 (open)
 turn ALGO -1
 rowtext Proj 3 (empty)
 tap HOME
+tap HOME
 wait 100
 # an autosave writes the flash (the control for the next: storesame sees it); the first storesame only marks
 expect storesame 0
@@ -68,6 +70,7 @@ wait 4500
 expect dirty 0
 expect storesame 0
 # a song loads: its rows, its message, no question (nothing unsaved), the rule, no slot, nothing written
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -82,6 +85,7 @@ said LOADED
 demorule
 expect projsame 0
 # the song stays on its row; SAVE TO offers the first empty slot
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -91,6 +95,7 @@ row SAVE TO
 wait 40
 rowtext Proj 3 (empty)
 tap HOME
+tap HOME
 wait 100
 # edited, it is not autosaved (a slot's project would be: the control above), however long it waits
 spin K1 3
@@ -98,6 +103,7 @@ wait 4500
 expect dirty 1
 expect storesame 1
 # the other songs, each by the list (a question first: unsaved changes; HOME says no, SEL yes)
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -111,6 +117,7 @@ wait 100
 expect ask 0
 expect demo 1
 expect dirty 1
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -125,6 +132,7 @@ expect dirty 0
 demorule
 tap HOME
 wait 100
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -141,7 +149,7 @@ wait 400
 demo_pad
 expect demo 0
 # a slot's project loads over a song: no song open then
-tap HOME
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -154,6 +162,7 @@ tap SEL
 wait 400
 expect demo 0
 expect projsame 0
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -163,6 +172,7 @@ tap SEL
 wait 600
 expect demo 1
 expect projsame 0
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -174,6 +184,7 @@ wait 400
 expect demo 0
 expect projsame 0
 # NEW PROJECT, and a restore, leave a song too
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -185,6 +196,7 @@ expect demo 1
 projnew
 expect demo 0
 expect dirty 1
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -206,7 +218,7 @@ expect demo 0
 expect dirty 0
 # THE PITFALL: slot 1 loaded (project.c knows its objects), a song loaded over it, saved into slot 1 (REPLACE asked):
 # every object is written, none skipped as unchanged; a restart and the slot loaded again hold the song
-tap HOME
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -215,6 +227,7 @@ tap SEL
 wait 400
 expect demo 0
 expect projsame 1
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -224,6 +237,7 @@ tap SEL
 wait 600
 expect demo 1
 expect projsame 0
+tap GLO
 tap SEL
 row SAVE TO
 wait 40
@@ -246,7 +260,7 @@ reboot
 wait 400
 demo_pad
 expect projsame 1
-tap HOME
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -260,7 +274,7 @@ tap PLAY
 wait 300
 expect playing 1
 demo_damage 1
-tap HOME
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -273,6 +287,7 @@ expect ask 0
 expect playing 1
 expect demo 0
 expect projsame 1
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -285,7 +300,7 @@ expect playing 0
 reboot
 wait 400
 demo_pad
-tap HOME
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40

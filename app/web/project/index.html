@@ -275,7 +275,7 @@
   <h2>Using it</h2>
   <p class="small">Open a backup (the button, or drop the file on the box), then pick a slot. A slot that is empty on the FM-1 can't be
     chosen. The line under the slots says whether the backup can be saved as it is: the values are checked against what the FM-1
-    stores, and the flash the three projects take is counted (they share 20 sectors; a slot's patterns hold up to 22 KB packed).
+    stores, and the flash the three projects and the user presets take is counted (they share 20 sectors; a slot's patterns hold up to 22 KB packed).
     "Save the backup" makes a new file named after the one you opened; the original is never touched.</p>
   <p class="small">On the steps, pick the track and the pattern, then a note (or a sound, on a kit track), and move over the grid with
     the arrow keys: Space or Enter turns the note on or off on that step. With the mouse, a click turns a step on or off, and a click
@@ -292,7 +292,7 @@
   <p class="small">Edited here: the tempo, the scene the project starts on, the eight tracks' names, levels and pans, the eight patterns
     of every track with each step's notes, velocity, length, nudge and condition, the patterns' lengths, step sizes and note lengths, the
     32 scenes (in use, patterns, mutes) and the song. Not edited, and written back exactly as they were: the tracks' sounds, the
-    conductor, the throws, the weave, the parameter lanes and the steps' tricks, the kit hits' settings, the presets, the samples, and
+    conductor, the throws, the weave, the MOD track, the parameter lanes and the steps' tricks, the kit hits' settings, the Mix page's mutes, the presets, the samples, and
     any other parts of the file. A project's name (the old project name field) is not read by the FM-1 any more, so it is not shown;
     the tracks have names to edit instead.</p>
   <p class="small">Only projects in the format this SoundPlant saves can be opened. If one is older, load it on the FM-1, save it
@@ -368,7 +368,7 @@ function refresh() {
       bytes = encode(model);
       const m = measure(model), s = m.slots[slotN];
       ok = true;
-      text = `Valid. The three slots take ${m.sectors} of the ${m.pool} flash sectors the FM-1 has for them; slot ${slotN + 1}'s patterns pack to ${KB(s.packed)} of ${KB(s.cap)}.`;
+      text = `Valid. The three slots and the user presets take ${m.sectors} of the ${m.pool} flash sectors the FM-1 has for them; slot ${slotN + 1}'s patterns pack to ${KB(s.packed)} of ${KB(s.cap)}.`;
     } catch (e) {
       if (!(e instanceof ProjectError)) throw e;
       text = `Not valid. ${e.message}`;

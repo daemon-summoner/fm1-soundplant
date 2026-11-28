@@ -27,7 +27,7 @@ knob 1 d9.volume 56
 knob 1 d9.send1 14
 knob 1 level 74
 # T2 the knit reese: three detuned saws, low-passed, its filter moved slowly by locks; mono
-preset 2 reese knit
+preset 2 reese flora
 param 2 oct 2
 knob 2 brain 2
 knob 2 ctype drive
@@ -37,17 +37,16 @@ knob 2 cmix 90
 knob 2 level 100
 knob 2 pan 64
 # T3 a knit dusty pad: the chords Gm9, Ebmaj7, Fsus4, Dm7
-preset 3 dusty_pad knit
+preset 3 warm_pad flora
 param 3 oct 2
 knob 3 brain 2
-knob 3 e3 3
+knob 3 e4 2
 knob 3 r 64
 knob 3 level 84
 knob 3 pan 40
 knob 3 send2 40
 # T4 a voile choir singing 'oh': the ragga chop
-preset 4 vocal_chop voile
-knob 4 e1 2
+preset 4 vocal_pad flora
 knob 4 e2 96
 knob 4 e3 34
 knob 4 e4 30
@@ -58,13 +57,14 @@ knob 4 pan 88
 knob 4 send1 56
 knob 4 send2 30
 # T5 the slice engine on its jungle break: sixteen slices, mono; notes 53..68 pick the slice
-preset 5 jungle slice
+preset 5 break_16 flora
 knob 5 brain no
 knob 5 level 96
 knob 5 pan 64
 knob 5 send2 12
 # T6 a voile whisper pad: breath over the chords, its filter on slow locks
-preset 6 whisper_pad voile
+preset 6 warm_pad flora
+knob 6 e4 2
 param 6 oct 2
 knob 6 brain 2
 knob 6 r 84
@@ -72,7 +72,7 @@ knob 6 level 76
 knob 6 pan 18
 knob 6 send2 56
 # T7 a cane temple bell: the echoing melody of the break and the dub stabs of the drops
-preset 7 temple_bell cane
+preset 7 wine_glass flora
 param 7 oct 2
 knob 7 brain 2
 knob 7 level 90
@@ -82,7 +82,7 @@ knob 7 pan 108
 knob 7 send1 64
 knob 7 send2 36
 # T8 a cane hand drum: the percussion line
-preset 8 hand_drum cane
+preset 8 tabla flora
 param 8 oct 2
 knob 8 brain 2
 knob 8 level 84

@@ -84,7 +84,7 @@ shot smooth_31.png
 tap PLAY
 expect playing 0
 tap GLO
-turn SELECT 5
+turn SELECT 8
 expect page Setup
 tap SEL
 row MOTION

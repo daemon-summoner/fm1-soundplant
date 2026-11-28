@@ -1,35 +1,34 @@
-# knit's osc 2 fine tune (TP_O2FINE, a tester: "OSC2 Fine Tune instead of Semitones"): on the Sub page, HOME held
-# turns osc 2's knob in cents (+-50) and the strip shows it; let go, the knob is semitones again and HOME's release
-# opens no page. Kept over a restart; a factory preset sets it back to 0; a user preset keeps it
+# Flora's osc 2 fine tune (TP_O2FINE): on the Mix page (knob 1), beside sub, width, low cut, in
+# cents (+-50). Kept over a restart; a factory preset sets it back to 0; a user preset keeps it
 wait 300
 spin ALGO 2
 expect trk 3
-knob 3 engine knit
+knob 3 engine flora
 tap EDIT
-turn SELECT 3
-expect page Sub
-spin K1 7
+turn SELECT 1
+expect page Osc_2
+knob 3 o2wave 1
+spin K2 7
 expect par3.x1 71
 expect par3.fine 64
-listen
-press HOME
-wait 600
+turn SELECT 2
+expect page Mix
 listen
 spin K1 12
 wait 400
-said osc 2 fine +12 ct
-shot fine_held.png
+said fine +12 ct
+shot fine_page.png
 spin K1 60
 expect par3.fine 114
 spin K1 -88
 expect par3.fine 26
 spin K1 14
-release HOME
 wait 40
 expect par3.fine 40
 expect par3.x1 71
-expect page Sub
-spin K1 1
+turn SELECT -2
+expect page Osc_2
+spin K2 1
 expect par3.x1 72
 expect par3.fine 40
 expect epar3.fine 40

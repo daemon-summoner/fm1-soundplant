@@ -55,11 +55,8 @@ enum { DM_KICK, DM_SNARE, DM_HIHAT, DM_CLAP, DM_SHAKER, DM_TAMB, DM_RESO, DM_CON
 extern const char *const DM9_SHAPE_N[7];             /* a 909 model's shape (its 9W9 distortion): diode .. crush */
 extern const char *const DM9_SIZE_N[3];              /* the 909 tom's size: low mid high */
 extern const char *const DM_NAME[NDM];
-extern const char *const DM_KNOB[NDM][4];
+const char *dm_knob_name(int m, int k);              /* model m's knob k (0..7), or 0 when absent */
 extern const uint8_t DM_DEFAULT[NDM][4];
-/* a model with eight knobs has its second four on the key's second Engine page (synth.h TP_DRUMX); a model with
- * four (all of them, now) has 0 there */
-extern const char *const DM_KNOB2[NDM][4];
 extern const uint8_t DM_DEFAULT2[NDM][4];
 extern const uint8_t DM_NKNOB[NDM];
 extern const char *const SPH_MODEL_N[7];             /* sophie's MODEL (its knob 5): fuse .. boom, kick */
@@ -73,9 +70,15 @@ extern const char *const DL_SOUND_NAME[DL_NSOUND];     /* the default kit's key 
 extern const uint8_t DL_DEFAULT_KIT[DL_NSOUND][DP_N];  /* DP_* of each key of a new drum track */
 
 typedef struct drumline drumline_t;
-#define DRUMLINE_BYTES 2560                            /* 8 voices (each with its key's envelope and filter state),
-                                                        * four sample windows (80 B each), the dynamic filter (the
+#ifdef PLAT_HOST
+#define DRUMLINE_BYTES 2520                            /* (the host's pointers are wider) */
+#else
+#define DRUMLINE_BYTES 2484                            /* 8 voices (each with its key's envelope and filter state),
+                                                        * four sample windows (80 B each), the dynamic filter (its
+                                                        * sends' states too, 2026-11-26: +32 B, in NOINIT's spare; the
+                                                        * keys muted at the mixer, +4 B; the
                                                         * strings' lines and the 909 slots: drumline.c, every kit's) */
+#endif
 
 void drumline_init(drumline_t *d, const uint8_t *par);  /* par: the track's par[] (reads TP_DRUM0.., TP_A..TP_R at a hit,
                                                          * TP_SEND* each chunk) */
@@ -96,6 +99,10 @@ void drumline_filter(drumline_t *d, int type, int locut, int comp, int drive, in
 /* render n frames: dry L/R (through the dynamic filter when on) and sends (the track's TP_SEND*), added into
  * the buffers. Stack: about 400 bytes (three 32-sample sub-block buffers) */
 void drumline_render(drumline_t *d, float *l, float *r, float *s1, float *s2, uint32_t n);
+/* and the kicks alone (the first key, any key of the kick model: mono, before pan, the bus filter and the sends),
+ * added into kick: what a rumble insert on the kit hears */
+void drumline_render_kick(drumline_t *d, float *l, float *r, float *s1, float *s2, float *kick, uint32_t n);
+void drumline_amute(drumline_t *d, uint32_t keys);     /* the keys muted at the mixer (bit k: key k), faded ~5 ms */
 int drumline_sounding(const drumline_t *d);
 int drumline_voices(const drumline_t *d);              /* the voices sounding (the engine's core split) */
 extern volatile uint8_t drumline_hitv[DL_NSOUND];      /* the last hit of each sound, 255 = full (UI lets it fall) */

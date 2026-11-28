@@ -296,7 +296,6 @@ typedef struct {
     uint8_t countin_six;
     uint8_t bar_fresh;                /* the bar count just restarted: the next sixteenth is not a bar's end */
     uint8_t ext_six;                  /* external clock: ticks into the sixteenth */
-    uint8_t chunk_cap;                /* a lock ramp runs: advance in chunks */
     uint8_t brain_seen[4];            /* the BRAIN track's E1..E4 last read */
     uint32_t punch_sent_d, punch_sent_m;
     uint8_t rec_note[8], rec_trk[8], rec_step[8];   /* live record: keys down and the steps they took */
@@ -319,6 +318,35 @@ typedef struct {
      * the keys, which happen at the sound's time: what they set counting from now counts from that much earlier */
     volatile uint32_t ahead;
     uint32_t live_lead;
+    /* the MOD track (seq.c mod_*; pattern.h AUX_MOD): the MOD pattern playing (0xFF none), its step, the sixteenths
+     * into it; its lanes (pool indexes) and their targets (trk << 9 | param), and bit i: lane i holds its target (own),
+     * a knob took it until its next value (held); the knobs turned since (mod_hq: their targets, seq_mod_hand); a
+     * restart due at the next sixteenth (a scene, a start); the pool's epoch the lanes were read at; the master's
+     * values (proj.master: where a glide on one starts) */
+    uint8_t mod_pat, mod_pos, mod_six, mod_n, mod_own, mod_held, mod_hn, mod_new;
+    volatile uint8_t mod_edit;        /* (the UI) the MOD lanes' values, glide or the pattern edited: planned again now */
+    uint8_t mod_muted;                /* the MOD track's mute as last seen (its end: the lanes planned again) */
+    uint8_t mod_lane[NMODL];
+    uint16_t mod_tgt[NMODL], mod_hq[4], mod_epoch;
+    const uint8_t *mst;
+    /* per-track generative music suite + Auto-Progression Conductor (seq.c gen_*) */
+    struct {
+        uint32_t sr_gate;             /* Turing 32-bit gate shift register */
+        uint8_t sr_pitch[32];         /* Turing 32-step quantized pitch/velocity register */
+        uint32_t snap_gate;           /* 1-press Snapshot Anchor gate register */
+        uint8_t snap_pitch[32];       /* 1-press Snapshot Anchor pitch register */
+        uint8_t snap_seed, snap_valid;
+        uint8_t step_i, bar_i;
+        uint8_t last_note, last_vel;
+        uint8_t inited, inited_seed;
+        uint8_t last_tval, t_active;  /* last timbre value & bitmask of active timbre lock targets */
+        uint16_t hist_gate;           /* last 16 steps hit mask (for live UI visualization) */
+        uint8_t hist_pitch[16];       /* last 16 steps pitch/level 0..127 (for live UI visualization) */
+    } gen[NTRK];
+    volatile uint8_t gen_cmd[NTRK];   /* main loop -> ISR: GCMD_* */
+    uint16_t kick_pocket;             /* 16-bit mask of active kick/downbeat steps for bass/perc interlocking */
+    uint8_t prog_bar, prog_idx;       /* Auto-Progression Conductor bar counter & chord slot 0..3 */
+    uint8_t prog_seen;                /* last seen P->gen.prog so live change applies cleanly */
 } seq_t;
 
 void seq_init(seq_t *s, patterns_t *P, uint8_t (*par)[NTP_ALL]);
@@ -344,6 +372,10 @@ void seq_morph(seq_t *s, int pct);             /* thin the steps of the tracks w
                                                 * 100 all the way (a scene landing, a stop: off) */
 void seq_bar_go(seq_t *s, int trk, int go, int from, int to);   /* jump to step GO and play the loop FROM .. TO (to 0 = all), at the next bar line (at once while stopped) */
 void seq_cue_pattern(seq_t *s, int trk, int pat);   /* one track's pattern at its wrap */
+/* generative music suite controls (main loop): reseed/anchor/snapback, bake live generator into editable pattern & locks */
+void seq_gen_cmd(seq_t *s, int trk, int cmd);
+int seq_gen_bake(seq_t *s, int trk, int pat);       /* 1 = baked steps (+ timbre locks) and switched mode to GEN_OFF */
+void seq_gen_chord_name(const seq_t *s, char *out); /* active conductor chord name, e.g. "Cm7", "Fmaj7" */
 float seq_tempo(const seq_t *s);
 uint32_t seq_step_q8(const seq_t *s, int trk);     /* a step of track trk in samples Q8 (its scale, no groove) */
 int seq_bar_step(const seq_t *s);                   /* 0..15: the sixteenth of the bar (UI, metronome) */
@@ -371,6 +403,23 @@ uint32_t seq_punch_mask(const seq_t *s, int trk);   /* the 12 PX_* bits in force
                                                      * it or its group, and the sequenced ones); the engine's per-track
                                                      * view, finer than the two masks the punch sink gets */
 
+/* the MOD track. A lane plays from its first value: at a step with a value a step lane sets it, a glide lane sets it
+ * and ramps to the lane's next value (in this pass) over the steps between; past the last value it holds; before the
+ * first a glide lane ramps there from the value its target has now (a step lane waits). While a lane holds its
+ * target, the pattern's own locks on it wait (they come back when it lets go). A knob turned by hand (the engine's
+ * C_PARAM, C_MASTER: seq_mod_hand, in the interrupt) takes its target back until the lane's next value. A scene
+ * with another MOD pattern starts it at step 1 (the same: it carries on); a lane letting go (none, "-", a mute, a
+ * pattern without its target, the lane removed) gives its target back to the pattern's lock or the knob (it glides
+ * there: the targets' slew); a lane of the next pattern on the same target carries on from its value. An edit
+ * (mod_edit) plans the lanes again from where they are. A glide's value is sent once a block (never cutting it) */
+void seq_mod_hand(seq_t *s, int trk, int param);   /* (the interrupt) a knob turned: trk MODT_MST for the master's */
+int seq_mod_value(const seq_t *s, int trk, int param);   /* the value a MOD lane plays on a target now, -1 none */
+static inline int mod_scale_six(int scale)         /* a MOD step's sixteenths: TS_1 .. TS_16 */
+{
+    static const uint8_t SIX[NTS] = {1, 1, 2, 3, 4, 5, 6, 8, 16};
+    return SIX[scale < NTS ? scale : TS_1];
+}
+
 /* live / step recording (main loop) */
 /* on: 0 off; 1 the keys write steps (quantised) while playing (momentary: on while REC is held); 2 the same,
  * and if the transport is started afterwards it waits for the first key, which lands on step 1 (the OP-XY's
@@ -383,6 +432,13 @@ int seq_step_rec(seq_t *s, int trk, int step, int note, int vel);   /* step reco
 int seq_step_add_notes(seq_t *s, int trk, int step, const uint8_t *notes, int n, int vel);   /* a step held + keys:
                                                      * each note toggled on the step; returns the notes it holds after */
 /* step helpers (main loop) */
+typedef struct {
+    uint16_t gate;                     /* bit i = step i fires (0..15) */
+    uint8_t pitch[16];                 /* visual pitch height 0..127 per step */
+    uint8_t vel[16];                   /* velocity 0..127 per step */
+    uint8_t timbre[16];                /* Timbre Gen curve 0..127 per step */
+} seq_gen_prev_t;
+void seq_gen_preview(seq_t *s, int trk, int bar_i, seq_gen_prev_t *out);
 void step_set_notes(step_t *st, const uint8_t *notes, int n, int vel);
 void step_toggle_note(step_t *st, int note);
 int step_empty(const step_t *st);

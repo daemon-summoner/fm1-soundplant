@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
 """The wavetable engine's nine tables (shapes, nasal, grit, vocal, spiral, fold, octaves, glass,
-chirp), 16 frames x 256 int8 samples each (36 KB in the resource region: 8 bits, the quantising some 48 dB under
-each frame's peak, below what the linear read itself leaves).
+chirp), 8 frames x 128 int8 samples each (9 KB in the resource region: 8 bits, the quantising some 48 dB under
+each frame's peak, below what the linear read itself leaves). Each frame is made at 256 points, then halved
+(halve): its 40 harmonics fit 128 points whole, and each is lifted by what the device's linear read takes from it at
+128 points less what it took at 256 (sinc^2), so a frame plays as its 256-point table did at its level, within -26 dB
+(octaves) to -42 dB, the difference the read's own images; a few of nasal's frames 0.8 dB quieter, where the lift
+would clip.
 
     tools/gen_wavetables.py build/gen/wavetables.bin
 
 The file is the tables' bytes, table by table, frame by frame (what gen_res.py puts in the resource region as WTB1,
-and dsp/synth.c reads: its WT_NTABLE, WT_NFRAME and WT_N are this file's GEN, FRAMES and N).
+and dsp/synth.c reads: its WT_NTABLE, WT_NFRAME and WT_N are this file's GEN, FRAMES and OUT_N).
 
 Every frame is built from a harmonic recipe or drawn in the time domain and then band-limited to
 NHARM harmonics through a plain 256-point DFT (no numpy), so the device plays them with a linear
@@ -25,8 +29,9 @@ not change the level. synth.c's WTNAME_N names the tables in this order. Each ta
 import math
 import sys
 
-N = 256
-FRAMES = 16
+N = 256                                            # the points a frame is made at
+OUT_N = 128                                        # and stored at (halve)
+FRAMES = 8
 NHARM = 40
 TWO_PI = 2.0 * math.pi
 
@@ -66,6 +71,25 @@ def bandlimit(x):
             a = TWO_PI * (k + 1) * i / N
             s += re[k] * math.cos(a) - im[k] * math.sin(a)
         out.append(s)
+    return out
+
+
+def halve(x):
+    """a frame (N points, harmonics 1..NHARM) at OUT_N points, each harmonic lifted by the linear read's loss at OUT_N
+    over its loss at N"""
+    def sinc2(u):
+        return 1.0 if u == 0.0 else (math.sin(math.pi * u) / (math.pi * u)) ** 2
+    out = [0.0] * OUT_N
+    for k in range(1, NHARM + 1):
+        sr = si = 0.0
+        for i in range(N):
+            a = TWO_PI * k * i / N
+            sr += x[i] * math.cos(a)
+            si -= x[i] * math.sin(a)
+        g = 2.0 / N * sinc2(k / N) / sinc2(k / OUT_N)
+        for i in range(OUT_N):
+            a = TWO_PI * k * i / OUT_N
+            out[i] += g * (sr * math.cos(a) - si * math.sin(a))
     return out
 
 
@@ -227,8 +251,11 @@ def blob():
     out = bytearray()
     for gen in GEN:
         for f in range(FRAMES):
-            out += bytes(int(max(-127, min(127, round(v * 125)))) & 0xFF for v in normalise(gen(f)))
-    assert len(out) == len(GEN) * FRAMES * N
+            x = halve(normalise(gen(f)))           # (its level kept: scaled down only where the lift would clip)
+            pk = max(abs(v) for v in x) / (127.0 / 125.0)
+            x = [v / pk for v in x] if pk > 1.0 else x
+            out += bytes(int(max(-127, min(127, round(v * 125)))) & 0xFF for v in x)
+    assert len(out) == len(GEN) * FRAMES * OUT_N
     return bytes(out)
 
 

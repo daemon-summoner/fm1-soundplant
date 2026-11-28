@@ -53,7 +53,7 @@ knob 1 d9.k4 0
 knob 1 d9.volume 78
 knob 1 level 90
 # T2 acid: the 303, ducked by the kick, resonant, the cutoff and resonance move with locks
-preset 2 acid_line acid
+preset 2 acid_303 flora
 param 2 oct 2
 knob 2 brain no
 knob 2 res 100
@@ -64,7 +64,7 @@ knob 2 lamt 44
 knob 2 level 100
 knob 2 send1 16
 # T3 bellows organ stab: the Gb chord in the dotted 3-3-2, into the dotted-eighth echo
-preset 3 organ_stab bellows
+preset 3 organ flora
 param 3 oct 2
 knob 3 brain no
 knob 3 level 120
@@ -72,7 +72,7 @@ knob 3 pan 34
 knob 3 send1 58
 knob 3 send2 28
 # T4 rayon tubular bells: the counter-melody, in the echo and the room
-preset 4 tubular rayon
+preset 4 tubular flora
 param 4 oct 2
 knob 4 brain no
 knob 4 level 98
@@ -82,7 +82,7 @@ knob 4 pan 76
 knob 4 send1 34
 knob 4 send2 48
 # T5 jacquard vowel pad: the break chords, a held fifth under the peaks
-preset 5 vowel_pad jacquard
+preset 5 vocal_pad flora
 param 5 oct 2
 knob 5 brain no
 knob 5 level 102
@@ -91,7 +91,7 @@ knob 5 r 64
 knob 5 pan 48
 knob 5 send2 52
 # T6 voile whisper pad: the cold texture, a breath on F and C, the filter on slow locks, pumped by the kick
-preset 6 whisper_pad voile
+preset 6 warm_pad flora
 param 6 oct 2
 knob 6 brain no
 knob 6 ltype pump
@@ -103,7 +103,7 @@ knob 6 r 70
 knob 6 pan 88
 knob 6 send2 56
 # T7 rayon glass bell: ear candy in the echo and the hall
-preset 7 glass_bell rayon
+preset 7 fm_bell flora
 param 7 oct 2
 knob 7 brain no
 knob 7 level 100
@@ -113,7 +113,7 @@ knob 7 pan 34
 knob 7 send1 40
 knob 7 send2 56
 # T8 cane hand drum: pitched ticks, each with a chance of sounding
-preset 8 hand_drum cane
+preset 8 tabla flora
 param 8 oct 2
 knob 8 brain no
 knob 8 level 108

@@ -211,10 +211,13 @@ def unpack(nib, n, runs):
 
 
 # large type (Setup > SEL > LARGE TYPE): the faces the large roles add, kept in the resource region (tools/gen_res.py,
-# app/gfx_soundplant.c soundplant_large_load), not in the image; the values use L, the units and the two-line labels S
+# app/gfx_soundplant.c soundplant_large_load), not in the image; L31 (31 px bold) and M23 (23 px semibold) ride as entries
+# 3 and 4 so the firmware image omits LFONT_L + LFONT_M (~10.6 KB) while host/web builds keep them in soundplant_font.h
 LARGE = [("L18", "BarlowSemiCondensed-SemiBold.ttf", 18, 1, False, 32, 126),    # XS's role: labels, pads
          ("L20", "BarlowSemiCondensed-Medium.ttf", 20, 1, False, 32, 126),      # S's: the path line, captions
-         ("L20B", "BarlowSemiCondensed-Bold.ttf", 20, 1, False, 32, 126)]      # B's: the header, step numbers
+         ("L20B", "BarlowSemiCondensed-Bold.ttf", 20, 1, False, 32, 126),       # B's: the header, step numbers
+         ("L31", "BarlowSemiCondensed-Bold.ttf", 31, 1, False, 32, 126),        # L's: big readout & large-type M
+         ("M23", "BarlowSemiCondensed-SemiBold.ttf", 23, 1, False, 32, 95)]     # M's: knob values
 
 
 # a face's third coding (runs 2, the faces in the image: main), when it is smaller: each pixel's alpha by one of three
@@ -351,7 +354,7 @@ def blob(entries=LARGE):
     import struct
     faces = []
     for e in entries:
-        h, pad, first, last, runs, adv, boxes, offs, data = face(*e)
+        h, pad, first, last, runs, adv, boxes, offs, data = face(*e, huff=True)
         n = len(adv)
         o_adv = 24
         o_box = o_adv + n
@@ -375,6 +378,8 @@ def main(out):
     total = 0
     for name, ttf, px, scale, pixel, first, last in SIZES:
         h, pad, first, last, runs, adv, boxes, offs, data = face(name, ttf, px, scale, pixel, first, last, huff=True)
+        if name in ("M", "L"):
+            lines.append("#ifdef PLAT_HOST")
         lines.append(f"static const uint8_t LFONT_{name}_DATA[{len(data)}] = {{")
         for i in range(0, len(data), 24):
             lines.append("    " + ", ".join(f"0x{b:02x}" for b in data[i:i + 24]) + ",")
@@ -385,6 +390,8 @@ def main(out):
                      ", ".join("{%d,%d,%d,%d}" % b for b in boxes) + "};")
         lines.append(f"static const soundplant_font_t LFONT_{name} = {{ {h}, {pad}, {first}, {last}, {runs}, "
                      f"LFONT_{name}_ADV, LFONT_{name}_BOX, LFONT_{name}_OFF, LFONT_{name}_DATA }};")
+        if name in ("M", "L"):
+            lines.append("#endif")
         lines.append("")
         size = len(data) + 2 * len(offs) + 5 * len(adv)
         total += size

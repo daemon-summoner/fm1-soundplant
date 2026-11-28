@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* The browser's garden (app/web/emu/garden*.js): the eight tracks' state, packed, for the page. fm1-base's emu_web.c
- * includes this last (app.h APP_WEB), into the app's one translation unit, so it reads the app's statics. It changes
- * nothing but the garden's own peaks: no sound, no screen. The emulator build only. */
+ * includes this last (app.h APP_WEB), into the app's one translation unit, so it reads the app's statics. The garden's
+ * exports change nothing but the garden's own peaks: no sound, no screen. The emulator build only. */
 
 #define GARDEN_VERSION 1u
 
@@ -120,7 +120,7 @@ static void lab_copy(char *to, const char *from, size_t size)   /* from: maybe N
     to[i] = 0;
 }
 
-__attribute__((used, visibility("default"))) uint32_t web_presets(void) { return (uint32_t)NPRESETS; }
+__attribute__((used, visibility("default"))) uint32_t web_presets(void) { return (uint32_t)preset_count(); }
 
 /* the track the keys play and the page whose knobs the lab reads: T1..T8 (t) selected, on the Engine page (EDIT's) */
 static void lab_select(int t)
@@ -141,13 +141,13 @@ __attribute__((used, visibility("default"))) int32_t web_track(uint32_t t)
 /* factory preset k onto track t, which becomes the selected track: 0, or -1 when either does not exist */
 __attribute__((used, visibility("default"))) int32_t web_preset(uint32_t t, uint32_t k)
 {
-    if (t >= NTRK || k >= (uint32_t)NPRESETS)
+    if (t >= NTRK || k >= (uint32_t)preset_count())
         return -1;
     lab_select((int)t);
     preset_apply((int)t, (int)k);
     ui.preset_i = (uint16_t)k;
     ui.pick_preset = (uint16_t)k;
-    say("PRESET", PRESETS[k].name);
+    say("PRESET", preset_name_of((int)k));
     return 0;
 }
 
@@ -167,3 +167,6 @@ __attribute__((used, visibility("default"))) const uint8_t *web_lab(void)
 }
 
 __attribute__((used, visibility("default"))) uint32_t web_lab_size(void) { return (uint32_t)sizeof(lab_t); }
+
+/* fm1-base includes one file for APP_WEB: the export page's exports (soundplant_x_*) ride in with this one */
+#include "web_export.c"

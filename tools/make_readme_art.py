@@ -820,8 +820,8 @@ def hero():
         HW,
         HH,
         "SoundPlant",
-        "SoundPlant turns the M-VAVE FM-1 into a pocket groovebox: eight tracks, eleven engines, "
-        "93 factory presets and a 64-step sequencer. Eight plants in the track colours grow along a string under the "
+        "SoundPlant turns the M-VAVE FM-1 into a pocket groovebox: eight tracks, fourteen engines, "
+        "169 factory presets and a 64-step sequencer. Eight plants in the track colours grow along a string under the "
         "name; a pluck runs along it as a pulse, sways each plant as it passes and comes back upside down from the "
         "far end, while a pulse crosses the spectrum rule.",
     )
@@ -981,8 +981,8 @@ def hero():
     )
     stats = [
         ("8", "tracks"),
-        ("11", "engines"),
-        ("93", "factory presets"),
+        ("14", "engines"),
+        ("169", "factory presets"),
         ("64", "steps"),
     ]
     items, tot = [], 0.0
@@ -1263,7 +1263,7 @@ def button(label, c0, c1):
 # ---- feature cards: a knob that is turned by a spring from value to value --------------------------------------------
 CARDS = (
     ("tracks", "Eight tracks"),
-    ("engines", "Eleven engines"),
+    ("engines", "Fourteen engines"),
     ("sequencer", "64-step sequencer"),
     ("players", "Players"),
     ("weave", "Weave"),
@@ -1272,7 +1272,7 @@ CARDS = (
     ("effects", "Effects and mixer"),
     ("song", "Scenes and song"),
     ("midi", "MIDI"),
-    ("backup", "Backup and mirror"),
+    ("backup", "Backup and presets"),
     ("samples", "Your samples"),
 )
 

@@ -3,16 +3,16 @@
 /* SoundPlant's user sample bank over USB-MIDI SysEx (tools/soundplant_samples.py): F0 7D 46 4C cmd args.. F7, the
  * the framing X0X's and Felucca's editors also speak, 7-bit bytes, data packed 7 to 8 (a byte of high bits, then up
  * to seven bytes).
- * One bank (slot 0), 180 KB over three flash windows (dsp/sample.h SMP_REG*); an offset is virtual, through the
+ * One bank (slot 0), 164 KB over two flash windows (dsp/sample.h SMP_REG*); an offset is virtual, through the
  * windows end to end: a 2048-byte header (at 0xCA000), then the data.
  *   INFO        1                    -> "SoundPlant <version>", 0 0 0 0 0 0
  *   SMP_BEGIN  11 slot               -> slot, rc     the bank's user samples vanish, its first sector is erased
  *   SMP_WRITE  12 slot off3 data     -> slot, off3, rc    256 bytes (packed) at off (>= 2048, 256-aligned) of the
  *                                       bank; a 4 KB boundary (a sector of a window) is erased first
  *   SMP_END    13 slot               -> slot, rc     the header staged by SMP_HDR checked (its CRC against the
- *                                       data in flash; no update record in the extra windows), written last:
+ *                                       data in flash; no update record in the extra window), written last:
  *                                       the commit
- *   SMP_ERASE  14 slot               -> slot, rc     the whole bank erased (45 sectors: a few seconds)
+ *   SMP_ERASE  14 slot               -> slot, rc     the whole bank erased (41 sectors: a few seconds)
  *   SMP_INFO   15 [from]             -> 2, size KB (2 bytes, 7 bits each, low first), used KB (2), count, from, k,
  *                                       then samples from .. from + k - 1: name (0-terminated), rate (3), length
  *                                       in samples (3); k at most SB_INFO_K (ask again from from + k)
@@ -28,7 +28,9 @@
  *                                       the clock, the frames, engine.h's stages, the slowest block's stages, the
  *                                       load, voices, their cap, saws, guard trips, dropouts, the note-start
  *                                       check's steals; part 1: synth.h's synth_prof (each engine's time, both
- *                                       halves); part 2: each drum track's time.
+ *                                       halves); part 2: each drum track's time; part 6: the mix's, the master's
+ *                                       and the output's parts (engine.h PD_*: totals, then worst | max << 16 in
+ *                                       permille of a block).
  *                                       part | 64: the slowest block starts again after this reply
  *   BENCH      27 k reps             -> k, count, name (0-terminated), runs, then 4 32-bit values (5 bytes each, as PROF):
  *                                       the fastest run, the median, the slowest, the samples a run (dsp/bench.h): the
@@ -38,8 +40,23 @@
  *   SOUND      28 trk pre_lo pre_hi  -> trk, NPRESETS (2 bytes, 7 bits), the preset's engine, its name: factory preset
  *                                       pre (14 bits) put on track trk (0-based), which is selected (USB MIDI in
  *                                       plays it); pre past the table: only the count. tools/preset_prof.py
+ *   USER_PUT   29 slot fmt2 data     -> slot, rc     a user preset (U1..U16: slot 0..15) as SoundPlant saves one, in
+ *                                       presets format fmt (2 bytes, 7 bits, low first; any this build loads, an
+ *                                       older one made one now as the flash's: project.c user_preset_from), its
+ *                                       bytes packed (preset_len(fmt) of them), saved at once. A preset pack is a
+ *                                       .syx of these (tools/soundplant_presets.py). rc 1 slot or size, 5 no sound, 9 a
+ *                                       newer format, 3 the save failed
+ *   USER_NAMES 30 from              -> from, k, NUSER_PRESETS, then k names (0-terminated; "" an empty slot) of
+ *                                       the user presets from .. from + k - 1, k at most 16 (the presets page:
+ *                                       app/web/presets/)
+ *   KIT_PUT    31 slot fmt2 data     -> slot, rc     a user kit (K1..K8: slot 0..7) as SoundPlant saves one (KIT_LEN
+ *                                       bytes from presets format 17, KIT_LEN16 before), packed; made this format's
+ *                                       and saved (project.c kit_put). rc as USER_PUT's; 5 not a kit
+ *   USER_GET   32 slot               -> slot, rc, fmt2, data    user preset slot as saved (packed); rc 1 none there
+ *   KIT_GET    33 slot               -> slot, rc, fmt2, data    user kit slot the same (the presets page's export)
+ *   KIT_NAMES  34                    -> NUSER_KITS, then their names (0-terminated; "" an empty kit)
  * rc: 0 ok, 1 size / offset, 2 erase, 3 write, 4 not begun (the bank is live), 5 header, 6 CRC, 7 no samples,
- * 8 an update record's mark ("AT" at 0xF06 of a sector in PLAT_XDATA0 / 1: the loader would erase it).
+ * 8 an update record's mark ("AT" at 0xF06 of a sector in PLAT_XDATA1: the loader would erase it).
  * Every frame is answered (the tool waits for each). The erases and writes run with the interrupts off a
  * sector or a page at a time (the audio drops out while a bank is written): fm1-base's plat_data_erase /
  * plat_data_write (the data area and its extra windows); the bank is read in place (plat_data). Part of the app's
@@ -48,14 +65,15 @@
 #define SB_HDR1 0x46
 #define SB_HDR2 0x4C
 #include "dsp/bench.h"
-enum { SB_INFO = 1, SB_BEGIN = 11, SB_WRITE, SB_END, SB_ERASE, SB_SINFO, SB_HDR, SB_READ, SB_PING = 25, SB_PROF, SB_BENCH, SB_SOUND };
+enum { SB_INFO = 1, SB_BEGIN = 11, SB_WRITE, SB_END, SB_ERASE, SB_SINFO, SB_HDR, SB_READ, SB_PING = 25, SB_PROF, SB_BENCH, SB_SOUND,
+       SB_UPUT, SB_UNAMES, SB_KPUT, SB_UGET, SB_KGET, SB_KNAMES };
 #define SB_PART 320u                                 /* SMP_HDR: a header part, bytes */
 #define SB_NPART ((SMP_HDR_USED + SB_PART - 1u) / SB_PART)
 #define SB_INFO_K 12u                                /* SMP_INFO: samples a reply (12 x 18 bytes at most) */
 #define SB_READ_MAX 224u                             /* SMP_READ: bytes a reply (256 packed) */
 
 /* the reply being made: F0 7D 46 4C cmd, then 7-bit bytes (rp_*), F7 added as it goes out */
-static struct { uint8_t b[320]; uint32_t n; } rp;
+static struct { uint8_t b[400]; uint32_t n; } rp;   /* (KIT_GET's: a kit packed, 367 B, and its head) */
 /* the staged header (1344 bytes used) and a page of data live in project.c's io_buf (3840 B): a project is
  * never loaded or saved between the frames of an upload (a save in the middle spoils the staged header: the
  * END then fails and the tool says so) */
@@ -94,6 +112,17 @@ static void rp_text(const char *s, uint32_t max)     /* up to max characters, th
         rp_byte((uint8_t)*s++);
     rp_byte(0);
 }
+static void rp_pack(const uint8_t *p, uint32_t n)   /* n bytes packed (rp_unpack's way: a byte of eighth bits first) */
+{
+    for (uint32_t g = 0; g < n; g += 7u) {
+        uint32_t k = n - g < 7u ? n - g : 7u, hb = 0;
+        for (uint32_t j = 0; j < k; j++)
+            hb |= (uint32_t)(p[g + j] >> 7) << j;
+        rp_byte(hb);
+        for (uint32_t j = 0; j < k; j++)
+            rp_byte(p[g + j]);
+    }
+}
 static void rp_end(void)
 {
     rp.b[rp.n++] = 0xF7;
@@ -130,15 +159,33 @@ static int sb_erase(uint32_t v)                      /* the 4 KB sector at virtu
     uint32_t off;
     return smp_reg_of(v, &off) < 0 ? -1 : plat_data_erase(off);
 }
+/* plat_data_write from io_buf: the flash programs only from the main RAM (felucca-bsp fm1_flash_policy.h FL_RAM_OK),
+ * and io_buf lives in the cache RAM since c8b8558 (app.h SOUNDPLANT_CR): every page through 256 bytes of main RAM. (Before
+ * this, every bank write failed there: an upload, the installer's or the samples page's, erased the bank and left it
+ * empty) */
+static int sb_data_write(uint32_t off, const uint8_t *p, uint32_t n)
+{
+    static uint8_t bounce[256] __attribute__((aligned(4)));
+    while (n) {
+        uint32_t k = n < sizeof bounce ? n : (uint32_t)sizeof bounce;
+        memcpy(bounce, p, k);
+        if (plat_data_write(off, bounce, k))
+            return -1;
+        off += k;
+        p += k;
+        n -= k;
+    }
+    return 0;
+}
 static int sb_write(uint32_t v, const uint8_t *p, uint32_t n)   /* n bytes at v, inside one window */
 {
     uint32_t off;
     int r = smp_reg_of(v, &off);
     if (r < 0 || n > smp_reg_off(r) + smp_reg_size(r) - off)
         return -1;
-    return plat_data_write(off, p, n);
+    return sb_data_write(off, p, n);
 }
-/* an update record's mark in the bank's data: "AT" at bytes 0xF06..0xF07 of a sector of an extra window (the
+/* an update record's mark in the bank's data: "AT" at bytes 0xF06..0xF07 of a sector of the extra window (the
  * update loader erases a sector it takes for a record: base/bsp/loader/ldr_core.c) */
 static int sb_record_mark(uint32_t len)
 {
@@ -163,7 +210,7 @@ static uint32_t sb_end(void)
         return 6;
     if (sb_record_mark(len))
         return 8;
-    if (plat_data_write(SMP_BANK_BASE, sb_hdr, SMP_ENT0 + cnt * SMP_ENT))
+    if (sb_data_write(SMP_BANK_BASE, sb_hdr, SMP_ENT0 + cnt * SMP_ENT))
         return 3;
     sb_open = 0;
     return smp_user_scan() == (int)cnt ? 0u : 7u;
@@ -209,6 +256,7 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         break;
     case SB_PROF: {
         uint32_t part = na ? a[0] & 63u : 0u, v[2 + 2 * ENG_PROF_N + 7], nv = 0;
+        _Static_assert(2 * ENG_PD_N <= 2 + 2 * ENG_PROF_N + 7, "part 6 fits the reply's values");
         if (part == 0u) {
             v[nv++] = plat_cycles();
             v[nv++] = eng_prof_frames;
@@ -219,8 +267,7 @@ static int smp_frame(const uint8_t *p, uint32_t n)
             v[nv++] = plat_cpu_pct();
             v[nv++] = eng_voices;
             v[nv++] = eng_voices_max;
-            v[nv++] = eng_acid_lite_count;           /* (once brocade's saws under the guard; now the 303s' lite
-                                                      * switches: engine.c ACID_LITE_ON) */
+            v[nv++] = 0u;
             v[nv++] = eng_guard_count;
             v[nv++] = plat_xruns();
             v[nv++] = synth_load_steals;
@@ -234,6 +281,19 @@ static int smp_frame(const uint8_t *p, uint32_t n)
         } else if (part == 2u) {
             for (i = 0; i < NTRK; i++)
                 v[nv++] = eng_prof_drum[i];
+        } else if (part == 5u) {                     /* the stacks: each one's bytes never used since the start (plat.h
+                                                      * plat_stack_left: main, interrupts, the second core), then the
+                                                      * least ever; -1 not measured (fm1.toml crash_history) */
+            for (i = 0; i < 3u; i++)
+                v[nv++] = (uint32_t)plat_stack_left((int)i);
+            for (i = 0; i < 3u; i++)
+                v[nv++] = (uint32_t)plat_stack_least_ever((int)i);
+        } else if (part == 6u) {                     /* the detail (engine.h PD_*): the running totals, then each part's
+                                                      * slowest-block and largest-block permille (worst | max << 16) */
+            for (i = 0; i < ENG_PD_N; i++)
+                v[nv++] = eng_pd[i];
+            for (i = 0; i < ENG_PD_N; i++)
+                v[nv++] = (uint32_t)eng_pd_worst[i] | (uint32_t)eng_pd_max[i] << 16;
         } else if (part == 4u) {                     /* the slowest block's voices (engine.h eng_vworst) */
             for (i = 0; i < NVOICE + 2u; i++)
                 v[nv++] = eng_vworst[i];
@@ -251,17 +311,87 @@ static int smp_frame(const uint8_t *p, uint32_t n)
     }
     case SB_SOUND: {
         uint32_t t = na ? a[0] : 0u, k = na > 2u ? (uint32_t)a[1] | (uint32_t)a[2] << 7 : 0x3FFFu;
+        uint32_t np = (uint32_t)preset_count();
         rp_byte(t);
-        rp_num((uint32_t)NPRESETS, 2);
-        if (t >= NTRK || k >= (uint32_t)NPRESETS) {
+        rp_num(np, 2);
+        if (t >= NTRK || k >= np) {
             rp_byte(127);
             rp_byte(0);
             break;
         }
-        load_preset((int)t, &PRESETS[k]);
+        load_preset_idx((int)t, (int)k);
         proj.trk_sel = (uint8_t)t;
-        rp_byte(PRESETS[k].par[TP_ENGINE]);
-        rp_text(PRESETS[k].name, SMP_NAME);
+        rp_byte((uint8_t)preset_engine_of((int)k));
+        rp_text(preset_name_of((int)k), SMP_NAME);
+        break;
+    }
+    case SB_KPUT: {
+        uint8_t b[KIT_LEN];
+        const uint32_t k = na ? a[0] : 127u, fmt = na > 2u ? rp_arg(a + 1, 2) : 0u;
+        const uint32_t nb = na > 3u ? rp_unpack(a + 3, na - 3u, b, sizeof b) : 0u;
+        rc = (uint32_t)kit_put((int)k, b, fmt, nb);
+        rp_byte(k);
+        rp_byte(rc);
+        if (!rc) {
+            char t[12] = "K";
+            s_cat(num_s(k + 1u, t + 1), " SAVED");
+            ui_say(t, user_kit_name[k]);
+        }
+        break;
+    }
+    case SB_UGET: {
+        user_preset_t u;
+        const uint32_t k = na ? a[0] : 127u;
+        rp_byte(k);
+        if (user_preset_get((int)k, &u)) {
+            rp_byte(1);
+            break;
+        }
+        rp_byte(0);
+        rp_num(PRESETS_FORMAT, 2);
+        rp_pack((const uint8_t *)&u, sizeof u);
+        break;
+    }
+    case SB_KGET: {
+        uint8_t img[KIT_LEN];
+        const uint32_t k = na ? a[0] : 127u;
+        rp_byte(k);
+        if (kit_load((int)k, img) < 0) {
+            rp_byte(1);
+            break;
+        }
+        rp_byte(0);
+        rp_num(PRESETS_FORMAT, 2);
+        rp_pack(img, KIT_LEN);
+        break;
+    }
+    case SB_KNAMES:
+        rp_byte(NUSER_KITS);
+        for (i = 0; i < NUSER_KITS; i++)
+            rp_text(user_kit_name[i], NAME_LEN - 1);
+        break;
+    case SB_UNAMES: {
+        const uint32_t from = na ? a[0] : 0u, left = from < NUSER_PRESETS ? NUSER_PRESETS - from : 0u;
+        const uint32_t k = left < 16u ? left : 16u;
+        rp_byte(from);
+        rp_byte(k);
+        rp_byte(NUSER_PRESETS);
+        for (i = 0; i < k; i++)
+            rp_text(user_name[from + i], NAME_LEN - 1);
+        break;
+    }
+    case SB_UPUT: {
+        uint8_t b[128];
+        const uint32_t k = na ? a[0] : 127u, fmt = na > 2u ? rp_arg(a + 1, 2) : 0u;
+        const uint32_t nb = na > 3u ? rp_unpack(a + 3, na - 3u, b, sizeof b) : 0u;
+        rc = (uint32_t)user_preset_put((int)k, b, fmt, nb);
+        rp_byte(k);
+        rp_byte(rc);
+        if (!rc) {                               /* (said: where it went, its name) */
+            char t[12] = "U";
+            s_cat(num_s(k + 1u, t + 1), " SAVED");
+            ui_say(t, user_name[k]);
+        }
         break;
     }
 #if XY_BENCH

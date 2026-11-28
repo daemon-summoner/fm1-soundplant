@@ -22,12 +22,15 @@
         slice engine's breaks, in the firmware until 0.7, which finds them in the bank by name), e.g.
         soundplant_samples.py load breaks my_kick.wav, or "factory": the factory set (the kits' drums, the instruments,
         the sweep and the vinyl: in the firmware until 0.8, now in the bank, as the installer puts them there), or
-        "bank:FILE.bin": the samples of a bank image (a backup, a build) as it stores them
+        "bank:FILE.bin": the samples of a bank image (a backup, a build) as it stores them, or
+        "wt:[NAME=]file.wav[#FRAMES]": a wavetable for jacquard (its user tables after the nine built-in ones: a
+        Serum or Vital wavetable, or a single cycle; FRAMES picked evenly across it, 16 by default, up to 32; each
+        frame band-limited to 128 samples); it takes one of the 32 user entries
 
 load, build and syx add the factory set after the samples given (if no SPEC says where: "factory"), so a load
 never leaves the kits silent; --no-factory leaves it out; --make-room puts samples kept as stored (bank:FILE) at a
-lower rate when the bank would not fit otherwise. Its 12 entries are not user slots: user 1 is still the
-first sample given. It takes 77 KB of the bank.
+lower rate when the bank would not fit otherwise. Its 13 entries are not user slots: user 1 is still the
+first sample given. It takes about 100 KB of the bank.
 
 Each file becomes one sample: mixed to mono, resampled to its rate (a windowed-sinc anti-alias filter first),
 pre-emphasised for the playback's linear interpolation (flat to 0.4 x its rate as it plays), its peak normalised, IMA
@@ -42,9 +45,9 @@ unless given.
 The rate: %RATE for one sample, --rate for the rest: 11025, 16000, 22050 or 32000 (or 11k, 16k, 22k, 32k), or
 auto (the default): the highest of 22050, 16000 and 11025 at which the whole bank fits, the same for every
 sample that did not choose. Higher is brighter (a sample keeps what lies below half its rate) and costs more
-room, and a little more of the FM-1's time while it plays. The bank holds 178 KB of sound (the factory set's 77 KB of it):
-about 15.6 s in all at 22050 Hz, 21.4 s at 16000, 31.1 s at 11025, 10.7 s at 32000 (a bar at 120 BPM takes 2 s). A sample may be as
-long as the bank's first two windows (about 14 s at 22050 Hz).
+room, and a little more of the FM-1's time while it plays. The bank holds 162 KB of sound (the factory set's ~100 KB of it):
+about 14.2 s in all at 22050 Hz, 19.5 s at 16000, 28.3 s at 11025, 9.8 s at 32000 (a bar at 120 BPM takes 2 s). A sample may be as
+long as the bank's two windows (about 14 s at 22050 Hz).
 On a track, the sample engine's (and the kit's sample model's) sample knob counts the factory samples first,
 then user 1, user 2 ...: a load replaces them all, in the order given.
 
@@ -53,6 +56,7 @@ CRC before it commits), ERASE 14, INFO 15. Needs mido and a backend (pip install
 device commands.
 """
 
+import re
 import struct
 import sys
 import time
@@ -174,6 +178,30 @@ def expand(specs, factory=True):
     for s in specs:
         if s == "factory":
             out += [Factory(f) for f in gen_samples.factory_set()]
+        elif s.startswith(
+            "wt:"
+        ):  # a wavetable (jacquard's user tables): wt:[NAME=]file.wav[#FRAMES]
+            spec, nf = (
+                (s[3:].rsplit("#", 1) + ["16"])[:2] if "#" in s[3:] else (s[3:], "16")
+            )
+            name, spec = (
+                spec.split("=", 1)
+                if "=" in spec
+                else (re.sub(r"^\d+[_ ]", "", Path(spec).stem), spec)
+            )
+            out.append(
+                Factory(
+                    (
+                        name,
+                        sio.wavetable_of(spec, int(nf)),
+                        60,
+                        None,
+                        0,
+                        sio.RATE,
+                        sio.E_WT,
+                    )
+                )
+            )
         elif s.startswith("bank:"):
             img = checked(Path(s[5:]).read_bytes(), s[5:])
             out += [
@@ -284,6 +312,14 @@ def build(specs, rate=None, quiet=False, factory=True, room=False):
 
 def report(parsed, chose, img, auto):
     for k, p in enumerate(parsed):
+        if (
+            is_factory(p) and len(p) > 6 and p[6] & sio.E_WT
+        ):  # (a wavetable: its frames)
+            print(
+                f"  table {sio.clean_name(p[0]):11}  {len(p[1].adp if isinstance(p[1], sio.Stored) else p[1]) // sio.WT_N} "
+                f"frames (jacquard)"
+            )
+            continue
         if is_factory(p):  # kept as stored: its own rate and length
             r, n, hz = p[5], len(p[1]), f"{p[5]} Hz (kept)"
         else:
@@ -715,14 +751,20 @@ def main():
         read_bank(link, 0, sio.ENT0 + n * sio.ENT) if n else b""
     )  # (each entry's flags: the factory set's)
     fset = [k for k in range(n) if hdr[sio.ENT0 + k * sio.ENT + 33] & sio.E_FACTORY]
-    own = [s for k, s in enumerate(smp) if k not in fset]
+    wts = [k for k in range(n) if hdr[sio.ENT0 + k * sio.ENT + 33] & sio.E_WT]
+    own = [s for k, s in enumerate(smp) if k not in fset and k not in wts]
     print(
         f"user bank: {len(own)} samples"
+        + (f", {len(wts)} wavetables" if wts else "")
         + (f" and SoundPlant's sounds ({len(fset)})" if fset else "")
         + f", {used} of {size} KB"
         + "".join(
             f"\n  user {k + 1:2}: {nm:11}  {rt} Hz  {ns / max(1, rt):.2f} s"
             for k, (nm, rt, ns) in enumerate(own)
+        )
+        + "".join(
+            f"\n  table U{k + 1}: {smp[i][0]:11}  {smp[i][2] // sio.WT_N} frames (jacquard)"
+            for k, i in enumerate(wts)
         )
         + (f"\n  SoundPlant's: {', '.join(smp[k][0] for k in fset)}" if fset else "")
     )

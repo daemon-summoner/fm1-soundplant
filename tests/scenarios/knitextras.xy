@@ -1,0 +1,17 @@
+# Flora's Mod page: shaper, env>mod, env dst, drift
+wait 300
+knob 2 engine flora
+spin ALGO 1
+expect trk 2
+tap EDIT
+turn SELECT 2
+expect page Mod
+spin K1 40
+expect par2.ksync 40
+spin K2 20
+expect par2.ksweep 84
+spin K3 1
+expect par2.kcross 1
+spin K4 30
+expect par2.kanalog 30
+tap HOME

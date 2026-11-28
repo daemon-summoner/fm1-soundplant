@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* SoundPlant samples: the factory bank compiled into the image (build/gen/samples.h, tools/gen_samples.py, mono IMA
- * ADPCM at 22050 Hz) and the user bank in flash (180 KB over three windows, uploaded over USB with
+ * ADPCM at 22050 Hz) and the user bank in flash (164 KB over two windows, uploaded over USB with
  * tools/soundplant_samples.py), mono IMA ADPCM at each sample's own rate (4000..48000 Hz: the tool offers 11025, 16000,
  * 22050 and 32000), read in place (the user bank through the XIP plaintext window). One index space:
  * 0..SMP_NFACT-1 the factory samples, then SMP_NUSER user slots (empty ones play nothing).
@@ -12,10 +12,12 @@
  * format and the user bank's layout: tools/sampleio.py.
  *
  * The user bank's windows (SMP_REG*): the data area from the resource region's end to the panel calibration, and
- * fm1-base's two extra windows (plat.h PLAT_XDATA1, PLAT_XDATA0), in that order. An offset in the bank is
+ * fm1-base's extra window PLAT_XDATA1, in that order (until 0.19 a third, PLAT_XDATA0 0x93000..0x96FFF: the app's
+ * since fm1.toml app_end = 0x97000; a bank made for the three windows, 180 KB, still plays when its data lies in
+ * the first two: SMP_BANK_SIZE_OLD). An offset in the bank is
  * virtual: it runs through the windows end to end (0 = the header, at 0xCA000). A sample's checkpoints lie
- * in one window; its ADPCM may run on from one window into the next (once: smp_t adp2 / split). In the two
- * extra windows no sector holds an update record at 0xF00 (plat.h; tools/sampleio.py keeps "AT" from bytes
+ * in one window; its ADPCM may run on from one window into the next (once: smp_t adp2 / split). In the extra
+ * window no sector holds an update record at 0xF00 (plat.h; tools/sampleio.py keeps "AT" from bytes
  * 0xF06..0xF07, the commit refuses a bank that has it there).
  *
  * Threads: smp_get / smp_at run in the audio interrupt; smp_user_drop / smp_user_scan in the main loop
@@ -35,17 +37,18 @@
 #define SMP_BLK_V2 64                     /* a version 2 bank's (still read) */
 #define SMP_WIN 32                        /* samples a cache window holds (and the next one's first) */
 #define SMP_NUSER 32                      /* the user bank's slots (user 1 is index SMP_NFACT, as before) */
-#define SMP_NFENT 12                      /* the bank's entries for the factory set (since 0.8: SMP_E_FACTORY) */
+#define SMP_NFENT 13                      /* the bank's entries for the factory set (since 0.8: SMP_E_FACTORY; 13 since 0.19:
+                                           * the texture after the breaks) */
 #define SMP_NENT (SMP_NUSER + SMP_NFENT)  /* the bank's entries: the user slots and the factory set's */
 #define SMP_NAME 12
-#define SMP_NREG 3                        /* the bank's windows, in the order it fills them */
+#define SMP_NREG 2                        /* the bank's windows, in the order it fills them */
 #define SMP_REG0 0xCA000u                 /* the data area after the resource region, up to the calibration: 72 KB */
 #define SMP_REG0_SIZE (72u << 10)
 #define SMP_REG1 0xE5000u                 /* PLAT_XDATA1: 92 KB */
 #define SMP_REG1_SIZE 0x17000u
-#define SMP_REG2 0x93000u                 /* PLAT_XDATA0: 16 KB */
-#define SMP_REG2_SIZE 0x4000u
-#define SMP_BANK_SIZE (SMP_REG0_SIZE + SMP_REG1_SIZE + SMP_REG2_SIZE)   /* 180 KB */
+#define SMP_BANK_SIZE (SMP_REG0_SIZE + SMP_REG1_SIZE)   /* 164 KB */
+#define SMP_BANK_SIZE_OLD (SMP_BANK_SIZE + 0x4000u)     /* the size a bank before 0.19 was made for (180 KB: with
+                                                         * PLAT_XDATA0), read when its data fits SMP_BANK_SIZE */
 #define SMP_BANK_BASE SMP_REG0            /* flash offset of the bank's header */
 #define SMP_BANK_HDR 2048u                /* the header; the data follows */
 #define SMP_BANK_MAGIC 0x504D534Cu        /* "LSMP" */
@@ -58,7 +61,15 @@
 #define SMP_E_FACTORY 0x01u               /* an entry's flags (byte 33): one of the factory set, installed in the bank
                                            * (the installer, the samples page): its factory row plays it, and it is
                                            * no user slot */
+#define SMP_E_WT 0x02u                    /* an entry's flags: a wavetable (2026-11-27), not a sample: its data raw int8
+                                           * frames of SMP_WT_N, 2..SMP_WT_FMAX of them (n: their bytes), no checkpoints;
+                                           * jacquard's user tables (smp_wt), no user slot */
+#define SMP_NWT 16                        /* the user wavetables jacquard lists (the bank's first SMP_NWT) */
+#define SMP_WT_N 128                      /* a frame's samples (jacquard's own: wavetables.h WT_N) */
+#define SMP_WT_FMAX 32
 #define SMP_BREAK 12                      /* the factory break (tools/gen_samples.py): the slice engine's default */
+#define SMP_NBREAK 4                      /* the breaks (the pack's: rows SMP_BREAK ..) */
+#define SMP_TEXTURE 16                    /* tulle's texture (the bowl), after the breaks: the factory set's */
 #define SMP_BARS_MAX 16                   /* a user entry's bars above this: not stated */
 
 typedef struct {
@@ -88,6 +99,8 @@ extern const uint16_t smp_nslots;
 static inline int smp_slots(void) { return smp_nslots; }   /* factory + user slots: a knob's range (inline: the
                                                             * note-start code in RAM reads it: size_fns.py) */
 int smp_factory(void);                    /* the factory samples */
+int smp_wt_count(void);                  /* the bank's wavetables (0 while it is written) */
+const int8_t *smp_wt(int k, int *frames, const char **name);   /* wavetable k's frames (SMP_WT_N each), 0: none */
 const smp_t *smp_get(int i);              /* 0: nothing there (an empty user slot, the bank being written) */
 extern const smp_t *(*volatile smp_get_far)(int i);   /* the same through a pointer: for the note-start code in
                                                          * RAM, which cannot call the flash directly (size_fns.py) */
@@ -112,9 +125,9 @@ int smp_play(smp_cache_t *c, const smp_t *s, int32_t *pos, float *fr, float inc,
              float *out, int m);
 
 /* the user bank's windows: flash offset, size and first virtual offset of window r */
-static inline uint32_t smp_reg_off(int r) { return r == 0 ? SMP_REG0 : r == 1 ? SMP_REG1 : SMP_REG2; }
-static inline uint32_t smp_reg_size(int r) { return r == 0 ? SMP_REG0_SIZE : r == 1 ? SMP_REG1_SIZE : SMP_REG2_SIZE; }
-static inline uint32_t smp_reg_v(int r) { return r == 0 ? 0u : r == 1 ? SMP_REG0_SIZE : SMP_REG0_SIZE + SMP_REG1_SIZE; }
+static inline uint32_t smp_reg_off(int r) { return r == 0 ? SMP_REG0 : SMP_REG1; }
+static inline uint32_t smp_reg_size(int r) { return r == 0 ? SMP_REG0_SIZE : SMP_REG1_SIZE; }
+static inline uint32_t smp_reg_v(int r) { return r == 0 ? 0u : SMP_REG0_SIZE; }
 /* the window of virtual offset v (-1: past the bank), *off its flash offset */
 static inline int smp_reg_of(uint32_t v, uint32_t *off)
 {

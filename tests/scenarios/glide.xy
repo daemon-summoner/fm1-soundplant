@@ -19,7 +19,7 @@ tap PLAY
 expect playing 0
 # the pick: off at 0, 1 bar, up to 64 with the encoder, no further either way
 tap GLO
-turn SELECT 5
+turn SELECT 8
 expect page Setup
 tap SEL
 row KNOB GLIDE
@@ -269,8 +269,10 @@ wait 40
 expect playing 0
 expect glidebars 4
 # 1 bar: half way at 8 sixteenths, there at 16
+# (GLO opens the page last visited, tapped again Mix: eight pages on is Setup)
 tap GLO
-turn SELECT 5
+tap GLO
+turn SELECT 8
 tap SEL
 row KNOB GLIDE
 spin ALGO -3
@@ -292,7 +294,8 @@ expect glides 0
 tap PLAY
 # 64 bars (1024 sixteenths: more than a byte holds), at the fastest tempo (220 BPM) to keep the run short: half way at 32 bars, there at 64
 tap GLO
-turn SELECT 5
+tap GLO
+turn SELECT 8
 tap SEL
 row KNOB GLIDE
 spin ALGO 63

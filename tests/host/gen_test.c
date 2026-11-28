@@ -1,0 +1,311 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* Comprehensive unit test for SoundPlant's Per-Track Multi-Mode Generative Suite,
+ * Timbre Gen overlay, Auto-Progression Conductor, Garden Macros, and 1-press Freeze/Bake. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "seq.h"
+
+#define L16 ((uint32_t)(SEQ_FS * 60 / 120 / 4))
+
+static patterns_t P;
+static uint8_t par[NALLTRK][NTP];
+static seq_t S;
+static int bad;
+
+enum { E_ON, E_DRUM, E_LOCK };
+typedef struct { uint32_t t; int kind, trk, a, b; } ev_t;
+static ev_t ev[4096];
+static int nev;
+static uint32_t now_s;
+
+static void add_ev(int kind, int trk, int a, int b)
+{
+    if (nev < (int)(sizeof ev / sizeof ev[0]))
+        ev[nev++] = (ev_t){now_s, kind, trk, a, b};
+}
+static void s_on(void *x, int trk, int note, int vel, int g, uint32_t tag)
+{
+    (void)x; (void)g; (void)tag;
+    add_ev(E_ON, trk, note, vel);
+}
+static void s_drum(void *x, int trk, int snd, int vel, int semi, int sg, int lt)
+{
+    (void)x; (void)semi; (void)sg; (void)lt;
+    add_ev(E_DRUM, trk, snd, vel);
+}
+static void s_lock(void *x, int trk, int param, int val)
+{
+    (void)x;
+    add_ev(E_LOCK, trk, param, val);
+}
+static const seq_sink_t sink = {.note_on = s_on, .drum = s_drum, .lock = s_lock};
+
+static void check(const char *what, int ok)
+{
+    printf("  %-68s %s\n", what, ok ? "ok" : "FAIL");
+    bad += !ok;
+}
+
+static void reset(void)
+{
+    patterns_init(&P);
+    memset(par, 0, sizeof par);
+    for (int t = 0; t < NTRK; t++) {
+        par[t][TP_ENGINE] = EG_FLORA;
+        par[t][TP_CUT] = 64;
+        par[t][TP_E3] = 64;
+        par[t][TP_PAN] = 64;
+    }
+    seq_init(&S, &P, par);
+    S.clock = SEQ_CLK_INTERNAL;
+    S.bpm = 120.0f;
+    nev = 0;
+    now_s = 0;
+}
+
+static void run(uint32_t n)
+{
+    while (n) {
+        uint32_t k = seq_until_event(&S, n);
+        now_s += k;
+        seq_advance(&S, k, &sink);
+        n -= k;
+    }
+}
+
+static int count_ev(int kind, int trk)
+{
+    int c = 0;
+    for (int i = 0; i < nev; i++)
+        if (ev[i].kind == kind && ev[i].trk == trk)
+            c++;
+    return c;
+}
+
+int main(void)
+{
+    printf("SoundPlant Generative Suite & Garden Perform Desk tests\n");
+
+    /* 1. Seed mode: determinism, all 7 roles, kit multi-drum groove, kick-pocket tracking */
+    {
+        int roles_ok = 1;
+        for (int r = 0; r < NGEN_ROLE; r++) {
+            reset();
+            par[0][TP_ENGINE] = (r == GR_KICK || r == GR_PERC) ? EG_DRUMLINE : EG_FLORA;
+            gen_trk_defaults(&P.gen.trk[0], 0, GEN_SEED);
+            P.gen.trk[0].p1 = (uint8_t)r;
+            P.gen.trk[0].p2 = 75;
+            P.gen.trk[0].seed = 42;
+            seq_start(&S, 1);
+            run(64 * L16);
+            int c = (r == GR_KICK || r == GR_PERC) ? count_ev(E_DRUM, 0) : count_ev(E_ON, 0);
+            if (c < 2)
+                roles_ok = 0;
+        }
+        check("GEN_SEED: all 7 roles (kick..pad) generate notes/drums cleanly", roles_ok);
+
+        /* Determinism: same seed produces identical event stream */
+        reset();
+        gen_trk_defaults(&P.gen.trk[1], 1, GEN_SEED);
+        P.gen.trk[1].p1 = GR_BASS;
+        P.gen.trk[1].seed = 77;
+        seq_start(&S, 1);
+        run(32 * L16);
+        int n1 = nev;
+        ev_t snap[256];
+        int copy_n = n1 < 256 ? n1 : 256;
+        memcpy(snap, ev, (size_t)copy_n * sizeof ev[0]);
+
+        reset();
+        gen_trk_defaults(&P.gen.trk[1], 1, GEN_SEED);
+        P.gen.trk[1].p1 = GR_BASS;
+        P.gen.trk[1].seed = 77;
+        seq_start(&S, 1);
+        run(32 * L16);
+        int det_ok = (nev == n1 && n1 > 4);
+        for (int i = 0; det_ok && i < copy_n; i++)
+            if (ev[i].a != snap[i].a || ev[i].b != snap[i].b || ev[i].t != snap[i].t)
+                det_ok = 0;
+        check("GEN_SEED: identical seed reproduces bit-identical phrase", det_ok);
+    }
+
+    /* 2. Turing mode: polymetric length, lock, mutation, EVOLVE=0 freeze, Anchor & Snap-Back */
+    {
+        reset();
+        gen_trk_defaults(&P.gen.trk[0], 0, GEN_TURING);
+        P.gen.trk[0].p1 = 5;   /* 5-step polymetric loop */
+        P.gen.trk[0].p2 = 64;  /* locked */
+        P.gen.trk[0].seed = 19;
+        seq_start(&S, 1);
+        run(20 * L16);
+        uint32_t g0 = S.gen[0].sr_gate;
+        uint8_t p0[32];
+        memcpy(p0, S.gen[0].sr_pitch, 32);
+        /* Run another 20 steps: locked register must not mutate */
+        run(20 * L16);
+        int lock_ok = (S.gen[0].sr_gate == g0 && !memcmp(S.gen[0].sr_pitch, p0, 32) && count_ev(E_ON, 0) > 8);
+        check("GEN_TURING: locked (mutate=64) repeats polymetric loop unchanged", lock_ok);
+
+        /* EVOLVE=0 (Garden freeze) must halt mutation even when mutate=127 */
+        P.gen.trk[0].p2 = 127;
+        P.gen.evolve = 0;
+        run(32 * L16);
+        int freeze_ok = (S.gen[0].sr_gate == g0 && !memcmp(S.gen[0].sr_pitch, p0, 32));
+        check("GEN_TURING: Garden EVOLVE=0 freezes mutation even at mutate=127", freeze_ok);
+
+        /* Anchor -> mutate wildly -> Snap-Back restores bit-exact register */
+        seq_gen_cmd(&S, 0, GCMD_ANCHOR);
+        run(L16);
+        P.gen.evolve = 127;
+        run(48 * L16);
+        int mutated = (S.gen[0].sr_gate != g0 || memcmp(S.gen[0].sr_pitch, p0, 32) != 0);
+        seq_gen_cmd(&S, 0, GCMD_SNAPBACK);
+        P.gen.evolve = 0;
+        run(2 * L16);
+        int snapped = (S.gen[0].sr_gate == g0 && !memcmp(S.gen[0].sr_pitch, p0, 32));
+        check("GEN_TURING: mutate drifts register and Anchor/Snap-Back restores exact", mutated && snapped);
+    }
+
+    /* 3. Euclid mode: exact E(5,16) hit count + Drift rotation */
+    {
+        reset();
+        gen_trk_defaults(&P.gen.trk[0], 0, GEN_EUCLID);
+        P.gen.trk[0].p1 = 5;
+        P.gen.trk[0].p2 = 16;
+        P.gen.trk[0].p3 = 0;
+        P.gen.trk[0].p4 = 0; /* no drift */
+        seq_start(&S, 1);
+        run(16 * L16 - 10);
+        check("GEN_EUCLID: E(5,16) emits exactly 5 hits in one bar", count_ev(E_ON, 0) == 5);
+    }
+
+    /* 4. Contour mode: chord gravity keeps notes inside active conductor chord */
+    {
+        reset();
+        P.gen.prog = HP_POP;
+        gen_trk_defaults(&P.gen.trk[2], 2, GEN_CONTOUR);
+        P.gen.trk[2].p1 = GC_ARCH;
+        P.gen.trk[2].p2 = 90;
+        P.gen.trk[2].p3 = 100; /* 100% chord gravity */
+        seq_start(&S, 1);
+        run(16 * L16 - 10);
+        uint32_t cw = S.brain_chord;
+        int n = 0, in_ch = 1;
+        for (int i = 0; i < nev; i++) {
+            if (ev[i].kind != E_ON || ev[i].trk != 2)
+                continue;
+            n++;
+            int pc = ev[i].a % 12, ok = 0;
+            for (int k = 0; k < SN; k++) {
+                int t = (int)(cw >> (8 * k) & 0xFFu);
+                if (t && (t % 12) == pc)
+                    ok = 1;
+            }
+            if (!ok)
+                in_ch = 0;
+        }
+        check("GEN_CONTOUR: 100% gravity keeps every note in conductor chord", n >= 4 && in_ch);
+    }
+
+    /* 5. Auto-Progression Conductor advances chords on bar schedule & formats name */
+    {
+        reset();
+        P.gen.prog = HP_NEOSOUL; /* ii7 - V7 - Imaj7 - vi7 */
+        P.gen.prog_rate = 0;     /* 1 bar per chord */
+        seq_start(&S, 1);
+        run(2 * L16);
+        uint32_t c0 = S.brain_chord;
+        char n0[16], n1[16];
+        seq_gen_chord_name(&S, n0);
+        run(16 * L16);
+        uint32_t c1 = S.brain_chord;
+        seq_gen_chord_name(&S, n1);
+        run(16 * L16);
+        uint32_t c2 = S.brain_chord;
+        check("Auto-Progression Conductor advances distinct chords each bar",
+              c0 != 0 && c1 != c0 && c2 != c1 && n0[0] != 0 && n1[0] != 0);
+    }
+
+    /* 6. Global Garden ENERGY scales hit density across active generators */
+    {
+        int lo_hits, hi_hits;
+        reset();
+        gen_trk_defaults(&P.gen.trk[0], 0, GEN_SEED);
+        P.gen.trk[0].p1 = GR_ARP;
+        P.gen.trk[0].p2 = 50;
+        P.gen.energy = 10;
+        seq_start(&S, 1);
+        run(32 * L16);
+        lo_hits = count_ev(E_ON, 0);
+
+        reset();
+        gen_trk_defaults(&P.gen.trk[0], 0, GEN_SEED);
+        P.gen.trk[0].p1 = GR_ARP;
+        P.gen.trk[0].p2 = 50;
+        P.gen.energy = 120;
+        seq_start(&S, 1);
+        run(32 * L16);
+        hi_hits = count_ev(E_ON, 0);
+        check("Garden ENERGY macro scales generative density cleanly", hi_hits > lo_hits + 4);
+    }
+
+    /* 7. Timbre & FX Gen overlay emits live parameter locks and releases on stop */
+    {
+        reset();
+        gen_trk_defaults(&P.gen.trk[0], 0, GEN_SEED);
+        P.gen.trk[0].p1 = GR_BASS;
+        P.gen.trk[0].p2 = 85;
+        P.gen.trk[0].timbre = GT_ALL; /* TP_CUT, TP_E3, TP_PAN */
+        P.gen.trk[0].tamt = 100;
+        seq_start(&S, 1);
+        run(16 * L16);
+        int cut_locks = 0, e3_locks = 0, pan_locks = 0;
+        for (int i = 0; i < nev; i++)
+            if (ev[i].kind == E_LOCK && ev[i].trk == 0 && ev[i].b != (int)LOCK_NONE) {
+                cut_locks += ev[i].a == TP_CUT;
+                e3_locks += ev[i].a == TP_E3;
+                pan_locks += ev[i].a == TP_PAN;
+            }
+        nev = 0;
+        seq_stop(&S);
+        run(L16);
+        int rel = 0;
+        for (int i = 0; i < nev; i++)
+            if (ev[i].kind == E_LOCK && ev[i].trk == 0 && ev[i].b == (int)LOCK_NONE)
+                rel++;
+        check("Timbre Gen GT_ALL emits Cut/Timbre/Pan locks and releases on stop",
+              cut_locks > 0 && e3_locks > 0 && pan_locks > 0 && rel >= 3);
+    }
+
+    /* 8. 1-press Freeze/Bake writes steps + timbre locks into editable pattern & turns GEN_OFF */
+    {
+        reset();
+        gen_trk_defaults(&P.gen.trk[0], 0, GEN_SEED);
+        P.gen.trk[0].p1 = GR_BASS;
+        P.gen.trk[0].p2 = 80;
+        P.gen.trk[0].timbre = GT_CUT;
+        P.gen.trk[0].tamt = 96;
+        int ok_b = seq_gen_bake(&S, 0, 0);
+        int steps_written = 0;
+        for (int i = 0; i < 16; i++)
+            if (!step_empty(&P.pat[0][0].st[i]))
+                steps_written++;
+        int kl = lane_find(P.lane, 0, 0, TP_CUT);
+        int locks_written = 0;
+        if (kl >= 0)
+            for (int i = 0; i < 16; i++)
+                if (P.lane[kl].val[i] != LOCK_NONE)
+                    locks_written++;
+        /* Playing the baked pattern with GEN_OFF must play the exact baked notes & locks */
+        seq_start(&S, 1);
+        run(16 * L16 - 10);
+        check("Freeze/Bake writes steps + timbre lock lanes and plays with GEN_OFF",
+              ok_b && P.gen.trk[0].mode == GEN_OFF && steps_written >= 3 &&
+              locks_written == steps_written && count_ev(E_ON, 0) == steps_written &&
+              count_ev(E_LOCK, 0) >= 2);
+    }
+
+    printf("%s\n", bad ? "GEN TESTS FAILED" : "all generative tests passed");
+    return bad ? 1 : 0;
+}

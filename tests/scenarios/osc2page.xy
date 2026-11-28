@@ -1,0 +1,96 @@
+# Flora's Osc 2 page: EDIT's second page on a Flora track, after Engine. interval (TP_X1),
+# fine (+-50 cents), mode (off, analog, sub, noise, x-mod), shape. Another engine (kit)
+# has no such page; the values stay over a restart and in a user preset, a factory preset sets them back
+wait 300
+spin ALGO 2
+expect trk 3
+knob 3 engine flora
+tap EDIT
+turn SELECT 1
+expect page Osc_2
+expect par3.o2wave 0
+expect par3.o2shape 64
+listen
+wait 400
+said Osc 2
+shot osc2_same.png
+# Gen 2 mode (K1): analog, sub, noise, x-mod; shape (K3)
+spin K1 1
+expect par3.o2wave 1
+spin K1 1
+expect par3.o2wave 2
+spin K1 1
+expect par3.o2wave 3
+spin K3 36
+expect par3.o2shape 100
+# with osc 2 heard at a fifth: the picture
+knob 3 x1 71
+knob 3 x2 90
+wait 40
+shot osc2_pulse.png
+spin K1 1
+expect par3.o2wave 4
+spin K1 1
+expect par3.o2wave 4
+spin K1 -2
+expect par3.o2wave 2
+# tune (K2): +7 st
+spin K2 1
+expect par3.x1 72
+wait 40
+shot osc2_square.png
+# Osc 2 is EDIT's second page: SELECT back to Engine, on to Mod and Mix
+turn SELECT -1
+expect page Engine
+turn SELECT 2
+expect page Mod
+turn SELECT 1
+expect page Mix
+# fine (K1 on Mix): in cents
+spin K1 12
+expect par3.fine 76
+wait 400
+said fine +12 ct
+turn SELECT -2
+expect page Osc_2
+# HOME held + a knob: that knob back to its default (osc 2's tune to unison)
+press HOME
+wait 600
+spin K2 2
+release HOME
+wait 40
+expect par3.x1 64
+expect par3.fine 76
+expect page Osc_2
+# kept over a restart
+projsave 1
+reboot
+wait 400
+expect par3.o2wave 2
+expect par3.o2shape 100
+expect par3.fine 76
+# a user preset keeps them, a factory preset sets them back
+usersave 3 3
+preset 3 sub
+expect par3.o2wave 0
+expect par3.o2shape 64
+expect par3.fine 64
+preset 3 U3
+expect par3.o2wave 2
+expect par3.o2shape 100
+expect par3.fine 76
+reboot
+wait 400
+preset 3 U3
+expect par3.o2wave 2
+# another engine (kit): no Osc 2 page (on it: back to the first page)
+tap EDIT
+turn SELECT 1
+expect page Osc_2
+knob 3 engine kit
+wait 40
+expect page Engine
+turn SELECT 1
+expect page Key
+turn SELECT 2
+expect page Engine

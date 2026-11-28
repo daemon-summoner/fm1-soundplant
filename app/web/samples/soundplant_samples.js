@@ -6,16 +6,23 @@
 //
 // Keep the order of operations of sampleio.py when touching these.
 
+// finding FM-1s on Web MIDI (seekLink): fm1-base's, which the pages inline before this file
+import { livePorts, pairs, usualName, askAll } from "../../../base/web/fm1ports.js";
+
 export const RATES = [11025, 16000, 22050, 32000];
 export const AUTO = [22050, 16000, 11025];
 export const BLK = 128, BLK_V2 = 64;          // a checkpoint every BLK samples: version 3 banks (0.8); 64 in version 2
-export const REGIONS = [[0xCA000, 0x12000], [0xE5000, 0x17000], [0x93000, 0x4000]];
-const XDATA = [1, 2], REC_MARK = 0xF06;
+export const REGIONS = [[0xCA000, 0x12000], [0xE5000, 0x17000]];   // (until 0.19 also [0x93000, 0x4000]: the app's since)
+const XDATA = [1], REC_MARK = 0xF06;
 export const BANK_SIZE = REGIONS.reduce((a, r) => a + r[1], 0);
 export const BANK_HDR = 2048, BANK_MAX_DATA = BANK_SIZE - BANK_HDR, BANK_N = 32, BANK_VER = 3;
 // since 0.8 the factory set (the kits' drums, the instruments, the sweep, the vinyl) lives in the bank too: 12 entries
 // marked E_FACTORY (an entry's flags, byte 33), which its factory rows play and which are no user slots (sample.h)
-export const NFENT = 12, NENT = BANK_N + NFENT, E_FACTORY = 0x01;
+export const NFENT = 13, NENT = BANK_N + NFENT, E_FACTORY = 0x01;
+// a wavetable (E_WT, sample.h SMP_E_WT): raw int8 frames of WT_N, no checkpoints; jacquard's user tables, one of the
+// 32 user entries (sampleio.py wavetable_of makes them; a bank read back keeps them as they are)
+export const E_WT = 0x02, WT_N = 128, WT_RATE = 22050;   // (its rate field: sampleio.py RATE, unread)
+export const isWt = (smp) => !!((smp.flags || 0) & E_WT);
 export const ENT0 = 64, ENT = 40, BANK_MAGIC = 0x504D534C, NAME_LEN = 12, BARS_MAX = 16;
 export const LOOP_ROOT = 53;                  // a loop's slice 1: F3, the lowest key
 export const HDR_USED = ENT0 + NENT * ENT;    // the header's bytes the FM-1 keeps (1824)
@@ -44,6 +51,45 @@ function imaNext(pred, idx, code) {
   for (const [bit, shift] of IMA_BITS) if (code & bit) d += step >> shift;
   pred = Math.max(-32768, Math.min(32767, code & 8 ? pred - d : pred + d));
   return [pred, Math.max(0, Math.min(88, idx + IMA_IDX[code & 7]))];
+}
+
+// ---- a WAV as a wavetable for jacquard (sampleio.wavetable_of, the same bytes): its frames (a 'clm ' chunk's size,
+// "<!>2048" as Serum and Vital write it; else 2048 when the length is a multiple; else the whole file one cycle), as
+// many as frames picked evenly across them (all, when fewer), each band-limited to WT_N samples (harmonics 1..63), the
+// table's peak at full scale -> Uint8Array of int8 (frames x WT_N; a single cycle twice)
+const roundEven = (x) => (Math.abs(x % 1) === 0.5 ? 2 * Math.round(x / 2) : Math.round(x));   // (Python's round)
+export function wavetableOf(buf, frames = 16) {
+  const b = new Uint8Array(buf.buffer || buf, buf.byteOffset || 0, buf.byteLength);
+  let size = 0;
+  for (let i = 12; i + 8 <= b.length; ) {         // (the chunks: 'clm ' says the frame size)
+    const id = String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]), n = b[i + 4] | b[i + 5] << 8 | b[i + 6] << 16 | b[i + 7] << 24;
+    if (id === "clm ") {
+      const m = /<!>(\d+)/.exec(String.fromCharCode(...b.subarray(i + 8, i + 8 + Math.min(n, 64))));
+      if (m) size = +m[1];
+      break;
+    }
+    i += 8 + n + (n & 1);
+  }
+  const x = readWav(buf).x;
+  if (!size) size = x.length >= 2048 && x.length % 2048 === 0 ? 2048 : x.length;
+  const m = Math.floor(x.length / size);
+  if (m < 1) throw new Error(`shorter than a frame of ${size}`);
+  const pick = m <= frames ? [...Array(m).keys()] : [...Array(frames).keys()].map((k) => roundEven(k * (m - 1) / (frames - 1)));
+  const out = pick.map((j) => {
+    const f = x.slice(j * size, (j + 1) * size), y = new Float64Array(WT_N);
+    for (let k = 1; k < WT_N / 2; k++) {
+      let re = 0, im = 0;
+      for (let t = 0; t < size; t++) { const a = 2 * Math.PI * k * t / size; re += f[t] * Math.cos(a); im -= f[t] * Math.sin(a); }
+      for (let n = 0; n < WT_N; n++) { const a = 2 * Math.PI * k * n / WT_N; y[n] += 2 / size * (re * Math.cos(a) - im * Math.sin(a)); }
+    }
+    return y;
+  });
+  if (out.length === 1) out.push(out[0]);
+  const peak = Math.max(...out.map((y) => Math.max(...y.map(Math.abs))));
+  if (!(peak > 0)) throw new Error("silent");
+  const r = new Int8Array(out.length * WT_N);
+  out.forEach((y, f) => y.forEach((v, n) => { r[f * WT_N + n] = roundEven(v / peak * 127); }));
+  return new Uint8Array(r.buffer);
 }
 
 // ---- WAV in (sampleio.read_any_wav): -> {rate, x: mono floats, loop: [start, end] or null, chs: each channel's floats
@@ -278,6 +324,7 @@ export function crc32(b) {                        // zlib.crc32
 // a sample for the bank: {name, n, root, loop: [ls, le] or null, bars, rate} and either s (Int16Array: encoded here)
 // or ckb + adpcm (as stored: a sample read back, kept as it is)
 function blobOf(smp) {
+  if (isWt(smp)) return [new Uint8Array(0), smp.adpcm];   // (a wavetable: its frames as they are)
   if (smp.adpcm) return [smp.ckb, smp.adpcm];
   const { adpcm, ck } = imaEncode(smp.s);
   const ckb = new Uint8Array(ck.length * 4), dv = new DataView(ckb.buffer);
@@ -293,6 +340,12 @@ export function userBank(samples) {
     throw new Error(`1..${BANK_N} samples in the bank (and the factory set's ${NFENT})`);
   const blobs = [], meta = [];
   for (const smp of samples) {
+    if (isWt(smp)) {                              // (a wavetable: kept as it is, its frames' bytes)
+      blobs.push(blobOf(smp));
+      meta.push({ nm: cleanName(smp.name), n: smp.adpcm.length, ls: 0, le: 0, root: 60, flags: smp.flags, bars: 0,
+        rate: WT_RATE });
+      continue;
+    }
     const n = smp.adpcm ? smp.n : smp.s.length;
     if (!(smp.bars >= 0 && smp.bars <= BARS_MAX)) throw new Error(`${smp.name}: ${smp.bars} bars (0..${BARS_MAX})`);
     if (!(smp.rate >= 4000 && smp.rate <= 48000)) throw new Error(`${smp.name}: ${smp.rate} Hz (4000..48000)`);
@@ -410,10 +463,10 @@ export function build(items, rate = null, cache = new Map()) {
   if (items.length < 1 || own > BANK_N) throw new Error(`1..${BANK_N} samples in the bank`);
   const tries = rate ? [rate] : AUTO;
   for (const r of tries) {
-    const est = items.reduce((a, it) => a + sampleBytes(it.adpcm ? it.n : it.s ? it.s.length : lengthAt(it.x.length, it.sr, it.rate || r)), 0);
+    const est = items.reduce((a, it) => a + (isWt(it) ? it.adpcm.length : sampleBytes(it.adpcm ? it.n : it.s ? it.s.length : lengthAt(it.x.length, it.sr, it.rate || r))), 0);
     if (est > BANK_MAX_DATA) continue;
     const smps = items.map((it) => {
-      if (it.adpcm || it.s) return it;            // (kept as stored; or already at its rate: makeRoom's)
+      if (it.adpcm || it.s) return it;            // (kept as stored, a wavetable too; or already at its rate)
       const rr = it.rate || r, key = rr;
       let c = cache.get(it);
       if (!c) cache.set(it, c = new Map());
@@ -424,7 +477,7 @@ export function build(items, rate = null, cache = new Map()) {
     try { return { img: userBank(smps), chose: r }; } catch (e) { if (!(e instanceof TooLong)) throw e; }
   }
   const last = tries[tries.length - 1];
-  const need = items.reduce((a, it) => a + sampleBytes(it.adpcm ? it.n : it.s ? it.s.length : lengthAt(it.x.length, it.sr, it.rate || last)), 0);
+  const need = items.reduce((a, it) => a + (isWt(it) ? it.adpcm.length : sampleBytes(it.adpcm ? it.n : it.s ? it.s.length : lengthAt(it.x.length, it.sr, it.rate || last))), 0);
   throw new TooLong(`too long: ${(need / 1024).toFixed(1)} KB at ${last} Hz, the bank holds ${(BANK_MAX_DATA / 1024).toFixed(1)} KB`);
 }
 
@@ -440,6 +493,9 @@ export function keptOf(img) {
       for (let i = 0; i < out.length / 4; i++) out.set(ckb.subarray(i * step * 4, i * step * 4 + 4), i * 4);
       ckb = out;
     }
+    if (e.flags & E_WT)                           // (a wavetable: its raw frames)
+      return { name: e.name, n: e.n, root: 60, loop: null, bars: 0, rate: WT_RATE, flags: e.flags, ckb: new Uint8Array(0),
+        adpcm: img.slice(e.adpOff, e.adpOff + e.n) };
     return { name: e.name, n: e.n, root: e.root, loop: e.le > e.ls ? [e.ls, e.le] : null, bars: e.bars, rate: e.rate,
       flags: e.flags, ckb, adpcm: img.slice(e.adpOff, e.adpOff + ((e.n + 1) >> 1)) };
   });
@@ -480,25 +536,52 @@ export class Link {
   }
   close() { this.input.onmidimessage = null; }
 }
-// the FM-1 running SoundPlant among midi's ports (it answers SB_SINFO); null: none
-export async function findLink(midi, wait = 1000) {
-  // the names the backup page and the installer take (Windows may call the port "USB-MIDI", or keep an earlier name,
-  // and names the two ends apart: "SoundPlant FM-1" in, "MIDIOUT2 (SoundPlant FM-1)" out); never probe other gear
-  const outs = [...midi.outputs.values()].filter((o) => o.state !== "disconnected");
-  const ins = [...midi.inputs.values()].filter((i) => i.state !== "disconnected" &&
-    /soundplant|fm-?1|felucca|composite|sinco|usb-midi/i.test(i.name || ""))
-    .sort((a, b) => /soundplant/i.test(b.name) - /soundplant/i.test(a.name));
-  const base = (s) => (s || "").replace(/\s+\d+$/, "").replace(/^MIDI(?:IN|OUT)\d*\s*\((.*)\)$/i, "$1");
-  for (const input of ins) {
-    const same = outs.filter((o) => base(o.name) === base(input.name));
-    const output = outs.find((o) => o.name === input.name) || (same.length === 1 ? same[0] : null) ||
-      (outs.length === 1 ? outs[0] : null);
-    if (!output) continue;
-    try { await input.open(); await output.open(); } catch (_) { continue; }   // another app holds it: the next
-    const l = new Link(input, output);
-    try { await l.retry(25, [], wait); return l; } catch (_) { l.close(); }
+// ---- finding SoundPlant as the installer and the backup page find FM-1s (fm1-base's web/fm1ports.js): every port is
+// asked the screen reader's HELLO, whatever it is called (Windows keeps an earlier firmware's name, or numbers it), and
+// SoundPlant is the one that answers with its name ("SoundPlant 0.14"); only it is sent SoundPlant's own SysEx. Never a Bluetooth
+// MIDI port: the samples go over USB.
+const BLUETOOTH_RE = /bluetooth/i;
+const IS_SOUNDPLANT = (fw) => /^SoundPlant(\s|$)/.test(fw || "");
+// midi as fm1ports.js pairs its ports, but an output Windows names apart from its input ("SoundPlant FM-1" in,
+// "MIDIOUT2 (SoundPlant FM-1)" out) shown under its input's name
+function paired(midi) {
+  const ins = livePorts(midi.inputs), outs = livePorts(midi.outputs);
+  const apart = /^MIDI(?:IN|OUT)\d*\s*\(/i;
+  const bare = (s) => (s || "").replace(/\s+\d+$/, "").replace(/^MIDI(?:IN|OUT)\d*\s*\((.*)\)$/i, "$1");
+  const outputs = new Map();
+  for (const [k, o] of midi.outputs) {
+    const mates = ins.filter((i) => bare(i.name) === bare(o.name));
+    const named = mates.length === 1 && mates[0].name !== o.name && (apart.test(o.name || "") || apart.test(mates[0].name || "")) &&
+      !outs.some((x) => x.name === mates[0].name);
+    outputs.set(k, named ? { id: o.id, name: mates[0].name, state: o.state, open: () => o.open(), send: (d) => o.send(d) } : o);
   }
-  return null;
+  return { inputs: midi.inputs, outputs };
+}
+// the FM-1 running SoundPlant among midi's ports -> { link, soundplant, others, fm1 }: link a Link to it (it answered SB_PING
+// within wait ms), or null; then soundplant: a SoundPlant that answered HELLO but not PING, others: the other firmwares that
+// answered ("X0X 1.2"), fm1: a port with an FM-1's usual name that answered nothing (update mode, M-VAVE's firmware,
+// or held by another app)
+export async function seekLink(midi, wait = 1000) {
+  const view = paired(midi);
+  const got = await askAll(view, { ms: Math.min(500, wait), skip: (n) => BLUETOOTH_RE.test(n) });
+  const res = { link: null, soundplant: null, others: got.filter((g) => !IS_SOUNDPLANT(g.firmware)).map((g) => g.firmware), fm1: false };
+  for (const g of got.filter((g) => IS_SOUNDPLANT(g.firmware))) {
+    try { await g.input.open(); await g.output.open(); } catch (_) { continue; }   // another app holds it: the next
+    const l = new Link(g.input, g.output);
+    try { await l.retry(25, [], wait); res.link = l; return res; } catch (_) { l.close(); res.soundplant = res.soundplant || g.firmware; }
+  }
+  res.fm1 = pairs(view).some((p) => usualName(p.name) && !BLUETOOTH_RE.test(p.name) && !got.some((g) => g.input === p.input));
+  return res;
+}
+// the FM-1 running SoundPlant among midi's ports (it answers SB_PING); null: none
+export async function findLink(midi, wait = 1000) { return (await seekLink(midi, wait)).link; }
+// what to tell the user when seekLink found no SoundPlant to talk to; page: the page asking (the export page reads too)
+export function notFound(res, page = "the samples page") {
+  if (res.soundplant) return `${res.soundplant} didn't answer ${page}. Update SoundPlant on the install page, then connect again.`;
+  if (res.others.length) return `The FM-1 is running ${res.others[0]}, not SoundPlant. Install SoundPlant on the install page, then connect again.`;
+  if (res.fm1) return "An FM-1 is connected, but SoundPlant didn't answer. Close other apps that use its MIDI port. If the FM-1 " +
+    "is in update mode, turn it off and on again. If it runs M-VAVE's firmware, install SoundPlant on the install page.";
+  return "No FM-1 running SoundPlant found. Connect it by USB, and close other apps that use its MIDI port.";
 }
 // SMP_READ, 224 bytes a request
 export async function readBytes(link, off, n, onPart) {

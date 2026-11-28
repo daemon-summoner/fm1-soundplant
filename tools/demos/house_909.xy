@@ -60,7 +60,7 @@ knob 1 res 30
 knob 1 level 92
 knob 1 send2 10
 # T2 acid "acid line": the 303, ducked by the kick (pump), a little more resonance, the soft drive
-preset 2 acid_line acid
+preset 2 acid_303 flora
 # (the song was written before a bass preset sat an octave down)
 param 2 oct 2
 knob 2 cut 51
@@ -71,15 +71,14 @@ knob 2 lspeed track_1
 knob 2 lamt 44
 knob 2 level 107
 # T3 tines "felt piano": the minor-ninth stabs, warm, into the dotted echo
-preset 3 piano_stab sample
+preset 3 epiano flora
 knob 3 brain diatonic
 knob 3 level 89
 knob 3 send1 44
 knob 3 send2 28
 knob 3 cut 92
 # T4 brocade "damask" (five saws): the pad, pumped by the kick, dark
-preset 4 dusty_pad knit
-knob 4 e1 5
+preset 4 warm_pad flora
 knob 4 cut 78
 knob 4 brain diatonic
 knob 4 ltype pump
@@ -88,17 +87,20 @@ knob 4 lamt 100
 knob 4 level 87
 knob 4 send2 40
 # T5 the sesame break, high-passed: the top
-knob 5 engine slice
-preset 5 jungle slice
-knob 5 e1 u1
+knob 5 engine flora
+knob 5 e1 sample
+knob 5 e4 4
+preset 5 break_16 flora
+knob 5 e2 u1
 knob 5 e4 127
 knob 5 ftype hp12
 knob 5 cut 88
 knob 5 brain no
 knob 5 level 97
 # T6 "hey" (user 2) through the echo
-knob 6 engine sample
-knob 6 e1 u2
+knob 6 engine flora
+knob 6 e1 sample
+knob 6 e2 u2
 knob 6 e4 one-shot
 knob 6 a 0
 knob 6 s 127
@@ -109,7 +111,7 @@ knob 6 level 100
 knob 6 send1 60
 knob 6 send2 36
 # T7 cane "hand drum": a tuned drum, off the conductor
-preset 7 hand_drum cane
+preset 7 tabla flora
 knob 7 brain no
 knob 7 pan 88
 knob 7 level 87

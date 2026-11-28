@@ -43,27 +43,61 @@ SIZE_FILES = ["app/ui.c", "app/pages.c", "app/project.c", "app/lz.c", "app/sampl
 # on the FM-1; at -O2 the voices -4 % (pop's both cores 47.1 -> 45.3 %), 2.35 KB of flash)
 # (seq.c's and pattern.c's per-step and per-note code joined 2026-11-14: the six demo songs on the FM-1 the same within
 # noise, mean and slowest block, the sequencer's share of the slowest block too; 3.3 KB of flash)
+# (drumline.c's control joined 2026-11-26: a voice's gains once a 64-sample chunk, as eng_prep)
 COLD = {
-    "dsp/drumline.c": ["start", "knob", "drumline_filter", "drumline_hit", "reso_set", "drumline_init",
-                       "x_glide", "x_layer"],
+    "dsp/drumline.c": ["start", "control", "knob", "drumline_filter", "drumline_hit", "reso_set", "drumline_init",
+                       "x_glide", "x_layer", "dm_knob_name",
+                       # (the x models' and sophie's set-up at a hit, a choke: once a hit)
+                       "x_start", "sophie_start", "drumline_choke",
+                       "drumline_release", "drumline_amute", "drumline_sounding", "drumline_voices", "dec_k", "slot_leave"],
     "dsp/fx.c": ["fx_derive", "eq_coefs", "fx_filter", "master_set", "master_init", "comp_coefs",
-                 "fx_set", "fx_init", "delay_time", "delay_secs", "fx_delay_halves", "color_coefs", "biq_shelf",
-                 "fx_clear", "master_clear", "coef_ms", "master_pump_ms", "polish_coefs"],
-    "dsp/sample.c": ["smp_user_scan", "fact_init", "smp_bank_crc", "smp_name"],
-    "dsp/digisophie.c": [],
+                 "fx_set", "fx_init", "fx_delay_halves", "slot_set", "master_room", "biq_shelf",
+                 "fx_clear", "master_clear", "coef_ms", "master_pump_ms", "fx_pick_slot",
+                 "master_memory", "fx_lags", "master_filter_hz", "master_filter_db", "polish_coefs",
+                 "fx_need", "fx_fading", "fx_delay_ask", "fx_effect", "fx_room", "fx_has", "fx_regrow",
+                 "fx_memory", "fx_tempo", "fx_other", "fx_awake", "master_max", "master_effect",
+                 "master_regrow", "master_need", "slot_mode", "master_tempo", "master_gr_db",
+                 "master_pump_db", "master_clip_depth", "master_key", "master_group_on",
+                 "master_filters_block", "mf_plan", "mf_coefs", "mf_tan"],
+    "dsp/sample.c": ["smp_user_scan", "fact_init", "smp_bank_crc", "smp_name",
+                     "smp_entry", "smp_user_bytes", "smp_user_attach"],   # (the samples page's, the boot's)
+    "dsp/digisophie.c": ["ds_voice_init"],
     "dsp/d909.c": ["d909_start", "d9_biquad_set", "d9_shape_prep", "d9_env_exp", "d909_res_ok", "pot_exp", "drive_of"],
-    "dsp/bass303.c": ["bass303_init", "rat_coeffs", "bq_low_shelf", "bq_lowpass", "bass303_set", "env_tables",
-                      "bass303_note_on", "square_set"],
     "dsp/bench.c": [],
-    "dsp/synth.c": ["tp_text_i", "tp_text_par", "tp_info_par", "tp_text", "char_picture",
+    "dsp/synth.c": ["tp_text_i", "tp_text_par", "tp_info_par", "tp_text", "slot_picture", "slot_info", "tp_slot_of",
                     "synth_note_off", "synth_duck_trigger", "synth_all_off",
-                    "sound_default", "synth_init", "eknob_init", "synth_prepare",
-                    "hz_text", "ms_text", "organ_bars", "synth_cut", "put_s", "put_i", "put_f1",
-                    "wt_res_ok"],
+                    "sound_default", "synth_init", "synth_prepare",
+                    "hz_text", "ms_text", "ratio_text", "synth_cut", "put_s", "put_i", "put_f1", "wt_res_ok",
+                    "flora_prep", "flora_init", "flora_retrigger", "flora_chord_voices",
+                    "bus_prepare", "ins_alloc", "synth_slots_mark", "synth_slot_wait",
+                    "wt_value", "tp_info", "preset_sound_at", "preset_first",
+                    "preset_count", "preset_name_of", "preset_engine_of", "preset_role_of",
+                    "synth_kit_slots", "synth_split_ready", "synth_slice_now",
+                    "synth_conductor", "synth_sound_new", "synth_load_hint", "synth_bend", "synth_perf",
+                    "synth_lock", "synth_lock_value", "synth_tempo", "synth_limit",
+                    "synth_voice_cost", "synth_glfo_restart", "synth_glfo_now", "synth_order", "synth_idle",
+                    "synth_slot_nb", "synth_split", "synth_kit_scratch", "synth_slots_ring",
+                    "synth_bus_reset", "synth_sounding", "synth_voices_used"],
+    # (the effects' coefficients, when a knob moves; the pages' pictures and texts)
+    "dsp/efx.c": ["efx_char_coefs", "efx_char_picture", "efx_char_hz", "efx_knob_name", "efx_list_name", "ch_lp_hz",
+                  "ch_pivot_hz", "ch_alpha", "ch_tape_hz", "ch_smp_hz", "ch_smp_rate", "efx_send_nums", "efx_nums",
+                  "efx_delay_secs", "fx_delay_fb", "efx_knob_word", "efx_rv_ring",
+                  # (a slot's block, its decisions: what moves, the coefficients when they change; the
+                  # effects' loops are their own functions)
+                  "slot_moving", "efx_slot_run",
+                  # (and the memory's and the lines' bookkeeping, a block's or a change's at most)
+                  "rv_reset", "efx_rumble_secs", "efx_meets", "efx_send_reset", "efx_delay_width", "efx_mark", "efx_need",
+                  "spu_top", "efx_send_awake", "efx_big_awake",
+                  "efx_lfo_hz", "efx_fit", "efx_clear_step", "efx_delay_len", "efx_delay_blocks",
+                  "dl_reset", "efx_send_run", "efx_op_coef", "efx_insert", "efx_slot_want", "rv_clear",
+                  "spu_derive", "ins_nums", "big_run"],
     "seq/pattern.c": ["pattern_init", "patterns_init", "lane_alloc", "lane_clear", "lane_count", "lane_pool_set",
                       "lane_pool_free", "step_clear_locks", "pattern_clear_locks", "step_set_notes",
                       "step_toggle_note", "kit_set", "kit_toggle", "kit_add", "pattern_woven", "weave_step",
-                      "notes_cross", "step_hit"],   # (the UI's edits, a recording's lanes, a step's weave)
+                      "notes_cross", "step_hit",
+                      "step_has_lock", "step_vel", "kit_first", "lane_pool_get", "lane_find",
+                      "modpats_init", "mod_lanes", "mod_lane_find", "mod_lane_add",
+                      "mod_lane_retarget", "step_tune", "step_tune_own", "cond_ab", "euclid"],   # (the UI's edits, a recording's lanes, a step's weave; the pages', a pool's)
     "seq/seq.c": ["fire_notes", "key_in", "seq_init", "bar_end", "do_start", "emit_drum", "rec_key_off",
                   "rec_key_on", "restart", "track_reset", "seq_rec_pos", "deg_to_note", "seq_cue_pattern",
                   "arp_stop", "keys_all_off", "seq_bar_go", "scene_read", "jump_set", "arp_fire", "kit_group",
@@ -71,19 +105,39 @@ COLD = {
                   "kit_lanes", "chord_at", "groove_vel", "fill_hit", "rand_wrap", "midi_on", "fill_collect",
                   "brain_chord_of_root", "fire_off", "add_off", "sounding_off", "grid_index", "loop_release",
                   "brain_set_near_notes", "lane_masks_make", "kit_rec_fresh", "tracks_go", "brain_shift", "arp_off",
-                  "bar_len_update", "chord_word", "brain_set_chord", "brain_set_root_notes"],
+                  "bar_len_update", "chord_word", "brain_set_chord", "brain_set_root_notes",
+                  # (the LEDs', the pages', PLAY's, the recording's)
+                  "punch_of_key", "seq_brain_root", "seq_start_at", "seq_cue_left", "seq_rec",
+                  # (a step's, a sixteenth's, a ratchet's, a stop's, an external clock's tick: inlined into
+                  # seq_advance they were its 13 KB)
+                  "fire_step", "six_tick", "fire_sub", "step_arp_end", "stop_now", "ext_ticks",
+                  "kit_step", "rand_notes", "fire_fills",
+                  # (and seq_advance's bookkeeping once a block, most of it a look and out: the keys' queue, the
+                  # throws, the players' and FOLLOW's settings, a track's grid, its bend, the locks' ramps)
+                  "keys_play", "punch_update", "players_follow_par", "brain_follow_par", "resync", "bend_tick",
+                  "locks_tick",
+                  # (the MOD track's, a sixteenth's at most: its steps, a scene's lanes, a knob let go)
+                  "mod_tick", "mod_step", "mod_read", "mod_let_go", "mod_hands", "mod_now", "mod_under", "mod_active",
+                  "seq_mod_hand",
+                  # (UI/control/event-rate entry points and helpers)
+                  "punch_key_of", "scale_step", "scale_mask", "note_to_deg", "scale_snap", "seq_tempo",
+                  "seq_step_q8", "seq_bar_step", "punch_group_of", "seq_punch_mask", "seq_mod_value",
+                  "seq_keys_live", "seq_start", "seq_stop", "seq_continue", "seq_ext_clock", "seq_cue_scene",
+                  "seq_set_scene", "seq_morph_target", "seq_morph", "seq_key", "key_queue", "seq_key_midi",
+                  "seq_key_all_off", "seq_midi_notes_off", "seq_brain_key", "seq_punch_key",
+                  "seq_maestro_record", "seq_rec_knob", "seq_step_rec", "seq_step_add_notes", "mod_plan"],
 }
 # the two FX slots' and the master's per-sample code, closed under calls (~18 KB; the 24 KB RAMTEXT region holds
 # .ram_text's ~3 KB and the second core's loop besides)
 # the master's per-sample code (in RAM since 2026-10-18; the effects joined it then and left it 2026-10-23: they run on the
 # second core at the block's start, beside the first core's sequencer, where its time hides; their 14 KB went to the
 # kit's voices below, the first core's)
-RAM_DSP = ["master_process", "color_block", "soft_knee"]
+RAM_DSP = ["master_process", "soft_knee"]
 RAM_INLINE = ["fx_states", "zero16"]
 # and a synth note's start (a drum hit's, with every model's set-up inlined, came to ~15 KB: left out): the code a chord change runs once, cold in the XIP cache when
 # it does (on the FM-1, 2026-10-19: the blocks where notes start took twice the others). RAMTEXT is 32 KB for them
 # (and some of the kit's voices, until 2026-10-23)
-RAM_SETS = {"dsp/fx.c": (RAM_DSP, RAM_INLINE), "dsp/synth.c": (["synth_note_on"], [])}
+RAM_SETS = {"dsp/fx.c": (RAM_DSP, RAM_INLINE, False), "dsp/synth.c": (["synth_note_on"], [], True)}
 RAM_UNITS = list(RAM_SETS)
 RAM_SECTION = ".c1_text.dsp"
 ROOTS = re.compile(r"^(?:\w+_irq|fm1_fault_c|fm1_fatal_common|core2_job)$")
@@ -148,18 +202,70 @@ def reachable(funcs, glob):
     return seen
 
 
-def ram_place(ir, names, inl, groups, made):
-    """the named definitions into section .ram_dsp; the inl ones, and whatever else this file defines that
-    the placed ones call, always inlined (a group of their own), so the placed code calls only itself"""
-    extra = {}
-    funcs = ir_bodies(ir)[0]
-    todo = [n for n in names if n in funcs]
-    inl = set(inl)
+# what only COLD functions call but runs once a sample, kept -O2 (cold_helpers would take it along): a moving slot's
+# ramp, the tape's wow
+HOT = {"char_ramp", "wow_run"}
+
+
+def cold_helpers(funcs, glob, cold):
+    """the unit's static functions that only its COLD ones call (and those that only they call, and so on), cold
+    too: optimised at -O2 before being inlined into their cold caller, they came to it unrolled and expanded (a drum
+    hit's set-up 17.6 KB, 3.8 KB without its models' at -O2). One a table or a hot function names is left alone"""
+    refs = {n: set(re.findall(r"@\"?([\w.]+)", b)) for n, (_, b) in funcs.items()}
+    named = {r for v in glob.values() for r in re.findall(r"@\"?([\w.]+)", v)}
+    static = {n for n, (h, _) in funcs.items() if " internal " in h and n not in named}
+    cold, more = set(cold), set()
+    while True:
+        add = {n for n in static - cold - HOT
+               if (by := {c for c, r in refs.items() if n in r and c != n}) and by <= cold}
+        if not add:
+            return more
+        cold |= add
+        more |= add
+
+
+def share_math(ir, cold):
+    """fastmath.h's functions (fm_*) an o2 unit keeps out of line: one copy for all the units, as the linker keeps one
+    linkonce_odr definition of a name (the same source, so the same code); a cold copy (built for size) and an -O2
+    one apart (the unit's name + .cold or .o2)"""
+    for n in set(re.findall(r"^define internal [^@\n]*@(fm_\w+)\(", ir, re.M)):
+        new = f'@"{n}.{"cold" if n in cold else "o2"}"'
+        ir = re.sub(rf"^define internal ([^@\n]*)@{n}\(", rf"define linkonce_odr hidden \1{new}(", ir, flags=re.M)
+        ir = re.sub(rf"@{n}\b(?![.\w])", new, ir)
+    return ir
+
+
+def ram_place(ir, names, inl, groups, made, size_ram=False):
+    """place the named definitions and their RAM-only callees into section .c1_text.dsp; callees that are ALSO called
+    from XIP (or explicitly in inl) are marked alwaysinline so RAM code never calls across the 4 MB gap into XIP,
+    without duplicating RAM-only helpers into every call site. When size_ram is True (synth_note_on: once per note,
+    never per sample), the placed RAM functions also get minsize+optsize to save SRAM and flash."""
+    extra, size_extra = {}, {}
+    funcs, glob = ir_bodies(ir)
+    refs = {n: set(re.findall(r"call [^@\n]*@\"?([\w.]+)\"?\(", b)) & set(funcs) for n, (_, b) in funcs.items()}
+    named_in_glob = {r for v in glob.values() for r in re.findall(r"@\"?([\w.]+)", v)}
+    closure = set(n for n in names if n in funcs)
+    todo = list(closure)
     while todo:
-        for c in re.findall(r"call [^@\n]*@\"?([\w.]+)\"?\(", funcs[todo.pop()][1]):
-            if c in funcs and c not in names and c not in inl and not c.startswith("llvm."):
-                inl.add(c)
+        for c in refs.get(todo.pop(), ()):
+            if c not in closure and not c.startswith("llvm."):
+                closure.add(c)
                 todo.append(c)
+    # Any callee transitively reachable from outside closure (XIP) or referenced by a global table must stay in XIP
+    # and be inlined into RAM; everything strictly RAM-only lives out-of-line in .c1_text.dsp (no code duplication).
+    xip_reach = set(funcs) - closure
+    xtodo = list(xip_reach | (named_in_glob & set(funcs)))
+    xip_reach |= set(xtodo)
+    while xtodo:
+        for c in refs.get(xtodo.pop(), ()):
+            if c not in xip_reach and c not in names:
+                xip_reach.add(c)
+                xtodo.append(c)
+    inl = (set(inl) | (closure & xip_reach) - set(names)) & set(funcs)
+    place_in_ram = (closure - inl) & set(funcs)
+
+    def nxt_id():
+        return 1 + max([int(x) for x in groups] + list(made.values()) + list(extra.values()) + list(size_extra.values()))
 
     def place(m):
         line = m.group(0)
@@ -167,10 +273,16 @@ def ram_place(ir, names, inl, groups, made):
         if n in inl:
             g = re.search(r" #(\d+) ", line).group(1)
             if g not in extra:
-                extra[g] = 1 + max([int(x) for x in groups] + list(made.values()) + list(extra.values()))
+                extra[g] = nxt_id()
             line = line.replace(f" #{g} ", f" #{extra[g]} ", 1)
-        if n in names and " section " not in line:
-            line = line[:-1].rstrip() + ' section "' + RAM_SECTION + '" {'
+        elif n in place_in_ram:
+            if size_ram:
+                g = re.search(r" #(\d+) ", line).group(1)
+                if g not in size_extra:
+                    size_extra[g] = nxt_id()
+                line = line.replace(f" #{g} ", f" #{size_extra[g]} ", 1)
+            if " section " not in line:
+                line = line[:-1].rstrip() + ' section "' + RAM_SECTION + '" {'
         return line
     ir = re.sub(r"^define [^\n]* #\d+ [^\n]*\{$", place, ir, flags=re.M)
     back = {str(v): k for k, v in made.items()}  # (a cold helper's new group: its attributes come later; its old ones)
@@ -178,6 +290,10 @@ def ram_place(ir, names, inl, groups, made):
         src = groups[back.get(g, g)]
         src = " ".join(a for a in src.split() if a not in ("noinline", "minsize", "optnone", "inlinehint"))
         ir += f"\nattributes #{new} = {{ alwaysinline {src} }}\n"
+    for g, new in size_extra.items():
+        src = groups[back.get(g, g)]
+        src = " ".join(a for a in src.split() if a not in ("alwaysinline", "optnone", "inlinehint", "optsize", "minsize"))
+        ir += f"\nattributes #{new} = {{ minsize optsize {src} }}\n"
     return ir
 
 
@@ -192,6 +308,7 @@ def main(src, dst, unit=None):
         missing = names - set(funcs)
         if missing:                   # renamed or gone: the list is out of date
             raise SystemExit(f"size_fns: {unit} defines no {sorted(missing)}")
+        names |= cold_helpers(funcs, glob, names)
     else:
         hot = reachable(funcs, glob)
         names = {fn for rel in SIZE_FILES for fn in definitions((SRC / rel).read_text())}
@@ -214,7 +331,9 @@ def main(src, dst, unit=None):
         return m.group(0)[:m.start(1) - m.start(0)] + str(made[g]) + m.group(0)[m.end(1) - m.start(0):]
     ir = re.sub(r"^define [^\n]* #(\d+) [^\n]*\{$", mark, ir, flags=re.M)
     if unit in RAM_SETS:
-        ir = ram_place(ir, RAM_SETS[unit][0], RAM_SETS[unit][1], groups, made)
+        ir = ram_place(ir, RAM_SETS[unit][0], RAM_SETS[unit][1], groups, made, RAM_SETS[unit][2])
+    if unit:
+        ir = share_math(ir, pick)
     for g, new in made.items():
         a = groups[g] if "optsize" in groups[g].split() else "optsize " + groups[g]
         if unit and "noinline" not in a.split():

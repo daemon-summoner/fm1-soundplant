@@ -8,6 +8,76 @@
 const uint8_t SC_DEFAULT[NSC] = {0, 3, 3, 1, 4, 3, 3, 3, 3, 0, 3, 3, SK_VAL(1, 0), SK_VAL(1, 0), SK_VAL(1, 0), 3};
 const char *const GR_NAME[NGROOVE] = {"swing", "lilt", "weave", "stretch", "drunk", "jitter", "accent", "lazy",
                                       "push pull", "sway", "swell"};
+const char *const GEN_MODE_N[NGEN_MODE] = {"off", "seed", "turing", "euclid", "contour"};
+const char *const GEN_ROLE_N[NGEN_ROLE] = {"kick", "perc", "bass", "chords", "arp", "lead", "pad"};
+const char *const GEN_PHRASE_N[NGEN_PHRASE] = {"AAAB", "ABAC", "call", "linear"};
+const char *const GEN_CONTOUR_N[NGEN_CONTOUR] = {"rise", "fall", "arch", "pend", "stab", "call"};
+const char *const GEN_TIMBRE_N[NGEN_TIMBRE] = {"off", "cutoff", "decay", "timbre", "shaper", "pan", "all"};
+const char *const GEN_MOTION_N[NGEN_MOTION] = {"step", "smooth", "bar", "accent"};
+const char *const GEN_PROG_N[NPROG] = {"manual", "pop", "minor", "dorian", "neosoul", "lydian", "acid", "ambient", "jazz"};
+const char *const GEN_PRATE_N[4] = {"1 bar", "2 bars", "4 bars", "8 bars"};
+
+static void zero(void *p, uint32_t n);
+
+void gen_trk_defaults(gen_trk_t *g, int trk, int mode)
+{
+    uint8_t prev_seed = g->seed;
+    uint8_t prev_timbre = g->timbre, prev_tamt = g->tamt, prev_trate = g->trate, prev_acc = g->accent, prev_oct = g->oct;
+    zero(g, sizeof *g);
+    g->mode = (uint8_t)(mode < NGEN_MODE ? mode : GEN_OFF);
+    g->seed = prev_seed ? prev_seed : (uint8_t)((trk * 17 + 13) & 127);
+    g->timbre = prev_timbre < NGEN_TIMBRE ? prev_timbre : GT_OFF;
+    g->tamt = prev_tamt ? prev_tamt : 64;
+    g->trate = prev_trate < NGEN_MOTION ? prev_trate : GM_STEP;
+    g->accent = prev_acc ? prev_acc : 56;
+    g->oct = prev_oct <= 4 ? prev_oct : 2;
+    switch (g->mode) {
+    case GEN_SEED:
+        g->p1 = (uint8_t)(trk == 0 ? GR_KICK : trk == 1 ? GR_BASS : trk == 2 ? GR_CHORD
+                         : trk == 3 ? GR_ARP : trk == 4 ? GR_LEAD : trk == 5 ? GR_PAD : GR_PERC);
+        g->p2 = 62;                   /* density % */
+        g->p3 = GP_AAAB;
+        g->p4 = 0;
+        break;
+    case GEN_TURING:
+        g->p1 = 8;                    /* 8-step hypnotic loop */
+        g->p2 = 64;                   /* locked by default */
+        g->p3 = 2;                    /* 2 octaves */
+        g->p4 = 75;                   /* 75% chord gravity */
+        break;
+    case GEN_EUCLID:
+        g->p1 = (uint8_t)(trk == 0 ? 4 : trk == 1 ? 5 : 7);   /* hits */
+        g->p2 = 16;                   /* steps */
+        g->p3 = 0;                    /* rotate */
+        g->p4 = 1;                    /* drift every 2 bars */
+        break;
+    case GEN_CONTOUR:
+        g->p1 = GC_ARCH;
+        g->p2 = 58;                   /* density % */
+        g->p3 = 80;                   /* chord gravity */
+        g->p4 = 40;                   /* syncopation */
+        break;
+    default:
+        break;
+    }
+}
+
+void gen_store_init(gen_store_t *g)
+{
+    zero(g, sizeof *g);
+    for (int t = 0; t < NTRK; t++) {
+        g->trk[t].seed = (uint8_t)((t * 17 + 13) & 127);
+        g->trk[t].tamt = 64;
+        g->trk[t].accent = 56;
+        g->trk[t].oct = 2;
+        gen_trk_defaults(&g->trk[t], t, GEN_OFF);
+    }
+    g->energy = 64;                   /* neutral */
+    g->evolve = 64;                   /* normal */
+    g->prog = HP_MANUAL;
+    g->bloom = 0;
+    g->prog_rate = 1;                 /* 2 bars */
+}
 
 static void zero(void *p, uint32_t n)
 {
@@ -44,6 +114,61 @@ void patterns_init(patterns_t *P)
     P->scene[0].used = 1;             /* scene 1: pattern 1 on every track (pat[] is already 0) */
     P->song.len = 0;
     P->song.loop = 1;
+    modpats_init(P);
+    gen_store_init(&P->gen);
+}
+
+/* ---------------------------------------------------------- the MOD track --- */
+void modpats_init(patterns_t *P)
+{
+    for (int k = 0; k < NPATT; k++) {
+        P->mod[k].len = 16;
+        P->mod[k].scale = TS_1;
+    }
+    zero(P->scene_mod, sizeof P->scene_mod);
+}
+int mod_lanes(const lane_t *L, int pat, uint8_t *out)
+{
+    int n = 0;
+    for (int k = 0; k < NLANE && n < NMODL; k++)
+        if (L[k].used && lane_is_mod(&L[k]) && lane_mod_pat(&L[k]) == pat)
+            out[n++] = (uint8_t)k;
+    return n;
+}
+int mod_lane_find(const lane_t *L, int pat, int tgt, int param)
+{
+    for (int k = 0; k < NLANE; k++)
+        if (L[k].used && lane_is_mod(&L[k]) && lane_mod_pat(&L[k]) == pat && lane_mod_tgt(&L[k]) == tgt &&
+            L[k].param == param)
+            return k;
+    return -1;
+}
+int mod_lane_add(lane_t *L, int pat, int tgt, int param, int shape)
+{
+    uint8_t ix[NMODL];
+    int k = mod_lane_find(L, pat, tgt, param);
+    if (k >= 0)
+        return k;
+    if (mod_lanes(L, pat, ix) >= NMODL)
+        return -2;
+    return lane_alloc(L, (int)LANE_MOD + tgt, pat | lane_shape_bits(shape), param);
+}
+
+int mod_lane_retarget(lane_t *L, int k, int tgt, int param)
+{
+    const int o = mod_lane_find(L, lane_mod_pat(&L[k]), tgt, param);
+    if (o >= 0)
+        return o == k ? k : -1;
+    L[k].used = 0;                    /* (gone for the interrupt while it changes) */
+    lane_epoch++;
+    __asm__ volatile("" ::: "memory");
+    L[k].trk = (uint8_t)((int)LANE_MOD + tgt);
+    L[k].param = (uint16_t)param;
+    L[k].gen++;
+    __asm__ volatile("" ::: "memory");
+    L[k].used = 1;
+    lane_epoch++;
+    return k;
 }
 
 /* ----------------------------------------------------------------- lanes --- */
@@ -117,6 +242,17 @@ int step_tune(const lane_t *L, int trk, int pat, int step)
         if (L[k].used && L[k].param == LANE_TUNE && L[k].trk == trk && L[k].pat == pat)
             return L[k].val[step] == LOCK_NONE ? 0 : (int)L[k].val[step] - TUNE_0;
     return 0;
+}
+
+int step_tune_own(const lane_t *L, int trk, int pat, int step, int sound)
+{
+    int k;
+    if (step < 0 || step >= NSTEP)
+        return LOCK_NONE;
+    for (k = 0; k < NLANE; k++)
+        if (L[k].used && L[k].param == LANE_TUNE0 + (unsigned)sound && L[k].trk == trk && L[k].pat == pat)
+            return L[k].val[step];
+    return LOCK_NONE;
 }
 
 int step_vel(const lane_t *L, int trk, int pat, int step, int sound)

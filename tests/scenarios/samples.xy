@@ -101,13 +101,14 @@ tap SEL
 wait 40
 shot kit_sample_key_list.png
 tap HOME
-# the sample engine on track 3: its presets (PRESETS turns them), notes, the picture
+# the sample source on track 3 (Flora FL_SAMPLE): its presets, notes, the picture
 spin ALGO 2
 expect trk 3
 tap EDIT
-param 3 0 6
-turn PRESET 1
-expect par3.0 6
+knob 3 engine flora
+knob 3 e1 sample
+expect par3.0 0
+expect par3.1 5
 wait 60
 shot sample_engine.png
 wav sample_presets.wav
@@ -156,7 +157,8 @@ shot sample_list.png
 tap HOME
 # the user bank: its samples after the factory's
 samples build/gen/user_bank.bin
-param 3 1 8
+knob 3 e1 sample
+param 3 2 8
 param 3 4 0
 wait 60
 shot sample_user.png
@@ -166,7 +168,7 @@ wait 400
 tapkey w7
 wait 600
 wavstop
-param 3 1 10
+param 3 2 10
 wait 60
 shot sample_user_empty.png
 listen

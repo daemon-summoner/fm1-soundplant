@@ -92,8 +92,8 @@ static const int8_t GROOVE_V[NGROOVE][16] = {
 static const int8_t SIN32[32] = {0, 25, 49, 71, 90, 106, 117, 125, 127, 125, 117, 106, 90, 71, 49, 25,
                                  0, -25, -49, -71, -90, -106, -117, -125, -127, -125, -117, -106, -90, -71, -49, -25};
 /* the arp's speeds: the period in sixteenths as NUM / DEN */
-static const uint8_t ARP_NUM[NARPSPD] = {4, 3, 8, 2, 3, 4, 1, 2, 1, 1, 1},
-                     ARP_DEN[NARPSPD] = {1, 1, 3, 1, 2, 3, 1, 3, 2, 3, 4};
+static const uint8_t ARP_NUM[NARPSPD] = {6, 4, 3, 8, 2, 3, 4, 1, 2, 1, 1, 1},
+                     ARP_DEN[NARPSPD] = {1, 1, 1, 3, 1, 2, 3, 1, 3, 2, 3, 4};
 
 const char *const PUNCH_NAME[NPUNCH] = {"mute", "stutter", "repeat", "echo", "build", "floor", "jumble",
                                         "warble", "pan", "octave", "chop", "ring"};
@@ -145,28 +145,33 @@ static int mask_len(uint16_t m)
 }
 
 static int floor_div(int a, int b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
+/* a division by 12 out of line (the scales', every few notes): a compiler that makes it a 64-bit multiply (the open
+ * pi32v2 LLVM does; JieLi's divides) must not inline that among 16-bit loads (the scale masks): felucca-bsp
+ * docs/CPU.md, a register now and then a bit off */
+static __attribute__((noinline)) int mod12(int x) { return (x % 12 + 12) % 12; }
+static __attribute__((noinline)) int fdiv12(int x) { return floor_div(x, 12); }
 
 /* the note's degree (octave * scale length + index) from the key's tonic, snapping a note outside the
  * scale to the nearest scale note (ties go down) */
 static int note_to_deg(int note, int key, uint16_t mask)
 {
-    int pc = ((note - key) % 12 + 12) % 12, d, idx = 0, i, oct;
+    int pc = mod12(note - key), d, idx = 0, i, oct;
     if (!(mask >> pc & 1u)) {
         for (d = 1; d < 12; d++) {
-            if (mask >> ((pc - d + 12) % 12) & 1u) {
+            if (mask >> mod12(pc - d) & 1u) {
                 note -= d;
                 break;
             }
-            if (mask >> ((pc + d) % 12) & 1u) {
+            if (mask >> mod12(pc + d) & 1u) {
                 note += d;
                 break;
             }
         }
-        pc = ((note - key) % 12 + 12) % 12;
+        pc = mod12(note - key);
     }
     for (i = 0; i < pc; i++)
         idx += mask >> i & 1u;
-    oct = floor_div(note - key, 12);
+    oct = fdiv12(note - key);
     return oct * mask_len(mask) + idx;
 }
 
@@ -186,12 +191,12 @@ static int deg_to_note(int deg, int key, uint16_t mask)
 
 static int clamp_note(int n) { return n < 0 ? 0 : n > 127 ? 127 : n; }
 static uint16_t scale_mask(int scale) { return BRAIN_SCALE[scale >= 0 && scale < NBS ? scale : BS_CHROMATIC]; }
-static int in_scale(int note, int key, uint16_t mask) { return mask >> (((note - key) % 12 + 12) % 12) & 1u; }
+static int in_scale(int note, int key, uint16_t mask) { return mask >> mod12(note - key) & 1u; }
 
 int scale_step(int note, int key, int scale, int steps)
 {
     uint16_t mask = scale_mask(scale);
-    key = ((key % 12) + 12) % 12;
+    key = mod12(key);
     return clamp_note(deg_to_note(note_to_deg(note, key, mask) + steps, key, mask));
 }
 
@@ -206,7 +211,7 @@ int brain_shift(int note, int key, int scale, int degree, int mode)
     if (mode == 1)
         return scale_step(note, key, scale, degree);
     mask = scale_mask(scale);
-    key = ((key % 12) + 12) % 12;
+    key = mod12(key);
     d0 = note_to_deg(60 + key, key, mask);    /* transpose only: the degree's distance from the tonic, in semitones */
     return clamp_note(note + deg_to_note(d0 + degree, key, mask) - deg_to_note(d0, key, mask));
 }
@@ -274,7 +279,7 @@ static const step_t *weave_at(seq_t *s, int t, const tpat_t *tp, int p)
     return &tr->wv_st;
 }
 static int is_drum(const seq_t *s, int t) { return t < NTRK && s->par[t][TP_ENGINE] == EG_DRUMLINE; }
-static int is_slice(const seq_t *s, int t) { return t < NTRK && s->par[t][TP_ENGINE] == EG_SLICE; }
+static int is_slice(const seq_t *s, int t) { return t < NTRK && eg_is_slice(s->par[t]); }
 /* a percussive track for the throws: the kit, or a slice track (a break's parts). A slice track plays notes (a
  * note picks a slice) but takes the drums' throws: their octave, the drum fills on its own slices (fill_slices),
  * an octave up (the engine raises its pitch: the note would pick another slice) */
@@ -581,7 +586,7 @@ static int chord_snap(int note, uint32_t w)          /* the nearest tone, regist
         int t = (int)(w >> (8 * i) & 0xFFu), c;
         if (!t)
             continue;
-        c = note - ((note - t) % 12 + 12) % 12;      /* the tone at or under the note */
+        c = note - mod12(note - t);      /* the tone at or under the note */
         for (int k = 0; k < 2; k++, c += 12) {
             int d = c > note ? c - note : note - c;
             if (d < bd || (d == bd && c < best))
@@ -602,7 +607,7 @@ static int chord_deg(int note, uint32_t w, int key, int scale)   /* the scale's 
     if (idx < 0)
         idx += len;
     tone = (int)(w >> (8 * (idx % n)) & 0xFFu);
-    return clamp_note(tone + 12 * floor_div(note - tone + 6, 12));   /* the octave nearest the note */
+    return clamp_note(tone + 12 * fdiv12(note - tone + 6));   /* the octave nearest the note */
 }
 
 /* a routed track's note through the brain (steps and live keys alike) */
@@ -903,6 +908,706 @@ static void rand_notes(seq_t *s, int t, const step_t *st, int p, int ratchet, in
     tr->last_glide = (uint8_t)(glide > 255 ? 255 : glide);
     if (!ratchet && t == brain_src(s))
         brain_set_near_notes(s, tr->last_note, 1);   /* a random FOLLOW source still sets the chords */
+}
+
+/* ----------------------------------------------------- generative suite --- */
+/* Per-track multi-mode generative engine (Seed, Turing, Euclid, Contour), Timbre Gen overlay,
+ * Kick-pocket interlocking, Auto-Progression Conductor, and 1-press Freeze/Bake. Pure integer math
+ * at step rate: zero per-sample DSP overhead, zero double promotion. */
+
+typedef struct {
+    uint8_t note[SN];
+    uint8_t nnote;
+    uint16_t kit_m;
+    uint8_t vel;
+    uint8_t gate_q;    /* quarter steps (1..32) */
+    uint8_t glide;     /* ms */
+    uint8_t timbre_v;  /* 0..127 normalized curve value */
+    uint8_t is_kick;
+} gen_out_t;
+
+/* Auto-Progression Conductor: 8 curated 4-chord progressions (scale degree 0..6, chord quality:
+ * 0=diatonic triad, 1=diatonic 7th, 2=sus2/add9, 3=bVII/bVI chromatic modal borrowing) */
+typedef struct { int8_t deg; uint8_t qual; } prog_step_t;
+static const prog_step_t GEN_PROGS[NPROG][4] = {
+    /* HP_MANUAL  */ {{0, 0}, {0, 0}, {0, 0}, {0, 0}},
+    /* HP_POP     */ {{0, 0}, {4, 0}, {5, 0}, {3, 0}},       /* I - V - vi - IV */
+    /* HP_MINOR   */ {{0, 0}, {5, 0}, {2, 0}, {6, 0}},       /* i - VI - III - VII */
+    /* HP_DORIAN  */ {{0, 1}, {3, 0}, {4, 1}, {6, 0}},       /* i7 - IV - v7 - VII */
+    /* HP_NEOSOUL */ {{1, 1}, {4, 1}, {0, 1}, {5, 1}},       /* ii7 - V7 - Imaj7 - vi7 */
+    /* HP_LYDIAN  */ {{0, 1}, {1, 0}, {5, 1}, {4, 2}},       /* Imaj7 - II - vi7 - Vadd9 */
+    /* HP_ACID    */ {{0, 0}, {0, 0}, {6, 0}, {5, 0}},       /* i - i - VII - VI */
+    /* HP_AMBIENT */ {{0, 1}, {3, 1}, {5, 1}, {4, 2}},       /* Imaj7 - IVmaj7 - vi7 - Vadd9 */
+    /* HP_JAZZ    */ {{1, 1}, {4, 1}, {0, 1}, {5, 1}},       /* ii7 - V7 - Imaj7 - vi7 */
+};
+
+static int gen_clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+/* Out-of-line integer div/mod avoids AC791x 64-bit multiply-beside-load errata inside gen_eval_step. */
+static __attribute__((noinline)) uint32_t gen_mod(uint32_t x, uint32_t m) { return m ? x % m : 0u; }
+static __attribute__((noinline)) int gen_div(int a, int b) { return b ? a / b : 0; }
+
+static void gen_prog_apply(seq_t *s)
+{
+    int prog = s->P->gen.prog;
+    if (prog <= HP_MANUAL || prog >= NPROG)
+        return;
+    const prog_step_t *ps = &GEN_PROGS[prog][s->prog_idx & 3];
+    int sc = s->brain_scale < NBS ? s->brain_scale : BS_MAJOR;
+    int key = s->brain_key % 12;
+    uint16_t mask = scale_mask(sc);
+    int base = note_to_deg(60 + key, key, mask) + ps->deg;
+    int root = clamp_note(deg_to_note(base, key, mask));
+    uint8_t ch[SN];
+    int n = 3;
+    s->brain_deg = (uint8_t)ps->deg;
+    ch[0] = (uint8_t)root;
+    if (ps->qual == 2) {
+        ch[1] = (uint8_t)scale_step(root, key, sc, 1); /* 2nd / 9th */
+        ch[2] = (uint8_t)scale_step(root, key, sc, 4); /* 5th */
+        ch[3] = (uint8_t)scale_step(root, key, sc, 2); /* 3rd */
+        n = 4;
+    } else {
+        ch[1] = (uint8_t)scale_step(root, key, sc, 2);
+        ch[2] = (uint8_t)scale_step(root, key, sc, 4);
+        if (ps->qual == 1) {
+            ch[3] = (uint8_t)scale_step(root, key, sc, 6); /* 7th */
+            n = 4;
+        }
+    }
+    s->brain_chord = chord_word(ch, n);
+}
+
+static void gen_prog_bar(seq_t *s, int start)
+{
+    int prog = s->P->gen.prog;
+    s->prog_seen = (uint8_t)prog;
+    if (prog <= HP_MANUAL || prog >= NPROG)
+        return;
+    int bars = 1 << (s->P->gen.prog_rate & 3);
+    if (start) {
+        s->prog_bar = 0;
+        s->prog_idx = 0;
+        gen_prog_apply(s);
+        return;
+    }
+    if (++s->prog_bar >= bars) {
+        s->prog_bar = 0;
+        s->prog_idx = (uint8_t)((s->prog_idx + 1u) & 3u);
+        gen_prog_apply(s);
+    }
+}
+
+/* Current active chord tones (3..4 MIDI notes, fallback to scale triad on tonic) */
+static int gen_chord_tones(const seq_t *s, uint8_t *out)
+{
+    uint32_t w = s->brain_chord;
+    int n = 0;
+    for (int i = 0; i < SN; i++) {
+        uint8_t v = (uint8_t)(w >> (8 * i) & 0xFFu);
+        if (v)
+            out[n++] = v;
+    }
+    if (!n) {
+        int key = s->brain_key % 12, sc = s->brain_scale < NBS ? s->brain_scale : BS_MAJOR;
+        int root = 60 + key;
+        out[0] = (uint8_t)root;
+        out[1] = (uint8_t)scale_step(root, key, sc, 2);
+        out[2] = (uint8_t)scale_step(root, key, sc, 4);
+        n = 3;
+    }
+    return n;
+}
+
+/* Place pitch class of `tone` nearest to `target` MIDI note */
+static int gen_nearest_oct(int tone, int target)
+{
+    int pc = tone % 12;
+    int c = (target / 12) * 12 + pc;
+    if (c - target > 6)
+        c -= 12;
+    else if (target - c > 6)
+        c += 12;
+    return clamp_note(c);
+}
+
+/* Seed a Turing shift register deterministically from seed + track */
+static void gen_turing_seed(seq_t *s, int t, uint8_t seed)
+{
+    uint32_t h = st_hash(((uint32_t)seed + 1u) * 0x9E3779B9u ^ ((uint32_t)t * 0x85EBCA6Bu) ^ 0x51A7F3C1u);
+    uint32_t mask = 0;
+    for (int i = 0; i < 32; i++) {
+        uint32_t r = st_hash(h ^ (uint32_t)i * 0x27D4EB2Du);
+        /* Musical initial gate density (~55%, anchored on step 0) */
+        int on = (i == 0) || ((i & 3) == 0 && (r % 100u) < 75u) || ((r % 100u) < 48u);
+        if (on)
+            mask |= 1u << i;
+        s->gen[t].sr_pitch[i] = (uint8_t)((r >> 16) & 127u);
+    }
+    s->gen[t].sr_gate = mask;
+    s->gen[t].inited = 1;
+    s->gen[t].inited_seed = seed;
+}
+
+/* Timbre Gen target parameter list for track t */
+static int gen_timbre_params(const seq_t *s, int t, uint16_t *out)
+{
+    int tm = s->P->gen.trk[t].timbre;
+    if (tm <= GT_OFF || tm >= NGEN_TIMBRE || is_drum(s, t))
+        return 0;
+    switch (tm) {
+    case GT_CUT:    out[0] = TP_CUT; return 1;
+    case GT_DECAY:  out[0] = TP_D; out[1] = TP_FD; return 2;
+    case GT_TIMBRE: out[0] = TP_E3; return 1;
+    case GT_SHAPER: out[0] = TP_KSYNC; return 1;
+    case GT_PAN:    out[0] = TP_PAN; return 1;
+    case GT_ALL:    out[0] = TP_CUT; out[1] = TP_E3; out[2] = TP_PAN; return 3;
+    default: return 0;
+    }
+}
+
+static void gen_release_timbre(seq_t *s, int t, const seq_sink_t *o)
+{
+    static const uint16_t ALL_P[6] = {TP_CUT, TP_D, TP_FD, TP_E3, TP_KSYNC, TP_PAN};
+    uint8_t act = s->gen[t].t_active;
+    if (!act)
+        return;
+    for (int i = 0; i < 6; i++)
+        if ((act >> i) & 1u)
+            if (o->lock)
+                o->lock(o->ctx, t, ALL_P[i], LOCK_NONE);
+    s->gen[t].t_active = 0;
+}
+
+static uint8_t gen_param_bit(uint16_t p)
+{
+    return p == TP_CUT ? 1u : p == TP_D ? 2u : p == TP_FD ? 4u : p == TP_E3 ? 8u : p == TP_KSYNC ? 16u : p == TP_PAN ? 32u : 0u;
+}
+
+static int gen_timbre_calc(const seq_t *s, int t, uint16_t param, int curve_v, int amt)
+{
+    int base = s->par[t][param];
+    int span = (amt * 48) / 127;
+    int delta = ((curve_v - 64) * span) / 64;
+    if (param == TP_KSYNC) {
+        /* Unipolar drive/wavefolder push */
+        delta = (curve_v * amt) / 127;
+        return gen_clampi(base + delta / 2, 0, 127);
+    }
+    return gen_clampi(base + delta, 0, 127);
+}
+
+/* Process main-loop generative commands atomically inside ISR */
+static void gen_poll_cmds(seq_t *s, int t)
+{
+    uint8_t cmd = s->gen_cmd[t];
+    if (!cmd)
+        return;
+    s->gen_cmd[t] = GCMD_NONE;
+    gen_trk_t *g = &s->P->gen.trk[t];
+    if (cmd == GCMD_RESEED) {
+        g->seed = (uint8_t)((g->seed + 1u + (st_hash(s->rng ^ s->step_tick ^ (uint32_t)t) % 19u)) & 127u);
+        gen_turing_seed(s, t, g->seed);
+    } else if (cmd == GCMD_ANCHOR) {
+        if (!s->gen[t].inited)
+            gen_turing_seed(s, t, g->seed);
+        s->gen[t].snap_gate = s->gen[t].sr_gate;
+        for (int i = 0; i < 32; i++)
+            s->gen[t].snap_pitch[i] = s->gen[t].sr_pitch[i];
+        s->gen[t].snap_seed = g->seed;
+        s->gen[t].snap_valid = 1;
+    } else if (cmd == GCMD_SNAPBACK && s->gen[t].snap_valid) {
+        s->gen[t].sr_gate = s->gen[t].snap_gate;
+        for (int i = 0; i < 32; i++)
+            s->gen[t].sr_pitch[i] = s->gen[t].snap_pitch[i];
+        g->seed = s->gen[t].snap_seed;
+        s->gen[t].inited = 1;
+        s->gen[t].inited_seed = g->seed;
+    } else if (cmd == GCMD_REINIT) {
+        gen_turing_seed(s, t, g->seed);
+    }
+}
+
+/* Core pure/stateful step generator for track t at step index `step_i` (0..255) and bar `bar_i`.
+ * `mutate_ok` = 1 during live playback, 0 during deterministic Bake preview so Freeze matches live state! */
+static void gen_eval_step(seq_t *s, int t, int step_i, int bar_i, int mutate_ok, gen_out_t *out)
+{
+    const gen_trk_t *g = &s->P->gen.trk[t];
+    const int energy = s->P->gen.energy;
+    const int evolve = s->P->gen.evolve;
+    const int drum = is_drum(s, t);
+    const int key = (int)gen_mod(s->brain_key, 12u);
+    const int sc = s->brain_scale < NBS ? s->brain_scale : BS_MAJOR;
+    const int oct_off = ((int)(g->oct <= 4 ? g->oct : 2) - 2) * 12;
+    uint8_t ch[SN];
+    int nch = gen_chord_tones(s, ch);
+    int b16 = step_i & 15;
+
+    for (int i = 0; i < SN; i++)
+        out->note[i] = 0;
+    out->nnote = 0;
+    out->kit_m = 0;
+    out->vel = 100;
+    out->gate_q = 2; /* half step default */
+    out->glide = 0;
+    out->timbre_v = 64;
+    out->is_kick = 0;
+
+    if (g->mode == GEN_SEED) {
+        /* Mode 1: Pocket-Aware Groove Seed */
+        static const uint8_t KICK_W[16]  = {98, 6, 18, 16, 8, 10, 44, 14, 82, 10, 52, 18, 10, 12, 38, 22};
+        static const uint8_t BASS_W[16]  = {92, 18, 48, 36, 30, 22, 66, 28, 84, 20, 58, 42, 26, 24, 62, 34};
+        static const uint8_t CHORD_W[16] = {88, 6, 20, 54, 12, 8, 48, 20, 30, 10, 62, 18, 24, 10, 50, 16};
+        static const uint8_t LEAD_W[16]  = {76, 24, 58, 38, 68, 26, 54, 42, 72, 22, 60, 40, 64, 28, 56, 46};
+        int role = g->p1 < NGEN_ROLE ? g->p1 : GR_BASS;
+        int dens = gen_clampi((int)g->p2 + (((energy - 64) * 55) >> 6), 5, 100);
+        int phrase = g->p3 < NGEN_PHRASE ? g->p3 : GP_AAAB;
+        int bar4 = bar_i & 3;
+        int sub_bar = phrase == GP_AAAB ? (bar4 == 3 ? 3 : 0)
+                    : phrase == GP_ABAC ? (bar4 == 0 || bar4 == 2 ? 0 : bar4)
+                    : phrase == GP_CALL ? (bar4 & 1)
+                    : bar4;
+        int turnaround = (phrase == GP_AAAB || phrase == GP_ABAC) && bar4 == 3;
+        uint32_t seed_h = ((uint32_t)g->seed + 1u) * 0x9E3779B9u ^ ((uint32_t)role * 0x85EBCA6Bu) ^
+                          ((uint32_t)sub_bar * 0x27D4EB2Du);
+        uint32_t r0 = st_hash(seed_h ^ (uint32_t)b16 * 0x165667B1u);
+        uint32_t r1 = st_hash(r0 ^ 0xA5A55A5Au);
+        if (phrase == GP_CALL && (bar4 & 1))
+            dens = gen_div(dens * 68, 100);
+        if (turnaround && b16 >= 12)
+            dens = gen_clampi(dens + 24, 10, 100);
+
+        out->timbre_v = (uint8_t)((r1 >> 8) & 127u);
+
+        if (role == GR_KICK) {
+            int thr = gen_div(KICK_W[b16] * dens, 65);
+            if ((int)gen_mod(r0, 100u) < thr) {
+                out->is_kick = 1;
+                out->vel = (uint8_t)gen_clampi(((b16 & 3) == 0 ? 116 : 92) - gen_div((int)(r1 & 15u) * g->accent, 127), 40, 127);
+                if (drum)
+                    out->kit_m |= 1u << 0; /* kick */
+                else {
+                    out->note[0] = (uint8_t)clamp_note(36 + oct_off);
+                    out->nnote = 1;
+                }
+            }
+            if (drum) {
+                /* Full instant drum groove on a Kit track! */
+                if ((b16 == 4 || b16 == 12) && dens >= 20)
+                    out->kit_m |= 1u << 1; /* snare/clap on backbeat */
+                else if (turnaround && b16 >= 13 && gen_mod(r1, 100u) < (uint32_t)dens)
+                    out->kit_m |= 1u << (1 + (r1 >> 8 & 1u));
+                if ((b16 & 1) == 0 && dens >= 30 && gen_mod(r0 >> 8, 100u) < (uint32_t)(dens + 20))
+                    out->kit_m |= 1u << ((b16 & 3) == 2 && (r1 >> 12 & 3u) == 0 ? 3 : 2); /* closed / open hat */
+                else if ((b16 & 1) && dens >= 55 && gen_mod(r0 >> 16, 100u) < (uint32_t)dens)
+                    out->kit_m |= 1u << 2; /* 16th hat */
+                if (out->kit_m && !out->is_kick)
+                    out->vel = (uint8_t)gen_clampi((b16 == 4 || b16 == 12 ? 110 : 78) + gen_div((int)(r1 & 31u) * g->accent, 127) - 10, 32, 127);
+            }
+        } else if (role == GR_PERC) {
+            int on_kick = (s->kick_pocket >> b16) & 1u;
+            int w = on_kick ? 22 : ((b16 & 1) ? 74 : 58);
+            int thr = gen_div(w * dens, 62);
+            if ((int)gen_mod(r0, 100u) < thr) {
+                int acc = (b16 == 4 || b16 == 12 || b16 == 10) ? 108 : 74;
+                out->vel = (uint8_t)gen_clampi(acc + gen_div(((int)(r1 & 31u) - 16) * (int)g->accent, 127), 24, 127);
+                if (drum) {
+                    static const uint8_t PERC_K[6] = {2, 3, 4, 5, 6, 7};
+                    int s0 = PERC_K[gen_mod(r0 >> 12, 6u)];
+                    out->kit_m |= (uint16_t)(1u << s0);
+                    if (dens > 70 && gen_mod(r1, 100u) < 35u)
+                        out->kit_m |= (uint16_t)(1u << PERC_K[gen_mod(r1 >> 8, 6u)]);
+                } else {
+                    int base = 60 + oct_off;
+                    int deg = (int)gen_mod(r0 >> 10, 5u) * 2;
+                    out->note[0] = (uint8_t)clamp_note(scale_step(gen_nearest_oct(ch[0], base), key, sc, deg));
+                    out->nnote = 1;
+                    out->gate_q = 1;
+                }
+            }
+        } else if (role == GR_BASS) {
+            int on_kick = (s->kick_pocket >> b16) & 1u;
+            int w = BASS_W[b16] + (on_kick ? 18 : 0);
+            int thr = (w * dens) >> 6;
+            if ((int)gen_mod(r0, 100u) < thr) {
+                int base = 36 + oct_off;
+                int root = gen_nearest_oct(ch[0], base);
+                int pick = (int)gen_mod(r0 >> 8, 100u);
+                int note = (b16 == 0 || pick < 52) ? root
+                         : pick < 72 ? gen_nearest_oct(ch[nch > 2 ? 2 : 0], root + 4)
+                         : pick < 88 ? root + 12
+                         : scale_step(root, key, sc, (pick & 1) ? -1 : 2);
+                note = clamp_note(note);
+                if (drum)
+                    out->kit_m = 1u << 0;
+                else {
+                    out->note[0] = (uint8_t)note;
+                    out->nnote = 1;
+                }
+                int accent = (b16 == 0 || b16 == 6 || b16 == 10 || gen_mod(r1, 100u) < 25u);
+                out->vel = (uint8_t)gen_clampi((accent ? 116 : 84) + gen_div(((int)(r1 & 15u) - 8) * (int)g->accent, 127), 36, 127);
+                out->gate_q = (uint8_t)((r1 >> 16 & 3u) == 0 ? 4 : 2);
+                if ((r1 >> 20 & 7u) == 0 && b16 != 0)
+                    out->glide = 48; /* acid slide */
+                out->timbre_v = (uint8_t)(accent ? 110 : 48 + ((r1 >> 8) & 31u));
+            }
+        } else if (role == GR_CHORD) {
+            int thr = gen_div(CHORD_W[b16] * dens, 60);
+            if ((int)gen_mod(r0, 100u) < thr) {
+                int base = 54 + oct_off;
+                int inv = (int)gen_mod(g->seed + (uint32_t)sub_bar, (uint32_t)nch);
+                int cnt = nch > SN ? SN : nch;
+                if (drum) {
+                    out->kit_m = (1u << 1) | (1u << 4);
+                } else {
+                    for (int i = 0; i < cnt; i++) {
+                        int tone = ch[gen_mod((uint32_t)(i + inv), (uint32_t)nch)];
+                        int n = gen_nearest_oct(tone, base + i * 3);
+                        out->note[out->nnote++] = (uint8_t)n;
+                    }
+                }
+                out->vel = (uint8_t)gen_clampi((b16 == 0 ? 108 : 88) + gen_div(((int)(r1 & 15u) - 8) * (int)g->accent, 127), 40, 127);
+                out->gate_q = (uint8_t)(dens < 45 ? 10 : 6);
+            }
+        } else if (role == GR_ARP) {
+            int thr = ((b16 & 1 ? 68 : 90) * dens) >> 6;
+            if ((int)gen_mod(r0, 100u) < thr) {
+                int base = 54 + oct_off;
+                int pat = (int)((g->seed >> 2) & 3u);
+                int idx = pat == 0 ? step_i : pat == 1 ? (15 - b16) : pat == 2 ? (b16 < 8 ? b16 : 15 - b16) : (int)((r0 >> 8) & 7u);
+                int ci = (int)gen_mod((uint32_t)idx, (uint32_t)nch);
+                int oct_up = (gen_div(idx, nch) & 1) * 12;
+                int note = clamp_note(gen_nearest_oct(ch[ci], base) + oct_up);
+                if (drum)
+                    out->kit_m = (uint16_t)(1u << (2 + gen_mod((uint32_t)idx, 6u)));
+                else {
+                    out->note[0] = (uint8_t)note;
+                    out->nnote = 1;
+                }
+                out->vel = (uint8_t)gen_clampi(((b16 & 3) == 0 ? 112 : 82) + gen_div(((int)(r1 & 15u) - 8) * (int)g->accent, 127), 32, 127);
+                out->gate_q = 2;
+                out->timbre_v = (uint8_t)gen_clampi(32 + (idx & 7) * 12, 0, 127);
+            }
+        } else if (role == GR_LEAD) {
+            int thr = gen_div(LEAD_W[b16] * dens, 66);
+            if ((int)gen_mod(r0, 100u) < thr) {
+                int base = 64 + oct_off;
+                int prev = s->gen[t].last_note ? s->gen[t].last_note : gen_nearest_oct(ch[0], base);
+                int note;
+                if (b16 == 0 || gen_mod(r0 >> 8, 100u) < 45u) {
+                    /* Anchor on chord tone nearest previous note */
+                    int best = gen_nearest_oct(ch[0], prev), bd = 128;
+                    for (int i = 0; i < nch; i++) {
+                        int cand = gen_nearest_oct(ch[i], prev);
+                        int d = cand > prev ? cand - prev : prev - cand;
+                        if (d < bd)
+                            bd = d, best = cand;
+                    }
+                    note = best;
+                } else {
+                    static const int8_t STEPS[6] = {-2, -1, -1, 1, 1, 2};
+                    int delta = STEPS[gen_mod(r0 >> 14, 6u)];
+                    note = scale_step(prev, key, sc, delta);
+                }
+                while (note > base + 14) note -= 12;
+                while (note < base - 10) note += 12;
+                note = clamp_note(note);
+                if (drum)
+                    out->kit_m = (uint16_t)(1u << (4 + gen_mod((uint32_t)note, 6u)));
+                else {
+                    out->note[0] = (uint8_t)note;
+                    out->nnote = 1;
+                }
+                out->vel = (uint8_t)gen_clampi((b16 == 0 || turnaround ? 110 : 88) + gen_div(((int)(r1 & 23u) - 12) * (int)g->accent, 127), 36, 127);
+                out->gate_q = (uint8_t)((r1 >> 16 & 3u) == 0 ? 6 : 3);
+                if ((r1 >> 22 & 7u) == 0)
+                    out->glide = 35;
+                out->timbre_v = (uint8_t)gen_clampi((note - (base - 12)) * 5, 0, 127);
+            }
+        } else { /* GR_PAD */
+            int hit = (b16 == 0) || (dens >= 55 && b16 == 8 && gen_mod(r0, 100u) < (uint32_t)dens);
+            if (hit) {
+                int base = 56 + oct_off;
+                int cnt = nch > 3 ? 3 : nch;
+                if (drum)
+                    out->kit_m = 1u << 3;
+                else
+                    for (int i = 0; i < cnt; i++)
+                        out->note[out->nnote++] = (uint8_t)gen_nearest_oct(ch[i], base + i * 4);
+                out->vel = (uint8_t)gen_clampi(76 + ((energy - 64) >> 2), 36, 112);
+                out->gate_q = 28; /* lush sustained pad */
+                out->timbre_v = (uint8_t)(48 + ((bar_i * 19 + g->seed * 7) & 63));
+            }
+        }
+    } else if (g->mode == GEN_TURING) {
+        /* Mode 2: Hardware Turing Machine Shift Register (polymetric 2..32) */
+        if (!s->gen[t].inited || s->gen[t].inited_seed != g->seed)
+            gen_turing_seed(s, t, g->seed);
+        int len = gen_clampi(g->p1, 2, 32);
+        int mut_knob = g->p2; /* 64 = locked, >64 = forward mutate, <64 = mirror/invert */
+        int range = gen_clampi(g->p3, 1, 3);
+        int grav = gen_clampi(g->p4, 0, 100);
+        int mirror = mut_knob < 32;
+        int idx = mirror ? (len - 1 - (int)gen_mod((uint32_t)step_i, (uint32_t)len)) : (int)gen_mod((uint32_t)step_i, (uint32_t)len);
+        uint32_t gate_bit = (s->gen[t].sr_gate >> idx) & 1u;
+        uint8_t pval = s->gen[t].sr_pitch[idx];
+        if (mirror)
+            pval = (uint8_t)(127u - pval);
+
+        /* Garden ENERGY biases density cleanly without corrupting the shift register */
+        uint32_t er = st_hash(((uint32_t)g->seed << 8) ^ (uint32_t)idx * 0x9E3779B9u);
+        if (!gate_bit && energy > 72 && (int)gen_mod(er, 100u) < (energy - 72) * 2)
+            gate_bit = 1;
+        else if (gate_bit && energy < 56 && (int)gen_mod(er, 100u) < (56 - energy) * 2)
+            gate_bit = 0;
+
+        /* Mutate register in place when live and evolve > 0 */
+        if (mutate_ok && evolve > 0 && mut_knob != 64) {
+            int raw_m = mut_knob > 64 ? (mut_knob - 64) : (64 - mut_knob) / 2;
+            int eff_m = (gen_div(raw_m * 100, 63) * evolve) >> 6;
+            if (eff_m > 100)
+                eff_m = 100;
+            uint32_t mr = rng_next(&s->t[t].rng);
+            if ((int)gen_mod(mr, 100u) < eff_m) {
+                s->gen[t].sr_gate ^= (1u << idx);
+                int dp = (int)gen_mod(mr >> 8, 33u) - 16;
+                s->gen[t].sr_pitch[idx] = (uint8_t)gen_clampi((int)s->gen[t].sr_pitch[idx] + dp, 0, 127);
+            }
+        }
+
+        out->timbre_v = pval;
+        if (gate_bit) {
+            if (drum) {
+                if ((idx & 3) == 0 && pval < 64) {
+                    out->kit_m |= 1u << 0;
+                    out->is_kick = 1;
+                }
+                if ((idx & 7) == 4)
+                    out->kit_m |= 1u << 1;
+                out->kit_m |= (uint16_t)(1u << (2 + gen_mod(pval, 6u)));
+            } else {
+                int base = 48 + oct_off;
+                int span_deg = range * 7;
+                int deg = ((int)pval * span_deg) >> 7;
+                int note = scale_step(base + key, key, sc, deg);
+                if ((int)gen_mod(er >> 8, 100u) < grav)
+                    note = chord_snap(note, s->brain_chord ? s->brain_chord : chord_word(ch, nch));
+                out->note[0] = (uint8_t)clamp_note(note);
+                out->nnote = 1;
+            }
+            out->vel = (uint8_t)gen_clampi(72 + gen_div((int)pval * (int)g->accent, 254) + ((idx & 3) == 0 ? 16 : 0), 32, 127);
+            out->gate_q = (uint8_t)(pval > 96 ? 4 : 2);
+        }
+    } else if (g->mode == GEN_EUCLID) {
+        /* Mode 3: Live Polyrhythmic Euclidean Generator + Auto-Drift */
+        uint8_t epat[32];
+        int steps = gen_clampi(g->p2, 1, 32);
+        int hits = gen_clampi((int)g->p1 + gen_div(energy - 64, 10), 0, steps);
+        int drift_bars = g->p4 ? (1 << (g->p4 & 3)) : 0;
+        int drift_rot = (drift_bars && evolve > 0) ? (int)gen_mod((uint32_t)gen_div(bar_i, drift_bars), (uint32_t)steps) : 0;
+        int rot = (int)gen_mod((uint32_t)(g->p3 + drift_rot), (uint32_t)steps);
+        int idx = (int)gen_mod((uint32_t)(step_i + steps - rot), (uint32_t)steps);
+        euclid(epat, hits, steps);
+        int hit = epat[idx];
+        out->timbre_v = (uint8_t)gen_div(idx * 127, steps > 1 ? steps - 1 : 1);
+        if (hit) {
+            int downbeat = (idx == 0);
+            if (drum) {
+                uint32_t m3 = gen_mod(g->seed, 3u);
+                int main_s = (m3 == 0) ? 0 : (m3 == 1) ? 2 : 4;
+                out->kit_m |= (uint16_t)(1u << main_s);
+                if (main_s == 0)
+                    out->is_kick = 1;
+                if (downbeat && main_s != 1 && energy >= 48)
+                    out->kit_m |= 1u << 2;
+            } else {
+                int base = 54 + oct_off;
+                int ci = (int)gen_mod((uint32_t)(step_i + g->seed), (uint32_t)nch);
+                int oct_up = ((gen_div(step_i, nch) + (downbeat ? 0 : 1)) & 1) * 12;
+                out->note[0] = (uint8_t)clamp_note(gen_nearest_oct(ch[ci], base) + oct_up);
+                out->nnote = 1;
+            }
+            out->vel = (uint8_t)gen_clampi((downbeat ? 116 : 84) + ((idx & 1) ? -gen_div((int)g->accent, 6) : ((int)g->accent >> 3)), 32, 127);
+            out->gate_q = (uint8_t)(downbeat ? 3 : 2);
+        }
+        /* Kit secondary complementary Euclidean layer for instant polyrhythm */
+        if (drum && energy >= 52) {
+            uint8_t epat2[32];
+            int h2 = gen_clampi((hits >> 1) + 1, 1, steps);
+            euclid(epat2, h2, steps);
+            if (epat2[gen_mod((uint32_t)(step_i + (steps >> 1)), (uint32_t)steps)]) {
+                out->kit_m |= (uint16_t)(1u << (1 + gen_mod(g->seed + 2u, 5u)));
+                if (!hit)
+                    out->vel = (uint8_t)gen_clampi(76 + gen_div((int)g->accent, 6), 32, 118);
+            }
+        }
+    } else if (g->mode == GEN_CONTOUR) {
+        /* Mode 4: Voice-Led Melodic Contour Path */
+        int shape = g->p1 < NGEN_CONTOUR ? g->p1 : GC_ARCH;
+        int dens = gen_clampi((int)g->p2 + (((energy - 64) * 55) >> 6), 8, 100);
+        int grav = gen_clampi(g->p3, 0, 100);
+        int syncop = gen_clampi(g->p4, 0, 100);
+        uint32_t r0 = st_hash(((uint32_t)g->seed + 1u) * 0x85EBCA6Bu ^ (uint32_t)b16 * 0x9E3779B9u ^ (uint32_t)(bar_i & 3) * 0x1B873593u);
+        int on_beat = (b16 & 3) == 0;
+        int off_beat = (b16 & 3) == 2 || (b16 & 3) == 3;
+        int w = on_beat ? (92 - (syncop >> 1)) : off_beat ? (34 + gen_div(syncop * 60, 100)) : (26 + gen_div(syncop, 3));
+        int hit = (shape == GC_STAB) ? (b16 == 0 || b16 == 3 || b16 == 6 || b16 == 10 || (b16 == 14 && dens > 65))
+                : ((int)gen_mod(r0, 100u) < gen_div(w * dens, 62));
+        /* Target melodic height 0..12 scale degrees along the contour */
+        int h_deg = 0;
+        switch (shape) {
+        case GC_RISE: h_deg = gen_div(b16 * 10, 15); break;
+        case GC_FALL: h_deg = gen_div((15 - b16) * 10, 15); break;
+        case GC_ARCH: h_deg = gen_div((b16 < 8 ? b16 : 15 - b16) * 10, 7); break;
+        case GC_PEND: h_deg = (b16 & 1) ? (2 + (b16 >> 1)) : (10 - (b16 >> 1)); break;
+        case GC_STAB: h_deg = (b16 == 0 || b16 == 10) ? 7 : 4; break;
+        default:      h_deg = (bar_i & 1) ? gen_div((15 - b16) * 8, 15) : gen_div(b16 * 8, 15); break; /* GC_CALL */
+        }
+        out->timbre_v = (uint8_t)gen_clampi(h_deg * 10, 0, 127);
+        if (hit) {
+            int base = 54 + oct_off;
+            int raw = scale_step(base + key, key, sc, h_deg);
+            int note = raw;
+            if ((int)gen_mod(r0 >> 8, 100u) < grav) {
+                /* Voice-leading gravity: snap to chord tone nearest contour & previous note */
+                int ref = s->gen[t].last_note ? gen_div(raw * 2 + s->gen[t].last_note, 3) : raw;
+                note = chord_snap(ref, s->brain_chord ? s->brain_chord : chord_word(ch, nch));
+            }
+            note = clamp_note(note);
+            if (drum)
+                out->kit_m = (uint16_t)(1u << gen_mod((uint32_t)h_deg, NDRUM));
+            else {
+                out->note[0] = (uint8_t)note;
+                out->nnote = 1;
+                if (shape == GC_STAB && nch >= 2) {
+                    out->note[1] = (uint8_t)gen_nearest_oct(ch[1], note + 4);
+                    out->nnote = 2;
+                }
+            }
+            out->vel = (uint8_t)gen_clampi(76 + h_deg * 3 + gen_div(((int)(r0 >> 16 & 15u) - 8) * (int)g->accent, 127), 36, 127);
+            out->gate_q = (uint8_t)(shape == GC_STAB ? 2 : (b16 & 3) == 0 ? 4 : 2);
+        }
+    }
+}
+
+static inline int muted_now(const seq_t *s, int t);
+static int echo_vel(const seq_t *s, int t, int vel);
+static void emit_drum(seq_t *s, int t, int sound, int vel, int semi, uint32_t tag, uint32_t len_q8, const seq_sink_t *o);
+static void step_arp(seq_t *s, int t, const uint8_t *nt, int n, int vel, uint32_t len_q8);
+static void step_strum(seq_t *s, int t, const uint8_t *nt, int n, int vel, uint32_t len_q8, uint32_t tag,
+                       const seq_sink_t *o);
+
+static void gen_fire_step(seq_t *s, int t, int p, uint32_t L, const seq_sink_t *o)
+{
+    seq_trk_t *tr = &s->t[t];
+    const gen_trk_t *g = &s->P->gen.trk[t];
+    gen_out_t out;
+    int bar_i = s->gen[t].bar_i;
+    int step_i = s->gen[t].step_i;
+
+    gen_poll_cmds(s, t);
+    if (o->step)
+        o->step(o->ctx, t, p);
+
+    gen_eval_step(s, t, step_i, bar_i, 1, &out);
+
+    /* Update live 16-step UI visualization ring */
+    {
+        int vis = step_i & 15;
+        int has = out.nnote > 0 || out.kit_m != 0;
+        if (has)
+            s->gen[t].hist_gate |= (uint16_t)(1u << vis);
+        else
+            s->gen[t].hist_gate &= (uint16_t)~(1u << vis);
+        s->gen[t].hist_pitch[vis] = has ? (out.nnote ? out.note[0] : (uint8_t)(48 + __builtin_ctz(out.kit_m) * 6)) : 0;
+    }
+
+    if (out.is_kick)
+        s->kick_pocket |= (uint16_t)(1u << (p & 15));
+
+    /* Timbre & FX Gen overlay */
+    {
+        uint16_t tp[4];
+        int nt = gen_timbre_params(s, t, tp);
+        if (!nt || !g->tamt) {
+            gen_release_timbre(s, t, o);
+        } else {
+            int do_upd = (g->trate == GM_SMOOTH) ||
+                         (g->trate == GM_BAR && (step_i & 15) == 0) ||
+                         (g->trate == GM_ACCENT && out.vel >= 100 && (out.nnote || out.kit_m)) ||
+                         (g->trate == GM_STEP && (out.nnote || out.kit_m));
+            int tv = out.timbre_v;
+            if (g->trate == GM_SMOOTH)
+                tv = (s->gen[t].last_tval * 3 + tv) >> 2;
+            if (do_upd) {
+                uint8_t new_act = 0;
+                for (int i = 0; i < nt; i++) {
+                    int v = gen_timbre_calc(s, t, tp[i], tv, g->tamt);
+                    if (o->lock)
+                        o->lock(o->ctx, t, tp[i], v);
+                    new_act |= gen_param_bit(tp[i]);
+                }
+                /* Release any previously active param no longer in the target set */
+                uint8_t stale = s->gen[t].t_active & (uint8_t)~new_act;
+                if (stale) {
+                    static const uint16_t ALL_P[6] = {TP_CUT, TP_D, TP_FD, TP_E3, TP_KSYNC, TP_PAN};
+                    for (int i = 0; i < 6; i++)
+                        if ((stale >> i) & 1u && o->lock)
+                            o->lock(o->ctx, t, ALL_P[i], LOCK_NONE);
+                }
+                s->gen[t].t_active = new_act;
+                s->gen[t].last_tval = (uint8_t)tv;
+            }
+        }
+    }
+
+    if (!muted_now(s, t) && !tr->fill_on) {
+        int vel = echo_vel(s, t, groove_vel(s, t, p, out.vel));
+        uint32_t len_q8 = (L / 4u) * (uint32_t)(out.gate_q ? out.gate_q : 2);
+        if (fx_on(s, t, PX_CHOP))
+            len_q8 = L / 4u;
+        else if (fx_on(s, t, PX_RING))
+            len_q8 = L * 2u;
+        if (is_drum(s, t)) {
+            for (uint32_t m = out.kit_m; m; m &= m - 1u) {
+                int snd = __builtin_ctz(m);
+                emit_drum(s, t, snd, vel, 0, TAG_STEP, len_q8, o);
+            }
+            if (out.kit_m)
+                s->gen[t].last_vel = (uint8_t)vel;
+        } else if (out.nnote) {
+            int pl = s->par[t][TP_PLAYER];
+            for (int i = 0; i < out.nnote; i++) {
+                int note = out.note[i];
+                if (fx_on(s, t, PX_OCTAVE) && !is_slice(s, t))
+                    note = clamp_note(note - 12);
+                tr->last_note[i] = (uint8_t)note;
+                if (pl != PL_ARP && pl != PL_STRUM)
+                    emit_note(s, t, note, vel, out.glide, TAG_STEP | (uint32_t)(p * 16 + i), len_q8, o);
+            }
+            if (pl == PL_ARP)
+                step_arp(s, t, tr->last_note, out.nnote, vel, len_q8);
+            else if (pl == PL_STRUM)
+                step_strum(s, t, tr->last_note, out.nnote, vel, len_q8, TAG_STEP | (uint32_t)(p * 16), o);
+            tr->nlast = out.nnote;
+            tr->last_step = (uint8_t)p;
+            tr->last_vel = (uint8_t)vel;
+            s->gen[t].last_note = tr->last_note[0];
+            s->gen[t].last_vel = (uint8_t)vel;
+            if (t == brain_src(s))
+                brain_set_near_notes(s, tr->last_note, out.nnote);
+        }
+    } else if (o->ghost && !tr->fill_on && muted_now(s, t)) {
+        if (is_drum(s, t)) {
+            for (uint32_t m = out.kit_m; m; m &= m - 1u)
+                o->ghost(o->ctx, t, __builtin_ctz(m), out.vel);
+        } else if (out.nnote) {
+            o->ghost(o->ctx, t, -1, out.vel);
+        }
+    }
+
+    s->gen[t].step_i++;
+    if ((s->gen[t].step_i & 15) == 0)
+        s->gen[t].bar_i++;
 }
 
 /* a drum hit semi semitones from its key's pitch (a step's note), through the drum punch-in FX (pitch, short, long); len_q8 > 0 schedules its drum_off (the gated and
@@ -1213,12 +1918,25 @@ static int ramp_degree(seq_t *s, int t, int cv, int kind)
 }
 
 /* ------------------------------------------------------------ the locks --- */
+/* the MOD lane holding target (trk, param) now, -1 none (a pattern's lock on it waits) */
+static int mod_owner(const seq_t *s, int trk, int param)
+{
+    uint16_t key = (uint16_t)(trk << 9 | param);
+    for (int i = 0; i < s->mod_n; i++)
+        if ((s->mod_own >> i & 1u) && s->mod_tgt[i] == key)
+            return i;
+    return -1;
+}
+#define RT_MOD 0x80u                  /* lane_rt_t trk: a MOD lane's runtime (the rest its target's track) */
 static void lock_put(seq_t *s, int t, const lane_t *l, lane_rt_t *r, int v, const seq_sink_t *o)
 {
-    (void)s;
     if (r->applied == v)
         return;
     r->applied = (uint8_t)v;
+    if (l->trk >= LANE_MOD)           /* a MOD lane: its target's */
+        t = l->trk - (int)LANE_MOD;
+    else if (s->mod_own && mod_owner(s, t, l->param) >= 0)
+        return;                       /* (a MOD lane holds it: the value waits in applied till it lets go) */
     if (o->lock)
         o->lock(o->ctx, t, l->param, v);
 }
@@ -1226,12 +1944,12 @@ static void lock_put(seq_t *s, int t, const lane_t *l, lane_rt_t *r, int v, cons
 /* a lane that is gone (cleared, or its slot reused) still had a value on the engine: send it back to the knob */
 static void lane_forget(seq_t *s, lane_rt_t *r, const seq_sink_t *o)
 {
-    (void)s;
+    int t = r->trk & ~RT_MOD;
     r->ramp = 0;
     if (r->applied != LOCK_NONE) {
         r->applied = LOCK_NONE;
-        if (o->lock)
-            o->lock(o->ctx, r->trk, r->param, LOCK_NONE);
+        if (o->lock && ((r->trk & RT_MOD) || !s->mod_own || mod_owner(s, t, r->param) < 0))
+            o->lock(o->ctx, t, r->param, LOCK_NONE);
     }
 }
 
@@ -1291,10 +2009,16 @@ static void apply_locks(seq_t *s, int t, int p, uint32_t L, const seq_sink_t *o)
     }
 }
 
-static int locks_tick(seq_t *s, uint32_t k, const seq_sink_t *o)   /* -> a lane ramps still (chunk_cap) */
+/* the lock ramps, a pattern's (shape) and a MOD lane's glide (RT_MOD): once a block, at its start (k 0: engine.c's
+ * first call), never cutting the block. Their targets glide between: a synth's cutoff, resonance, engine knobs and
+ * gains (~10 ms), the effects' knobs, the master's values and filters. (A pattern's ramps cut the stretches at
+ * SY_CHUNK until 2026-11-26, four a block: rendered both ways, a ramp on a knit's cutoff, resonance, volume, level,
+ * pan, a send, its wave, a kit's dynamic filter (low cut, compressor, drive, high cut), level and pan: the worst 2 ms
+ * of the 8 kHz high-passed sound within 0.6 dB of the chunks', the two within -40 dB on a synth) */
+static void locks_tick(seq_t *s, uint32_t k, const seq_sink_t *o)
 {
-    int i, cap = 0;
-    for (i = 0; i < NLANE; i++, cap |= s->lrt[i - 1].ramp) {
+    int i;
+    for (i = 0; i < NLANE; i++) {
         lane_rt_t *r = &s->lrt[i];
         const lane_t *l;
         if (!r->ramp && r->applied == LOCK_NONE)
@@ -1307,16 +2031,24 @@ static int locks_tick(seq_t *s, uint32_t k, const seq_sink_t *o)   /* -> a lane 
         if (!r->ramp)
             continue;
         r->age += k;
+        if (k)
+            continue;
         if (r->age >= r->len) {
             lock_put(s, l->trk, l, r, r->to, o);
             r->ramp = 0;
         } else if (r->age > r->hold && r->len > r->hold) {
             int num = (int)((r->age - r->hold) >> 4), den = (int)((r->len - r->hold) >> 4);   /* samples >> 4: the product stays in an int */
-            int v = (int)r->from + ((int)r->to - (int)r->from) * num / (den > 0 ? den : 1);
+            const int sh = lane_is_mod(l) ? lane_shape(l) : LS_LINEAR;
+            int v;
+            if (den < 1)
+                den = 1;
+            if (sh <= LS_LINEAR)
+                v = (int)r->from + ((int)r->to - (int)r->from) * num / den;
+            else                          /* a MOD lane's curve over the time left (lane_curve) */
+                v = (int)r->from + (int)((float)((int)r->to - (int)r->from) * lane_curve(sh, (float)num / (float)den));
             lock_put(s, l->trk, l, r, v, o);
         }
     }
-    return cap;
 }
 
 static void locks_release(seq_t *s, const seq_sink_t *o)
@@ -1331,6 +2063,259 @@ static void locks_release(seq_t *s, const seq_sink_t *o)
         } else
             lane_forget(s, r, o);
     }
+}
+
+/* ------------------------------------------------------- the MOD track --- */
+static uint32_t adv_k;                /* seq_advance's stretch (samples): a glide starting at its end counts from there */
+/* (seq.h seq_mod_hand, pattern.h AUX_MOD) its lanes are pool lanes on the MOD pattern the scene picks; mod_tick steps
+ * them on the sixteenths, mod_step applies a step, locks_tick runs their glides with the locks' ramps */
+static int mod_active(const seq_t *s, int k)       /* lane k's place among the lanes playing, -1 none */
+{
+    for (int i = 0; i < s->mod_n; i++)
+        if (s->mod_lane[i] == k)
+            return i;
+    return -1;
+}
+/* what the pattern's own lanes hold on target (trk, param) now (a lock in force, waiting while a MOD lane holds it),
+ * LOCK_NONE: the knob's */
+static int mod_under(const seq_t *s, int trk, int param)
+{
+    if (trk >= NSEQT)
+        return LOCK_NONE;
+    for (int k = 0; k < NLANE; k++) {
+        const lane_t *l = &s->P->lane[k];
+        if (l->used && l->trk == trk && l->param == param && s->lrt[k].gen == l->gen && s->lrt[k].applied != LOCK_NONE)
+            return s->lrt[k].applied;
+    }
+    return LOCK_NONE;
+}
+/* lane i lets go of its target (a hand on its knob, a mute, "-", a pattern without it, the lane gone): the pattern's
+ * lock in force, or the knob's value, back (the target glides there: its own slew) */
+static void mod_let_go(seq_t *s, int i, const seq_sink_t *o)
+{
+    lane_rt_t *r = &s->lrt[s->mod_lane[i]];
+    int trk = s->mod_tgt[i] >> 9, param = s->mod_tgt[i] & 511, u;
+    s->mod_own &= (uint8_t)~(1u << i);
+    r->ramp = 0;
+    u = mod_under(s, trk, param);
+    if (r->applied != LOCK_NONE || u != LOCK_NONE) {
+        r->applied = LOCK_NONE;
+        if (o->lock)
+            o->lock(o->ctx, trk, param, u);
+    }
+}
+/* the value lane i's target has now: the lane's own, the pattern's lock in force, the knob's */
+static int mod_now(const seq_t *s, int i)
+{
+    const lane_rt_t *r = &s->lrt[s->mod_lane[i]];
+    int trk = s->mod_tgt[i] >> 9, param = s->mod_tgt[i] & 511, u;
+    if (r->applied != LOCK_NONE)
+        return r->applied;
+    if ((u = mod_under(s, trk, param)) != LOCK_NONE)
+        return u;
+    if (trk == MODT_MST)
+        return s->mst && param < 32 ? s->mst[param] : 64;
+    return trk < NALLTRK && param < NTP ? s->par[trk][param] : 0;
+}
+int seq_mod_value(const seq_t *s, int trk, int param)
+{
+    int i = mod_owner(s, trk, param);
+    return i < 0 || s->lrt[s->mod_lane[i]].applied == LOCK_NONE ? -1 : s->lrt[s->mod_lane[i]].applied;
+}
+/* the lanes of MOD pattern np (-1 none) read: the ones staying keep their state; the others let go, unless a lane of
+ * the new pattern has the same target: that one carries on from the value (it holds it till its own values) */
+static void mod_read(seq_t *s, int np, const seq_sink_t *o)
+{
+    uint8_t ix[NMODL], own = 0, held = 0;
+    uint16_t tg[NMODL];
+    int n = np >= 0 && np < NPATT ? mod_lanes(s->P->lane, np, ix) : 0, i, j, k;
+    for (j = 0; j < n; j++)
+        tg[j] = (uint16_t)(lane_mod_tgt(&s->P->lane[ix[j]]) << 9 | s->P->lane[ix[j]].param);
+    for (i = 0; i < s->mod_n; i++) {
+        for (j = 0; j < n && ix[j] != s->mod_lane[i]; j++)
+            ;
+        if (j < n) {
+            own |= (uint8_t)((s->mod_own >> i & 1u) << j);
+            held |= (uint8_t)((s->mod_held >> i & 1u) << j);
+            continue;
+        }
+        for (j = 0; j < n && tg[j] != s->mod_tgt[i]; j++)
+            ;
+        if (j == n && (s->mod_own >> i & 1u))
+            mod_let_go(s, i, o);
+    }
+    for (j = 0; j < n; j++) {
+        const lane_t *l = &s->P->lane[ix[j]];
+        lane_rt_t *r = &s->lrt[ix[j]];
+        if (r->gen != l->gen || r->trk != (RT_MOD | (uint8_t)lane_mod_tgt(l)) || r->param != l->param) {
+            lane_forget(s, r, o);     /* (the slot's last use let go) */
+            r->gen = l->gen;
+            r->trk = (uint8_t)(RT_MOD | lane_mod_tgt(l));
+            r->param = l->param;
+        }
+        for (k = 0; k < NLANE; k++) {  /* another MOD lane's value on the target: this one's now (it carries on) */
+            lane_rt_t *q = &s->lrt[k];
+            if (k != ix[j] && (q->trk & RT_MOD) && q->applied != LOCK_NONE &&
+                ((q->trk & ~RT_MOD) << 9 | q->param) == tg[j]) {
+                if (r->applied == LOCK_NONE)
+                    r->applied = q->applied;
+                q->applied = LOCK_NONE;
+                q->ramp = 0;
+                own |= (uint8_t)(1u << j);
+            }
+        }
+    }
+    for (j = 0; j < n; j++) {
+        s->mod_lane[j] = ix[j];
+        s->mod_tgt[j] = tg[j];
+    }
+    s->mod_n = (uint8_t)n;
+    s->mod_own = own;
+    s->mod_held = held;
+    s->mod_pat = (uint8_t)(np >= 0 && np < NPATT ? np : 0xFF);
+    s->mod_epoch = lane_epoch;
+}
+/* lane i from where the pattern is (its step mod_pos, el samples into it): its last value at or before the step (pv)
+ * and its next (q). A glide with a next value ramps from the value now (at a value's own step, from it) to the next
+ * over the time left; a step lane, or a glide past its last value, sets the last; before the first a glide ramps from
+ * where the target is, a step lane lets go (none: the knob's). Its ramp's value is sent once a block (locks_tick) */
+static void mod_plan(seq_t *s, int i, uint32_t el, const seq_sink_t *o)
+{
+    const modpat_t *mp = &s->P->mod[s->mod_pat % NPATT];
+    const int p = s->mod_pos, len = mp->len < 1 ? 1 : mp->len > NSTEP ? NSTEP : mp->len, k = s->mod_lane[i];
+    const lane_t *l = &s->P->lane[k];
+    lane_rt_t *r = &s->lrt[k];
+    uint32_t L = (six_q8(s) >> 8) * (uint32_t)mod_scale_six(mp->scale), left;   /* a step, samples */
+    int pv, q, gl, v;
+    if (!l->used || r->gen != l->gen || p >= len)
+        return;
+    for (pv = p; pv >= 0 && l->val[pv] == LOCK_NONE; pv--)
+        ;
+    for (q = p + 1; q < len && l->val[q] == LOCK_NONE; q++)   /* its next value in this pass */
+        ;
+    gl = lane_glide(l) && q < len;
+    if (pv < 0 && !gl) {              /* (a step lane before its first value) */
+        if (s->mod_own >> i & 1u)
+            mod_let_go(s, i, o);
+        return;
+    }
+    v = gl && (pv < p || el) ? mod_now(s, i) : l->val[pv];
+    if (!(s->mod_own >> i & 1u)) {
+        s->mod_own |= (uint8_t)(1u << i);   /* (it holds it from here: sent, whatever was there) */
+        r->applied = LOCK_NONE;
+    }
+    r->ramp = 0;
+    lock_put(s, l->trk, l, r, v, o);
+    left = L * (uint32_t)(q - p);
+    left = left > el + 1u ? left - el : 1u;
+    if (!gl || l->val[q] == v)
+        return;
+    r->from = (uint8_t)v;
+    r->to = l->val[q];
+    r->len = left;
+    r->hold = 0;
+    r->age = 0u - adv_k;              /* (locks_tick adds this call's stretch, which ended here: from 0) */
+    r->ramp = 1;
+}
+/* the step mod_pos begins: each lane with a value there (it takes its target back from a hand), and at step 1 a glide
+ * to its first value from where the target is */
+static void mod_step(seq_t *s, const seq_sink_t *o)
+{
+    for (int i = 0; i < s->mod_n; i++) {
+        const lane_t *l = &s->P->lane[s->mod_lane[i]];
+        if (l->val[s->mod_pos % NSTEP] != LOCK_NONE)
+            s->mod_held &= (uint8_t)~(1u << i);
+        else if (s->mod_pos || !lane_glide(l) || (s->mod_held >> i & 1u))
+            continue;
+        mod_plan(s, i, 0, o);
+    }
+}
+static int mod_want(const seq_t *s, int sc)          /* scene sc's MOD pattern, -1 none */
+{
+    int w = (int)s->P->scene_mod[sc % NSCENE] - 1;
+    return w >= NPATT ? -1 : w;
+}
+static int mod_cur(const seq_t *s) { return s->mod_pat < NPATT ? s->mod_pat : -1; }
+/* a sixteenth (six_tick; line: a bar line): a restart (a start, a scene with another MOD pattern) or the scene's MOD
+ * pattern picked anew at the bar line from step 1, else the next step when the step's sixteenths are done */
+static void mod_tick(seq_t *s, int line, const seq_sink_t *o)
+{
+    int want = mod_want(s, s->scene), len;
+    if (s->mod_new || (line && want != mod_cur(s))) {
+        s->mod_new = 0;
+        mod_read(s, want, o);
+        s->mod_pos = 0;
+        s->mod_six = 0;
+    } else {
+        if (s->mod_pat >= NPATT)
+            return;
+        if (++s->mod_six < mod_scale_six(s->P->mod[s->mod_pat].scale))
+            return;
+        s->mod_six = 0;
+        s->mod_pos++;
+    }
+    if (s->mod_pat >= NPATT)
+        return;
+    len = s->P->mod[s->mod_pat].len;
+    if (s->mod_pos >= (len < 1 ? 1 : len > NSTEP ? NSTEP : len))
+        s->mod_pos = 0;
+    if (!(s->mute >> MOD_BIT & 1u))
+        mod_step(s, o);
+}
+/* each call (seq_advance, after the steps): lanes added or removed read again; the mute lets go (reverting), its end
+ * and an edit (seq.h mod_edit) plan the lanes again from where the pattern is */
+static void mod_update(seq_t *s, const seq_sink_t *o)
+{
+    int m = s->mute >> MOD_BIT & 1u, i;
+    if (s->mod_pat < NPATT && s->mod_epoch != lane_epoch) {   /* (lanes added or removed) */
+        mod_read(s, s->mod_pat, o);
+        s->mod_edit = 1;
+    }
+    if (m) {
+        for (i = 0; i < s->mod_n; i++)
+            if (s->mod_own >> i & 1u)
+                mod_let_go(s, i, o);
+    } else if (s->mod_muted)
+        s->mod_edit = 1;
+    s->mod_muted = (uint8_t)m;
+    if (s->mod_edit && !m && s->playing && !s->mod_new && s->mod_pat < NPATT) {
+        uint32_t six = six_q8(s) >> 8, to = s->six_to_next >> 8,
+                 el = (uint32_t)s->mod_six * six + (to < six ? six - to : 0);
+        for (i = 0; i < s->mod_n; i++)
+            if (!(s->mod_held >> i & 1u))
+                mod_plan(s, i, el, o);
+    }
+    s->mod_edit = 0;
+}
+/* the knobs turned by hand (seq_mod_hand): a lane playing lets go until its next value; a lane not playing lets go */
+static void mod_hands(seq_t *s, const seq_sink_t *o)
+{
+    for (int h = 0; h < s->mod_hn; h++)
+        for (int k = 0; k < NLANE; k++) {
+            lane_rt_t *r = &s->lrt[k];
+            int i, trk = r->trk & ~RT_MOD;
+            if (!(r->trk & RT_MOD) || (trk << 9 | r->param) != s->mod_hq[h])
+                continue;
+            if ((i = mod_active(s, k)) >= 0) {
+                s->mod_held |= (uint8_t)(1u << i);
+                mod_let_go(s, i, o);
+            } else if (r->applied != LOCK_NONE) {
+                r->applied = LOCK_NONE;
+                r->ramp = 0;
+                if (o->lock)
+                    o->lock(o->ctx, trk, r->param, mod_under(s, trk, r->param));
+            }
+        }
+    s->mod_hn = 0;
+}
+void seq_mod_hand(seq_t *s, int trk, int param)
+{
+    uint16_t key = (uint16_t)(trk << 9 | param);
+    for (int i = 0; i < s->mod_hn; i++)
+        if (s->mod_hq[i] == key)
+            return;
+    if (s->mod_hn < 4)
+        s->mod_hq[s->mod_hn++] = key;
 }
 
 /* ------------------------------------------------------------- the bend --- */
@@ -1434,8 +2419,8 @@ static inline int muted_now(const seq_t *s, int t)
 static int song_plays(const seq_t *s) { return s->song_on && s->P->song.len > 0; }
 
 /* the start, or the bar's end: the song, a cued scene or cued patterns decide each track's next
- * pattern. Returns the tracks whose pattern changed (bit t). */
-static uint32_t bar_end(seq_t *s, int start, const seq_sink_t *o)
+ * pattern. Returns the tracks whose pattern changed (bit t); *end = the song (its loop off) is over */
+static uint32_t bar_end(seq_t *s, int start, const seq_sink_t *o, int *end)
 {
     uint8_t next[NSEQT];
     uint32_t changed = 0;
@@ -1453,7 +2438,7 @@ static uint32_t bar_end(seq_t *s, int start, const seq_sink_t *o)
             k = s->song_pos + 1;
             if (k >= sg->len) {
                 if (!sg->loop) {
-                    s->req_stop = 1;
+                    *end = 1;
                     k = s->song_pos;
                 } else
                     k = 0;
@@ -1467,6 +2452,8 @@ static uint32_t bar_end(seq_t *s, int start, const seq_sink_t *o)
         scene_now = s->cue;
         s->cue = 0xFF;
     }
+    if (scene_now >= 0 && mod_want(s, scene_now) != mod_cur(s))   /* (the same MOD pattern: it carries on) */
+        s->mod_new = 1;
     if (scene_now >= 0 && (start || scene_now != s->scene || song_plays(s))) {
         scene_read(s, scene_now, next);
         if (o->scene)
@@ -1687,13 +2674,14 @@ static void jump_set(seq_t *s, int t, int cv, int p)
 }
 
 /* a sound recorded onto a kit step it was not on: none of the settings it had there before it was taken off (its own
- * hit settings, its own velocity: it plays as played, by the step's). A byte a lane, written whole */
+ * hit settings, velocity and pitch: it plays as played, by the step's). A byte a lane, written whole */
 static void kit_rec_fresh(seq_t *s, int t, int p, int sound)
 {
     for (int k = 0; k < NLANE; k++) {
         lane_t *l = &s->P->lane[k];
         if (l->used && l->trk == t && l->pat == s->ppat[t] &&
-            (l->param == LANE_HIT0 + (unsigned)(sound - 1) || l->param == LANE_VEL0 + (unsigned)(sound - 1)))
+            (l->param == LANE_HIT0 + (unsigned)(sound - 1) || l->param == LANE_VEL0 + (unsigned)(sound - 1) ||
+             l->param == LANE_TUNE0 + (unsigned)(sound - 1)))
             l->val[p] = LOCK_NONE;
     }
 }
@@ -1715,13 +2703,15 @@ static void kit_g_of(const uint8_t *act, int ok, kit_g_t *g)
     g->jump = act[SC_JUMP];
     g->flam = act[SC_FLAM];
 }
-/* the track's kit lanes on its pattern: each sound's own velocity lane (vl, -1 none) and hit settings at step p (hs,
- * 0 none), found in one pass (lane_mask) */
-static void kit_lanes(seq_t *s, int t, int p, int8_t *vl, const hit_t **hs)
+/* the track's kit lanes on its pattern: each sound's own velocity and pitch lanes (vl, tl: -1 none) and hit settings
+ * at step p (hs, 0 none), found in one pass (lane_mask) */
+static void kit_lanes(seq_t *s, int t, int p, int8_t *vl, int8_t *tl, const hit_t **hs)
 {
     int i;
     for (i = 0; i < NDRUM; i++) {
         vl[i] = -1;
+        if (tl)
+            tl[i] = -1;
         if (hs)
             hs[i] = 0;
     }
@@ -1733,9 +2723,16 @@ static void kit_lanes(seq_t *s, int t, int p, int8_t *vl, const hit_t **hs)
             continue;
         if (l->param >= LANE_VEL0 && l->param < LANE_VEL0 + NDRUM)
             vl[l->param - LANE_VEL0] = (int8_t)i;
+        else if (tl && l->param >= LANE_TUNE0 && l->param < LANE_TUNE0 + NDRUM)
+            tl[l->param - LANE_TUNE0] = (int8_t)i;
         else if (hs && lane_is_hit(l->param) && l->val[p] < NHIT && !hit_plain(&s->P->hit[l->val[p]]))
             hs[l->param - LANE_HIT0] = &s->P->hit[l->val[p]];
     }
+}
+static int kit_tune(seq_t *s, int t, int p, int sound)   /* a sound's pitch on step p: its own, else the step's */
+{
+    int own = step_tune_own(s->P->lane, t, s->ppat[t], p, sound);
+    return own != LOCK_NONE ? own - TUNE_0 : step_tune(s->P->lane, t, s->ppat[t], p);
 }
 /* the hits of the sounds in m on step p, each with its tricks in krt (its ratchet krt.i: 0 the step's own) */
 static void kit_emit(seq_t *s, int t, const step_t *st, int p, uint32_t L, uint32_t m, const seq_sink_t *o)
@@ -1745,9 +2742,9 @@ static void kit_emit(seq_t *s, int t, const step_t *st, int p, uint32_t L, uint3
     kit_rt_t *R = s->krt[t];
     int base = st->vel ? st->vel : 100, g = groove_vel(s, t, p, base), semi = step_tune(s->P->lane, t, s->ppat[t], p);
     int rv = -1, i;
-    int8_t vl[NDRUM];
+    int8_t vl[NDRUM], tl[NDRUM];
     uint32_t len0 = st->len ? len_of(L, st->len) : L / 100u * (tp->nlen > 100 ? 100u : tp->nlen);
-    kit_lanes(s, t, p, vl, 0);
+    kit_lanes(s, t, p, vl, tl, 0);
     for (; m; m &= m - 1u) {
         kit_rt_t *r;
         int v = g, own;
@@ -1786,7 +2783,8 @@ static void kit_emit(seq_t *s, int t, const step_t *st, int p, uint32_t L, uint3
         v = v < 1 ? 1 : v > 127 ? 127 : v;
         if (!r->i)
             r->svel = (uint8_t)v;
-        emit_drum(s, t, i, v, semi, TAG_STEP | (uint32_t)(r->i * 1024), len_q8, o);
+        own = tl[i] >= 0 ? s->P->lane[tl[i]].val[p] : LOCK_NONE;   /* its own pitch, else the step's */
+        emit_drum(s, t, i, v, own != LOCK_NONE ? own - TUNE_0 : semi, TAG_STEP | (uint32_t)(r->i * 1024), len_q8, o);
     }
     tr->last_vel = (uint8_t)g;
 }
@@ -1882,7 +2880,7 @@ static void kit_step(seq_t *s, int t, const step_t *st, int p, uint32_t L, uint3
         }
     mask &= ~cov;
     s->ksub[t] = 0;
-    kit_lanes(s, t, p, vl, hs);
+    kit_lanes(s, t, p, vl, 0, hs);
     for (b = mask; b; b &= b - 1u)
         if (hs[__builtin_ctz(b)])
             mine |= 1u << __builtin_ctz(b);
@@ -1909,7 +2907,7 @@ static void kit_step(seq_t *s, int t, const step_t *st, int p, uint32_t L, uint3
         for (b = cov; b; b &= b - 1u) {
             kit_rt_t *r = &R[i = __builtin_ctz(b)];
             if (r->kind == SC_PULSE && r->svel)
-                emit_drum(s, t, i, r->svel, step_tune(s->P->lane, t, s->ppat[t], r->sp), TAG_STEP,
+                emit_drum(s, t, i, r->svel, kit_tune(s, t, r->sp, i), TAG_STEP,
                           L / 100u * (tpat(s, t)->nlen > 100 ? 100u : tpat(s, t)->nlen), o);
         }
     kit_sub_next(s, t);
@@ -1975,7 +2973,17 @@ static void fire_step(seq_t *s, int t, const seq_sink_t *o)
     tr->ratchets = 1;
     tr->flam_gap = 0;
     tr->sub_to_next = NEVER;
+    if (t < NTRK && s->P->gen.trk[t].mode != GEN_OFF) {
+        SQ_T(qc);
+        gen_fire_step(s, t, p, L, o);
+        SQ_ADD(5, qc);
+        goto next;
+    } else if (t < NTRK && s->gen[t].t_active) {
+        gen_release_timbre(s, t, o);
+    }
     if (drum) {
+        if (kit_has(st, 1))
+            s->kick_pocket |= (uint16_t)(1u << (p & 15));
         SQ_T(qc);
         kit_step(s, t, st, p, L, carry, o);
         SQ_ADD(5, qc);
@@ -3164,8 +4172,8 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
 {
     int t;
     if (from_top) {
-        int at = s->req_at;
-        bar_end(s, 1, o);
+        int at = s->req_at, end = 0;
+        bar_end(s, 1, o, &end);
         for (t = 0; t < NSEQT; t++)
             track_reset(s, t);
         s->req_at = 0;
@@ -3184,11 +4192,19 @@ static void do_start(seq_t *s, int from_top, const seq_sink_t *o)
         s->bar_six = 0;
         s->bar16 = 0;
         s->step_tick = 0;
+        s->kick_pocket = 0x1111u;
+        for (t = 0; t < NTRK; t++) {
+            s->gen[t].step_i = 0;
+            s->gen[t].bar_i = 0;
+            s->gen[t].hist_gate = 0;
+        }
+        gen_prog_bar(s, 1);
         origins_zero(s);
     }
     bar_len_update(s);
     for (t = 0; t < NSEQT; t++)
         ext_arm(s, t);
+    s->mod_new = 1;                   /* (the MOD pattern from its step 1) */
     s->six_to_next = s->ext ? NEVER : 0;
     s->ext_six = 5;
     s->bar_fresh = 1;
@@ -3234,16 +4250,34 @@ static void do_stop(seq_t *s, const seq_sink_t *o)
             tr->bend_last = 0;
         }
     }
-    for (t = 0; t < NTRK; t++)
+    for (t = 0; t < NTRK; t++) {
         keys_all_off(s, t, o);
+        gen_release_timbre(s, t, o);
+    }
     for (t = 0; t < 8; t++)
         s->rec_note[t] = 0;
     s->punch_seq = 0;
     punch_update(s, o);
+    s->mod_own = s->mod_held = s->mod_n = 0;   /* (the MOD lanes let go with the locks: the knobs' values back) */
+    s->mod_pat = 0xFF;
     locks_release(s, o);
     s->six_to_next = NEVER;
     if (!s->ext && s->clock == SEQ_CLK_SEND)
         midi(o, 0xFC, 0, 0);
+}
+
+/* a stop (STOP, MIDI's, the song's end); stopped already: the players let go (hold, latched arps) */
+static void stop_now(seq_t *s, const seq_sink_t *o)
+{
+    int t;
+    s->wv_rec = 0;                    /* (the recorded weaves end with the transport) */
+    for (t = 0; t < NSEQT; t++)
+        s->wv_left[t] = 0, s->wv_rec_at[t] = 0xFF;
+    if (s->playing)
+        do_stop(s, o);
+    else
+        for (t = 0; t < NTRK; t++)
+            keys_all_off(s, t, o);
 }
 
 /* the sixteenth: the metronome, the count-in, the bar, the fills */
@@ -3316,12 +4350,13 @@ static void six_tick(seq_t *s, const seq_sink_t *o)
         int top = s->bar_six == 0 && !s->bar_fresh;           /* track 1's span came round */
         int line = s->step_tick && !(s->step_tick & 15u);     /* a bar line (16 sixteenths) */
         uint32_t ch = 0;
+        int end = 0;
         if (song_plays(s) ? line && !s->bar_fresh : top)      /* the bar: cues, the song (its slots count bars
                                                                * of 16 sixteenths, whatever track 1's length) */
-            ch = bar_end(s, 0, o);
+            ch = bar_end(s, 0, o, &end);
         else if (line && s->cue < NSCENE && !s->cue_end)   /* a bar line inside a longer pattern: a scene cued
                                                             * to the bar starts here */
-            ch = bar_end(s, 0, o);
+            ch = bar_end(s, 0, o, &end);
         else if (line)                /* the patterns cued per track switch here, not later */
             for (int t = 0; t < NSEQT; t++)
                 if (s->pcue[t] < NPATT) {
@@ -3331,9 +4366,19 @@ static void six_tick(seq_t *s, const seq_sink_t *o)
                     }
                     s->pcue[t] = 0xFF;
                 }
+        if (end) {                    /* the song's over: stopped at its bar line, before this sixteenth's steps (the
+                                       * sixteenth first in seq_advance) and its clock */
+            stop_now(s, o);
+            return;
+        }
         if (ch)
             restart(s, ch);
+        if (s->P->gen.prog != s->prog_seen)
+            gen_prog_bar(s, 1);
+        else if (line && !s->bar_fresh)
+            gen_prog_bar(s, 0);
     }
+    mod_tick(s, s->step_tick && !(s->step_tick & 15u), o);
     s->bar_fresh = 0;
     s->bar16 = (uint8_t)(s->bar_six & 15);
     if (click && (s->bar16 & 3) == 0 && o->metro)
@@ -3461,6 +4506,7 @@ void seq_init(seq_t *s, patterns_t *P, uint8_t (*par)[NTP_ALL])
     }
     for (i = 0; i < NLANE; i++)
         s->lrt[i].applied = LOCK_NONE;
+    s->mod_pat = 0xFF;
     s->mute = P->scene[0].mute;
     for (int k = 0; k < NKITM; k++)
         s->kmute[k] = P->scene[0].kmute[k];
@@ -3468,6 +4514,7 @@ void seq_init(seq_t *s, patterns_t *P, uint8_t (*par)[NTP_ALL])
     s->wv_ppat = (uint8_t)(P->scene[0].weave % NPATT);
     s->six_to_next = NEVER;
     s->clk_to_next = 0;
+    s->kick_pocket = 0x1111u;
     bar_len_update(s);
 }
 
@@ -3510,8 +4557,6 @@ uint32_t seq_until_event(seq_t *s, uint32_t n)
     }
     if (mo != NEVER && mo + SEQ_NEAR < m)   /* an off on its own: on time; else it joins the event after it */
         m = mo;
-    if (s->chunk_cap && m > SY_CHUNK)
-        m = SY_CHUNK;
     return m ? m : 1;
 }
 
@@ -3524,8 +4569,9 @@ static void dec(uint32_t *v, uint32_t dq)
 void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
 {
     uint32_t dq = k << 8;
-    int t, i, i2, guard, cap = 0;
+    int t, i, i2, guard;
     uint32_t m;
+    adv_k = k;
     lane_in_call = 1;                         /* (each track's lanes made at their first use in this call: lane_mask) */
     s->ext_since += k;
     if (s->ext_pending)
@@ -3544,14 +4590,7 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
     brain_follow_par(s);
     if (s->req_stop) {
         s->req_stop = 0;
-        s->wv_rec = 0;                /* (the recorded weaves end with the transport) */
-        for (t = 0; t < NSEQT; t++)
-            s->wv_left[t] = 0, s->wv_rec_at[t] = 0xFF;
-        if (s->playing)
-            do_stop(s, o);
-        else                          /* stopped already: the players let go (hold, latched arps) */
-            for (t = 0; t < NTRK; t++)
-                keys_all_off(s, t, o);
+        stop_now(s, o);
     }
     if (s->req_start) {
         s->req_start = 0;
@@ -3568,6 +4607,8 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
         s->req_scene = 0xFF;
         if (k2 < NSCENE) {
             scene_read(s, k2, next);
+            if (mod_want(s, k2) != mod_cur(s))
+                s->mod_new = 1;
             if (o->scene)
                 o->scene(o->ctx, k2);
             for (t = 0; t < NSEQT; t++)
@@ -3583,6 +4624,8 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
     }
     if (s->ext_pending)
         ext_ticks(s);
+    if (s->mod_hn)
+        mod_hands(s, o);
     punch_update(s, o);
     players_follow_par(s, o);
     keys_play(s, o);
@@ -3692,13 +4735,13 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
         midi(o, 0xF8, 0, 0);
         s->clk_to_next += (int32_t)(six_q8(s) / 6u);   /* 24 ppqn */
     }
-    /* the smooth things: bends (each stretch: the synth glides them across its chunks) and lock ramps (each chunk) */
+    /* the smooth things: bends (each stretch: the synth glides them across its chunks) and lock ramps (once a block) */
     for (t = 0; t < NSEQT; t++)
         bend_tick(s, t, k, o);
-    cap |= locks_tick(s, k, o);
+    mod_update(s, o);
+    locks_tick(s, k, o);
     lane_masks_ok = lane_in_call = 0;
     punch_update(s, o);
-    s->chunk_cap = (uint8_t)cap;
     if (!s->playing && !s->ext)
         s->clk_to_next = 0;
 }
@@ -3955,4 +4998,183 @@ void seq_bar_go(seq_t *s, int trk, int go, int from, int to)
     tr->bq_f = (uint8_t)from;
     tr->bq_e = (uint8_t)to;
     tr->bq_go = (uint8_t)go;
+}
+
+/* ------------------------------------------- generative suite public API --- */
+void seq_gen_cmd(seq_t *s, int trk, int cmd)
+{
+    if (trk < 0 || trk >= NTRK || cmd <= GCMD_NONE || cmd > GCMD_REINIT)
+        return;
+    if (!s->playing) {
+        s->gen_cmd[trk] = (uint8_t)cmd;
+        gen_poll_cmds(s, trk);
+    } else {
+        s->gen_cmd[trk] = (uint8_t)cmd;
+    }
+}
+
+/* Bake (Freeze) a track's active generative groove + timbre locks into an editable pattern & MOD/lock lanes. */
+int seq_gen_bake(seq_t *s, int trk, int pat)
+{
+    if (trk < 0 || trk >= NTRK || pat < 0 || pat >= NPATT)
+        return 0;
+    gen_trk_t *g = &s->P->gen.trk[trk];
+    if (g->mode == GEN_OFF)
+        return 0;
+    tpat_t *tp = &s->P->pat[trk][pat];
+    int len = pat_len(tp);
+    if (len < 16)
+        len = 16;
+    tp->len = (uint8_t)len;
+    if (g->mode == GEN_TURING && (!s->gen[trk].inited || s->gen[trk].inited_seed != g->seed))
+        gen_turing_seed(s, trk, g->seed);
+
+    /* Allocate timbre lock lanes if Timbre Gen is active */
+    uint16_t tparams[4];
+    int nt = g->tamt ? gen_timbre_params(s, trk, tparams) : 0;
+    int tlanes[4] = {-1, -1, -1, -1};
+    for (int i = 0; i < nt; i++) {
+        tlanes[i] = lane_alloc(s->P->lane, trk, pat, tparams[i]);
+        if (tlanes[i] >= 0)
+            for (int k = 0; k < NSTEP; k++)
+                s->P->lane[tlanes[i]].val[k] = LOCK_NONE;
+    }
+
+    uint8_t saved_last = s->gen[trk].last_note;
+    uint8_t saved_tval = s->gen[trk].last_tval;
+    int smooth_v = 64;
+    s->gen[trk].last_note = 0;
+    for (int step = 0; step < len; step++) {
+        gen_out_t out;
+        step_t *st = &tp->st[step];
+        for (int j = 0; j < SN; j++)
+            st->note[j] = 0;
+        st->vel = 100;
+        st->len = 0;
+        st->nudge = 0;
+        st->comp = st->cval = st->cond = st->comp2 = st->cval2 = 0;
+
+        gen_eval_step(s, trk, step, step >> 4, 0, &out);
+        if (is_drum(s, trk)) {
+            if (out.kit_m) {
+                kit_set(st, out.kit_m);
+                st->vel = out.vel;
+                st->len = (uint8_t)step_len_code(out.gate_q);
+            }
+        } else if (out.nnote) {
+            step_set_notes(st, out.note, out.nnote, out.vel);
+            st->len = (uint8_t)step_len_code(out.gate_q);
+            if (out.glide) {
+                st->comp = SC_PORTAMENTO;
+                st->cval = 3;
+            }
+            s->gen[trk].last_note = out.note[0];
+        }
+        /* Bake Timbre Gen values into parameter lock lanes */
+        if (nt > 0) {
+            int tv = out.timbre_v;
+            if (g->trate == GM_SMOOTH) {
+                smooth_v = (smooth_v * 3 + tv) >> 2;
+                tv = smooth_v;
+            }
+            int write_lock = (g->trate == GM_SMOOTH) ||
+                             (g->trate == GM_BAR && (step & 15) == 0) ||
+                             (g->trate == GM_ACCENT && out.vel >= 100 && (out.nnote || out.kit_m)) ||
+                             (g->trate == GM_STEP && (out.nnote || out.kit_m));
+            if (write_lock) {
+                for (int i = 0; i < nt; i++)
+                    if (tlanes[i] >= 0)
+                        s->P->lane[tlanes[i]].val[step] = (uint8_t)gen_timbre_calc(s, trk, tparams[i], tv, g->tamt);
+            }
+        }
+    }
+    s->gen[trk].last_note = saved_last;
+    s->gen[trk].last_tval = saved_tval;
+    g->mode = GEN_OFF;
+    return 1;
+}
+
+void seq_gen_preview(seq_t *s, int trk, int bar_i, seq_gen_prev_t *out)
+{
+    int i, smooth_v = 64;
+    if (!out)
+        return;
+    out->gate = 0;
+    for (i = 0; i < 16; i++)
+        out->pitch[i] = 0, out->vel[i] = 0, out->timbre[i] = 64;
+    if (!s || !s->P || trk < 0 || trk >= NTRK)
+        return;
+    const gen_trk_t *g = &s->P->gen.trk[trk];
+    if (g->mode == GEN_OFF)
+        return;
+    if (g->mode == GEN_TURING) {
+        int len = gen_clampi(g->p1, 2, 16);
+        uint16_t sg = s->gen[trk].inited && s->gen[trk].inited_seed == g->seed ? s->gen[trk].sr_gate : 0u;
+        for (i = 0; i < len; i++) {
+            int on, pv;
+            if (s->gen[trk].inited && s->gen[trk].inited_seed == g->seed) {
+                on = (int)((sg >> i) & 1u);
+                pv = s->gen[trk].sr_pitch[i];
+            } else {
+                uint32_t h = st_hash(((uint32_t)g->seed + 1u) * 0x9E3779B9u ^ (uint32_t)i * 0x85EBCA6Bu);
+                on = (h & 15u) < 10u;
+                pv = (int)((h >> 8) & 127u);
+            }
+            if (on)
+                out->gate |= (uint16_t)(1u << i);
+            out->pitch[i] = (uint8_t)pv;
+            out->vel[i] = (uint8_t)(on ? 72 + ((pv * (int)g->accent) >> 8) : 0);
+            out->timbre[i] = (uint8_t)pv;
+        }
+        return;
+    }
+    for (i = 0; i < 16; i++) {
+        gen_out_t go;
+        int tv;
+        gen_eval_step(s, trk, i, bar_i, 0, &go);
+        if (go.nnote || go.kit_m) {
+            out->gate |= (uint16_t)(1u << i);
+            if (go.nnote)
+                out->pitch[i] = (uint8_t)gen_clampi(((int)go.note[0] - 36) * 2, 12, 127);
+            else {
+                int lo = 0;
+                while (lo < 15 && !((go.kit_m >> lo) & 1u))
+                    lo++;
+                out->pitch[i] = (uint8_t)gen_clampi(28 + lo * 12, 24, 120);
+            }
+            out->vel[i] = go.vel;
+        }
+        tv = go.timbre_v;
+        if (g->trate == GM_SMOOTH) {
+            smooth_v = (smooth_v * 3 + tv) >> 2;
+            tv = smooth_v;
+        }
+        out->timbre[i] = (uint8_t)gen_clampi(64 + (((tv - 64) * (int)(g->tamt ? g->tamt : 64)) >> 7), 0, 127);
+    }
+}
+
+void seq_gen_chord_name(const seq_t *s, char *out)
+{
+    static const char *const NOTE_N[12] = {"C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"};
+    uint8_t ch[SN];
+    int n = gen_chord_tones(s, ch);
+    int root = ch[0] % 12;
+    const char *rn = NOTE_N[root];
+    char *q = out;
+    while (*rn)
+        *q++ = *rn++;
+    if (n >= 3) {
+        int i3 = (ch[1] - ch[0] + 120) % 12;
+        int i5 = (ch[2] - ch[0] + 120) % 12;
+        int i7 = n >= 4 ? (ch[3] - ch[0] + 120) % 12 : 0;
+        const char *suf = "";
+        if (i3 == 3 && i5 == 6) suf = "dim";
+        else if (i3 == 2) suf = "sus2";
+        else if (i3 == 5) suf = "sus4";
+        else if (i3 == 3) suf = (i7 == 10) ? "m7" : (i7 == 11) ? "mM7" : "m";
+        else if (i3 == 4) suf = (i7 == 11) ? "maj7" : (i7 == 10) ? "7" : "";
+        while (*suf)
+            *q++ = *suf++;
+    }
+    *q = 0;
 }

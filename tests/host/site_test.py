@@ -18,7 +18,16 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "base" / "tools"))
 import fm1_backup  # fm1-base's backup file format
 
-SECTIONS = ("emu", "manual", "install", "backup", "mirror", "samples", "project")
+SECTIONS = (
+    "emu",
+    "manual",
+    "install",
+    "samples",
+    "presets",
+    "project",
+    "backup",
+    "export",
+)
 EMU_FILES = (
     "index.html",
     "app.wasm",
@@ -32,8 +41,9 @@ EMU_FILES = (
     "presets.js",
     "presets.json",
 )
-# a project's first part in each of the three slots (APP_BACKUP_OBJS: the presets, then 7 parts a slot)
+# a project's first part in each of the three slots (APP_BACKUP_OBJS: the kits, 7 parts a slot, then the 2 user preset parts)
 DEMO_PARTS = (2, 9, 16)
+BACKUP_PARTS = 24
 PROJ_MAGIC = 0x384D4F4C  # "LOM8", a project's first word
 # the format the firmware writes (app/app.h): the Backup page's card puts only this one on the FM-1
 _format = re.search(
@@ -42,6 +52,14 @@ _format = re.search(
 if not _format:
     raise SystemExit("site_test: app/app.h has no PROJ_FORMAT")
 PROJ_FORMAT = int(_format.group(1))
+# the container version the firmware writes and restores (app/app.h): another one is refused whole
+_container = re.search(
+    r"#define APP_BACKUP_VERSION (\d+)u",
+    (ROOT / "app" / "app.h").read_text(encoding="utf-8"),
+)
+if not _container:
+    raise SystemExit("site_test: app/app.h has no APP_BACKUP_VERSION")
+BACKUP_VERSION = int(_container.group(1))
 bad = 0
 
 
@@ -81,13 +99,14 @@ def dead_links(site):
 
 
 def image_problem(image):
-    """why a demo's file is not a backup this firmware restores whole (CRCs, magic, 22 parts, a project in each slot), or ''"""
+    """why a demo's file is not a backup this firmware restores whole (CRCs, magic, container version, 24 parts, a project in each slot), or ''"""
     try:
         _, objs = fm1_backup.parse(image)
     except fm1_backup.BackupError as e:
         return str(e)
-    if image[:4] != b"LM8B" or len(objs) != 22:
-        return f"magic {image[:4]!r} with {len(objs)} parts"
+    version = struct.unpack_from("<H", image, 4)[0]
+    if image[:4] != b"LM8B" or version != BACKUP_VERSION or len(objs) != BACKUP_PARTS:
+        return f"magic {image[:4]!r}, version {version}, {len(objs)} parts"
     empty = [o for o, d in objs if o in DEMO_PARTS and not d]
     return f"no project in parts {empty}" if empty else ""
 
@@ -105,11 +124,11 @@ def project_format(image):
     return fmt if magic == PROJ_MAGIC else None
 
 
-def demo_image(fmt):
-    """a backup whose first slot holds a project of format fmt"""
+def demo_image(fmt, count=BACKUP_PARTS, version=BACKUP_VERSION):
+    """a backup of count parts whose three slots each hold a project of format fmt"""
     settings = struct.pack("<II", PROJ_MAGIC, fmt) + bytes(56)
-    parts = [(o, settings if o == DEMO_PARTS[0] else b"") for o in range(1, 23)]
-    return fm1_backup.build(parts, magic=b"LM8B", version=1)
+    parts = [(o, settings if o in DEMO_PARTS else b"") for o in range(1, count + 1)]
+    return fm1_backup.build(parts, magic=b"LM8B", version=version)
 
 
 def make_site():
@@ -207,6 +226,14 @@ check(
     and image_problem(first[:-1])
     and image_problem(b""),
 )
+check(
+    "... nor is a well-formed one of the old layout (22 parts, container version 1) or of another version",
+    not image_problem(demo_image(PROJ_FORMAT))
+    and image_problem(demo_image(PROJ_FORMAT, count=22, version=1))
+    and image_problem(demo_image(PROJ_FORMAT, count=22))
+    and image_problem(demo_image(PROJ_FORMAT, version=1))
+    and image_problem(demo_image(PROJ_FORMAT, version=BACKUP_VERSION + 1)),
+)
 emu_page = (
     (site / "emu" / "index.html").read_text(encoding="utf-8")
     if (site / "emu" / "index.html").is_file()
@@ -244,7 +271,7 @@ check(
     demos and all(v == PROJ_FORMAT for v in formats.values()),
 )
 check(
-    "... and that check tells a format 22 project from an older one, a damaged backup and a file that is not one",
+    "... and that check tells a current-format project from an older one, a damaged backup and a file that is not one",
     project_format(demo_image(PROJ_FORMAT)) == PROJ_FORMAT
     and project_format(demo_image(15)) == 15
     and project_format(demo_image(PROJ_FORMAT)[:-1]) is None

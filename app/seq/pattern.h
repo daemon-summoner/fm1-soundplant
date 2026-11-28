@@ -127,12 +127,15 @@ static inline void pat_loop(const tpat_t *p, int *from, int *to)
  * project's hit settings (patterns_t hit[]) for each step; none (LOCK_NONE): the step's own cond and tricks. A sound
  * with its own plays by them alone; the step's sounds without their own play by the step's, together, as before */
 #define LANE_HIT0 0xFF10u
+/* a kit step's own pitch for sound k: lane LANE_TUNE0 + k (as LANE_TUNE; none: the step's LANE_TUNE), only where a
+ * sound of a step has its own: the snare pitched down beside a clap that is not */
+#define LANE_TUNE0 0xFF20u
 #define LANE_POOL 0xFFFDu                     /* a random track's pattern: its pitch-class pool, val[0] | val[1] << 8
                                                * (12 bits), one lane for the whole pattern (seq.c rand_pool) */
-static inline int lane_is_step_note(unsigned param)   /* a lane of a step's notes (a kit's tunes, its sounds' velocities
-                                                       * and hit settings) */
+static inline int lane_is_step_note(unsigned param)   /* a lane of a step's notes (a kit's tunes, its sounds' velocities,
+                                                       * hit settings and tunes) */
 {
-    return param == LANE_TUNE || (param >= LANE_VEL0 && param < LANE_VEL0 + 32u);
+    return param == LANE_TUNE || (param >= LANE_VEL0 && param < LANE_TUNE0 + NDRUM);
 }
 static inline int lane_is_hit(unsigned param) { return param >= LANE_HIT0 && param < LANE_HIT0 + NDRUM; }
 static inline int lane_is_pool(unsigned param) { return param == LANE_POOL; }
@@ -208,6 +211,90 @@ typedef struct {
 #define NHIT 48
 static inline int hit_plain(const hit_t *h) { return !h->cond && !h->comp && !h->comp2; }
 
+/* the MOD track (format 32): an aux track of automation lanes beside COND and THROW, after WEAVE on the screen. It
+ * is none of NALLTRK (no sound, no par[]): AUX_MOD is its number in proj.trk_sel only, MOD_BIT its mute's bit (the
+ * scene's mute, the sequencer's). Its 8 patterns are a length and a scale each (a step a sixteenth .. a bar: TS_1 ..
+ * TS_16); a scene picks one or none (patterns_t scene_mod: 0 none, "-"; 1..8). Its lanes are the pool's (lane_t): trk
+ * LANE_MOD + the target's track (0..NALLTRK-1, or MODT_MST: the master's values, fx.h MS_*), pat the MOD pattern |
+ * its shape (LANE_GLIDE: it moves to the next value, LANE_SHAPE how; else a step lane), param the target's TP_* (or MS_*), val[] a value a step
+ * (LOCK_NONE none). Up to NMODL lanes a pattern, in the pool's order. seq.c plays them (mod_*) */
+#define AUX_MOD NALLTRK
+#define MOD_BIT NSEQT
+#define LANE_MOD 0x40u
+#define MODT_MST NALLTRK
+#define LANE_GLIDE 0x80u
+#define LANE_SHAPE 0x30u              /* a moving lane's shape (LANE_GLIDE set): LS_LINEAR + its two bits (a lane saved
+                                       * before shapes: linear, its glide) */
+enum { LS_STEP, LS_LINEAR, LS_EASE_IN, LS_EASE_OUT, LS_SMOOTH, NLS };   /* a MOD lane's shape between its values */
+#define NMODL 8
+typedef struct {
+    uint8_t len;                      /* steps 1..64 */
+    uint8_t scale;                    /* TS_1 .. TS_16 */
+} modpat_t;
+static inline int lane_is_mod(const lane_t *l) { return l->trk >= LANE_MOD && l->trk <= LANE_MOD + MODT_MST; }
+static inline int lane_mod_tgt(const lane_t *l) { return l->trk - (int)LANE_MOD; }   /* its target's track (MODT_MST) */
+static inline int lane_mod_pat(const lane_t *l) { return l->pat & 7; }
+static inline int lane_glide(const lane_t *l) { return (l->pat & LANE_GLIDE) != 0; }   /* (any shape but step) */
+static inline int lane_shape(const lane_t *l) { return lane_glide(l) ? LS_LINEAR + ((l->pat & LANE_SHAPE) >> 4) : LS_STEP; }
+/* a shape over x 0..1 (its share of the way from one value to the next): ease in x^2, ease out 1 - (1 - x)^2, smooth
+ * x^2 (3 - 2x), linear x */
+static inline float lane_curve(int sh, float x)
+{
+    return sh == LS_EASE_IN ? x * x : sh == LS_EASE_OUT ? x * (2.0f - x) : sh == LS_SMOOTH ? x * x * (3.0f - 2.0f * x) : x;
+}
+static inline uint8_t lane_shape_bits(int sh)  /* a shape's bits in pat */
+{
+    return sh <= LS_STEP || sh >= NLS ? 0u : (uint8_t)(LANE_GLIDE | (unsigned)(sh - LS_LINEAR) << 4);
+}
+
+/* Per-track multi-mode generative music engine + global Garden Perform Desk (format 37; appended to patterns_t so
+ * older stores load cleanly by prefix and default to GEN_OFF). */
+enum { GEN_OFF, GEN_SEED, GEN_TURING, GEN_EUCLID, GEN_CONTOUR, NGEN_MODE };
+enum { GR_KICK, GR_PERC, GR_BASS, GR_CHORD, GR_ARP, GR_LEAD, GR_PAD, NGEN_ROLE };
+enum { GP_AAAB, GP_ABAC, GP_CALL, GP_LINEAR, NGEN_PHRASE };
+enum { GC_RISE, GC_FALL, GC_ARCH, GC_PEND, GC_STAB, GC_CALL, NGEN_CONTOUR };
+enum { GT_OFF, GT_CUT, GT_DECAY, GT_TIMBRE, GT_SHAPER, GT_PAN, GT_ALL, NGEN_TIMBRE };
+enum { GM_STEP, GM_SMOOTH, GM_BAR, GM_ACCENT, NGEN_MOTION };
+enum { HP_MANUAL, HP_POP, HP_MINOR, HP_DORIAN, HP_NEOSOUL, HP_LYDIAN, HP_ACID, HP_AMBIENT, HP_JAZZ, NPROG };
+enum { GCMD_NONE, GCMD_RESEED, GCMD_ANCHOR, GCMD_SNAPBACK, GCMD_REINIT };
+
+extern const char *const GEN_MODE_N[NGEN_MODE];
+extern const char *const GEN_ROLE_N[NGEN_ROLE];
+extern const char *const GEN_PHRASE_N[NGEN_PHRASE];
+extern const char *const GEN_CONTOUR_N[NGEN_CONTOUR];
+extern const char *const GEN_TIMBRE_N[NGEN_TIMBRE];
+extern const char *const GEN_MOTION_N[NGEN_MOTION];
+extern const char *const GEN_PROG_N[NPROG];
+extern const char *const GEN_PRATE_N[4];
+
+typedef struct {
+    uint8_t mode;                     /* GEN_* */
+    uint8_t p1;                       /* Seed: role; Turing: len (2..32); Euclid: hits (0..32); Contour: shape */
+    uint8_t p2;                       /* Seed: density (0..100); Turing: mutate (0..127, 64=lock); Euclid: steps (1..32); Contour: density */
+    uint8_t p3;                       /* Seed: phrase; Turing: range (1..3); Euclid: rotate (0..31); Contour: gravity (0..100) */
+    uint8_t p4;                       /* Seed: unused(seed used); Turing: gravity (0..100); Euclid: drift (0..3); Contour: syncop (0..100) */
+    uint8_t seed;                     /* 0..127 musical seed */
+    uint8_t timbre;                   /* GT_* live timbre lock overlay */
+    uint8_t tamt;                     /* 0..127 timbre lock depth */
+    uint8_t trate;                    /* GM_* timbre lock motion */
+    uint8_t accent;                   /* 0..127 velocity dynamics & humanize */
+    uint8_t oct;                      /* 0..4 (-2..+2 oct, default 2) */
+    uint8_t rsv[5];
+} gen_trk_t;                          /* 16 bytes */
+
+typedef struct {
+    gen_trk_t trk[NTRK];              /* 128 bytes */
+    uint8_t energy;                   /* Garden Macro 1: 0..127 (64 = neutral) */
+    uint8_t evolve;                   /* Garden Macro 2: 0..127 (0 = freeze, 64 = normal) */
+    uint8_t prog;                     /* Garden Macro 3: HP_* Auto-Progression Conductor */
+    uint8_t bloom;                    /* Garden Macro 4: 0..127 live tension/release macro */
+    uint8_t prog_rate;                /* 0=1 bar, 1=2 bars, 2=4 bars, 3=8 bars */
+    uint8_t rsv[11];
+} gen_store_t;                        /* 144 bytes */
+
+void gen_store_init(gen_store_t *g);
+void gen_trk_defaults(gen_trk_t *g, int trk, int mode);
+
 /* the whole pattern store: the project's (in the pool) */
 typedef struct {
     tpat_t pat[NSEQT][NPATT];
@@ -216,7 +303,20 @@ typedef struct {
     scene_t scene[NSCENE];
     song_t song;
     hit_t hit[NHIT];                  /* the kits' hit settings (format 18 on; an older store: none) */
+    modpat_t mod[NPATT];              /* the MOD track's patterns (format 32 on; an older store: empty, 16 steps) */
+    uint8_t scene_mod[NSCENE];        /* each scene's MOD pattern + 1, 0 none ("-": a new scene's) */
+    gen_store_t gen;                  /* per-track generative suite + Garden Perform Desk (format 37 on) */
 } patterns_t;
+void modpats_init(patterns_t *P);     /* the MOD track empty: 16 steps a sixteenth, no scene playing one */
+/* a MOD pattern's lanes (up to NMODL, in the pool's order): their indexes into out, the count */
+int mod_lanes(const lane_t *L, int pat, uint8_t *out);
+int mod_lane_find(const lane_t *L, int pat, int tgt, int param);   /* -1 none */
+/* a lane for target (tgt, param) on MOD pattern pat, of shape LS_*: -1 the pool full, -2 the pattern has NMODL already */
+int mod_lane_add(lane_t *L, int pat, int tgt, int param, int shape);
+/* MOD lane k to another target (its pattern, kind, steps and values kept: the caller clamps them), in its place: the
+ * interrupt sees the slot go and come back as a new generation (the old target let go, as a lane removed). -1: its
+ * pattern already has a lane on that target */
+int mod_lane_retarget(lane_t *L, int k, int tgt, int param);
 
 void pattern_init(tpat_t *p);         /* empty, 16 steps, scale 1, no groove, note length half a step */
 void patterns_init(patterns_t *P);    /* everything empty, scene 1 used with pattern 1 on every track */
@@ -228,6 +328,7 @@ int lane_count(const lane_t *L);
 int step_has_lock(const lane_t *L, int trk, int pat, int step);
 void step_clear_locks(lane_t *L, int trk, int pat, int step);
 int step_tune(const lane_t *L, int trk, int pat, int step);       /* a drum step's note: semitones, 0 = none */
+int step_tune_own(const lane_t *L, int trk, int pat, int step, int sound);   /* sound's own: TUNE_0-based, LOCK_NONE none */
 int step_vel(const lane_t *L, int trk, int pat, int step, int sound);   /* a kit step's sound's own velocity, 0 = none */
 /* a kit step's sound (0..10)'s own hit settings, 0 = none (it plays by the step's) */
 const hit_t *step_hit(const patterns_t *P, int trk, int pat, int step, int sound);

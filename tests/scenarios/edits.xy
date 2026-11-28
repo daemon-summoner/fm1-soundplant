@@ -259,6 +259,27 @@ wait 40
 expect kvel1.1.1.2 50
 expect kvel1.1.1.1 0
 expect note 1 1 1 1
+# and their pitch: KNOB 4 turns the snare's own, the kick stays (fm1-soundplant#43); back to the step's: no lane of its own
+key w0 down
+turn K4 -5
+key w0 up
+wait 40
+expect ktune1.1.1.2 -5
+expect ktune1.1.1.1 0
+key w0 down
+turn K4 5
+key w0 up
+wait 40
+expect ktune1.1.1.2 0
+# the kick alone on step 2: KNOB 4 turns the step's
+hits 1 1 1 xx..............
+tapkey b0
+key w1 down
+turn K4 3
+key w1 up
+wait 40
+expect ktune1.1.2.1 3
+expect ktune1.1.1.1 0
 # SEQ held on Steps: OCT moves the pattern an octave (not the bar), PRESETS the track's sound (not its pattern)
 projnew
 turn ALGO 1
@@ -292,7 +313,7 @@ expect par1.51 0
 tap HOME
 # two kits: T1's hat muted in the scene, T2's kit (the second) keeps its own
 projnew
-param 2 0 8
+param 2 0 1
 wait 40
 tap SEQ
 tap HOME
@@ -349,7 +370,7 @@ expect lane 2 1 res 0
 # the shared LFO on a kit: a square a bar on T1's hat (white key 3) volume, from PLAY; off, the hat's own value back
 projnew
 tap GLO
-turn SELECT 4
+turn SELECT 7
 expect page LFO
 turn K1 5
 turn K3 63
@@ -375,15 +396,15 @@ tap SEL
 wait 40
 shot load_open.png
 tap HOME
-# the sample engine's Loop page: there in loop mode, second (after Engine), its two knobs
+# Flora's Osc 2 page: second (after Engine), knob 2 sets tune (x1)
 projnew
-param 2 0 6
-param 2 e4 1
-param 2 x1 0
+param 2 0 0
+param 2 o2wave 1
+param 2 x1 64
 turn ALGO 1
 tap EDIT
 turn SELECT 1
-expect page Loop
-turn K1 10
-expect par2.x1 10
+expect page Osc_2
+turn K2 10
+expect par2.x1 74
 tap EDIT

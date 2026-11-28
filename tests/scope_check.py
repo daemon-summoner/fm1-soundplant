@@ -9,9 +9,9 @@ from glob import glob
 
 from PIL import Image, ImageChops
 
-PLOT = (20, 40, 220, 116)            # inside the EQ plot (app/pages.c draw_master: x 16..224, y 12..96 below the 24 px header)
+PLOT = (20, 40, 220, 116)            # the EQ plot (x 16..166) and CLIP's column (186..216): app/pages.c draw_master, y 12..96 below the header
 MIN_MOVING = 4                       # smooth and playing: at least this many frame pairs differ in the plot (a kick every
-MIN_PIXELS = 12                      # half second, then its tail is too quiet to draw) by at least this many pixels
+MIN_PIXELS = 12                      # quarter second, then its tail is too quiet to draw) by at least this many pixels
 
 
 def pairs(d, name, want):

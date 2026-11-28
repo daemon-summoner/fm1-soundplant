@@ -28,6 +28,9 @@ BLURB = {
     "sample": "Plays a sample from the bank at the pitch of the note: piano, bass, strings, brass, flute, hits.",
     "slice": "Cuts a loop into slices and plays one slice per note: the four breaks.",
     "acid": "A bass line machine after the TB-303.",
+    "tulle": "Plays a sample as a cloud of grains: pads, drones, frozen moments and smeared textures.",
+    "lace": "A resonator of twelve tuned modes: mallets, bells, singing bowls, plucked and bowed strings, glass and gongs.",
+    "tartan": "Chordism as an engine: each key plays a four-voice chord, for stabs, pads and keys.",
 }
 MODE_NOTE = {"poly": "", "mono": " (mono)", "legato": " (legato)"}
 
@@ -39,7 +42,7 @@ def compiled_table():
             f"make_presets: {TABLE.relative_to(ROOT)} is missing (build the firmware first: ./build.sh --web)"
         )
     return re.findall(
-        r'^    \{"([^"]*)", \{\[TP_ENGINE\] = EG_(\w+),',
+        r'^    \{"([^"]*)", EG_(\w+), RL_\w+, \d+\},',
         TABLE.read_text(),
         re.MULTILINE,
     )

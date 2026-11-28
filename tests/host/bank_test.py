@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""The user bank's builder (tools/sampleio.py user_bank, tools/soundplant_samples.py build): the layout over the three
+"""The user bank's builder (tools/sampleio.py user_bank, tools/soundplant_samples.py build): the layout over the two
 windows (each sample's checkpoints in one window, its ADPCM read back across a seam exactly as encoded), the rates
 (each sample's own, auto choosing the highest that fits), the bounds (a bank larger than the windows refused, 33
 samples refused), and an update record's mark kept out of the extra windows.
@@ -60,7 +60,7 @@ def window_end(v):
 
 # ---- a bank over the windows: the first sample long enough to run into the second window
 rate = 22050
-a = tone(210000, 440, rate)  # 109 KB: past the first window's 106 KB of data
+a = tone(210000, 440, rate)  # 109 KB: past the first window's 70 KB of data
 b = tone(30000, 220, 16000)
 c = tone(5000, 880, 11025)
 img = sio.user_bank(
@@ -72,11 +72,11 @@ img = sio.user_bank(
 )
 h, es = entries(img)
 check(
-    "header: magic, version 3, 3 samples, made for 180 KB, CRC of the data",
+    "header: magic, version 3, 3 samples, made for 164 KB, CRC of the data",
     h["magic"] == sio.BANK_MAGIC
     and h["ver"] == 3
     and h["cnt"] == 3
-    and h["size"] == sio.BANK_SIZE == 184320
+    and h["size"] == sio.BANK_SIZE == 167936
     and h["len"] == len(img) - sio.BANK_HDR
     and h["crc"] == (__import__("zlib").crc32(img[sio.BANK_HDR :]) & 0xFFFFFFFF),
 )
@@ -116,11 +116,10 @@ check(
     part1 + part2 == adp,
 )
 check(
-    "the flash offsets: virtual 0 at 0xCA000, the second window at 0xE5000, the third at 0x93000",
+    "the flash offsets: virtual 0 at 0xCA000, the second window at 0xE5000, the bank's end at 0xFBFFF",
     sio.flash_of(0) == 0xCA000
     and sio.flash_of(sio.region_starts()[1]) == 0xE5000
-    and sio.flash_of(sio.region_starts()[2]) == 0x93000
-    and sio.flash_of(sio.BANK_SIZE - 1) == 0x96FFF,
+    and sio.flash_of(sio.BANK_SIZE - 1) == 0xFBFFF,
 )
 dec = sio.ima_decode(img[e0["adp"] : e0["adp"] + nb], 2000)
 check("its decode is the encoder's own state", dec == sio.ima_decode(adp, 2000))
@@ -179,8 +178,8 @@ check(
 )
 secs = {r: sio.BANK_MAX_DATA / sio.bytes_per_second(r) for r in sio.RATES}
 check(
-    "in all: 31.1 s at 11025, 21.4 at 16000, 15.6 at 22050, 10.7 at 32000",
-    [round(secs[r], 1) for r in sio.RATES] == [31.1, 21.4, 15.6, 10.7],
+    "in all: 28.3 s at 11025, 19.5 at 16000, 14.2 at 22050, 9.8 at 32000",
+    [round(secs[r], 1) for r in sio.RATES] == [28.3, 19.5, 14.2, 9.8],
 )
 
 # ---- an update record's mark ("AT" at 0xF06 of a sector of an extra window) kept out: make the layout see one
@@ -238,20 +237,20 @@ with tempfile.TemporaryDirectory() as d:
         abs(es[0]["n"] - 32000) < 40 and abs(es[1]["n"] - 33075) < 40,
     )
     big = [
-        wav(f"l{i}.wav", 5.0) for i in range(4)
-    ]  # 20 s: too long at 22050 (15.6 s), fits at 16000 (21.4)
+        wav(f"l{i}.wav", 4.0) for i in range(4)
+    ]  # 16 s: too long at 22050 (14.2 s), fits at 16000 (19.5)
     img = ls.build(big, quiet=True, factory=False)
     check(
-        "auto: 20 s of sound at 16000 Hz (not 22050)",
+        "auto: 16 s of sound at 16000 Hz (not 22050)",
         {e["rate"] for e in entries(img)[1]} == {16000},
     )
     img = ls.build(big[:2], rate=11025, quiet=True, factory=False)
     check("--rate 11025 for all", {e["rate"] for e in entries(img)[1]} == {11025})
     try:
         ls.build(big * 2, quiet=True, factory=False)
-        check("40 s is refused, even at 11025 Hz", False)
+        check("32 s is refused, even at 11025 Hz", False)
     except ValueError as e:
-        check("40 s is refused, even at 11025 Hz", str(e).startswith("too long"))
+        check("32 s is refused, even at 11025 Hz", str(e).startswith("too long"))
     img = ls.build(small, quiet=True, factory=False)
     fr = list(ls.frames(img))
     pages = [f for f in fr if f[0] == 12]

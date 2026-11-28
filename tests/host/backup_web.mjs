@@ -15,6 +15,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { FakeFM1 as Fake } from "./fake_fm1.mjs";
 
 const PY = process.argv[2] || process.env.PYTHON || "python3";
 const strip = (src) => src.replace(/^export\s+/gm, "").replace(/^import .*?;\n/gm, "");
@@ -23,63 +24,12 @@ const [EX] = new Function(code)();
 const L = new Function(strip(readFileSync("app/web/samples/soundplant_samples.js", "utf8")) +
   "\nreturn { BANK_HDR, BANK_SIZE, BANK_MAGIC, REGIONS, userBank, pack7, unpack7, crc32, parseHeader };")();
 
+class FakeFM1 extends Fake { constructor(img, opts) { super(L, img, opts); } }
+
 let bad = 0;
 const check = (what, ok) => { console.log(`  ${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) bad++; };
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 const err = async (p) => { try { await p; return null; } catch (e) { return e; } };
-
-// a simulated FM-1: the bank's 180 KB (virtual offsets), the commands as samples.c answers them
-class FakeFM1 {
-  constructor(img, { drop = [], late = [], rc = {} } = {}) {
-    this.bank = new Uint8Array(L.BANK_SIZE).fill(0xFF);
-    if (img) this.bank.set(img);
-    this.q = []; this.n = 0; this.drop = drop; this.late = late; this.rc = rc; this.open = false; this.hdr = null;
-    this.writes = 0; this.lost = false;
-  }
-  count() { const h = L.parseHeader(this.bank.subarray(0, L.BANK_HDR)); return h ? h.count : 0; }
-  send(bytes) {
-    const cmd = bytes[4], a = bytes.slice(5, -1), k = this.n++;
-    const r = this.answer(cmd, a);
-    if (!r) return true;
-    const msg = [0xF0, 0x7D, 0x46, 0x4C, cmd, ...r, 0xF7];
-    if (this.drop.includes(k)) return true;                     // the answer lost on the way
-    if (this.late.includes(k)) { this.held = msg; return true; } // ... or late: it comes after the next request's
-    this.q.push(msg);
-    if (this.held && !this.late.includes(k)) { this.q.unshift(this.held); this.held = null; }
-    return true;
-  }
-  answer(cmd, a) {
-    const off = (i) => a[i] | a[i + 1] << 7 | a[i + 2] << 14;
-    if (cmd === 15) return [2, 0, 0, 0, 0, this.count(), 0, 0];
-    if (cmd === 17) {
-      const o = off(1), n = a[4] | a[5] << 7;
-      if (this.open) return [0, ...a.slice(1, 4), 4];
-      return [0, ...a.slice(1, 4), 0, ...L.pack7(this.bank.subarray(o, o + n))];
-    }
-    if (cmd === 11) { this.open = true; this.hdr = new Uint8Array(L.BANK_HDR); this.bank.fill(0xFF, 0, 4096); return [0, this.rc[11] || 0]; }
-    if (cmd === 12) {
-      const o = off(1), d = L.unpack7(a.slice(4));
-      if (!this.open) return [0, ...a.slice(1, 4), 4];
-      this.bank.set(d.subarray(0, 256), o); this.writes++;
-      return [0, ...a.slice(1, 4), this.rc[12] || 0];
-    }
-    if (cmd === 16) { this.hdr.set(L.unpack7(a.slice(2)).subarray(0, 320), a[1] * 320); return [0, a[1], 0]; }
-    if (cmd === 13) {
-      const h = L.parseHeader(this.hdr);
-      const ok = h && L.crc32(this.bank.subarray(L.BANK_HDR, L.BANK_HDR + h.dataLen)) === h.crc;
-      if (ok) this.bank.set(this.hdr.subarray(0, 1344));
-      this.open = false;
-      return [0, ok ? 0 : 6];
-    }
-    if (cmd === 14) { this.bank.fill(0xFF); return [0, 0]; }
-    return null;
-  }
-  async read(ms) {
-    if (!this.q.length) await new Promise((r) => setTimeout(r, Math.min(ms, 20)));
-    return this.q.shift() || null;
-  }
-  drain() { this.q.length = 0; }
-}
 
 // a bank of three samples, as the samples page builds it
 let seed = 7;
@@ -95,7 +45,7 @@ const page = readFileSync("base/web/backup/index.html", "utf8");
 const proto = /\/\/ --- backup protocol: begin[^\n]*\n([\s\S]*?)\/\/ --- backup protocol: end/.exec(page)[1];
 const PORTS_JS = readFileSync("base/web/fm1ports.js", "utf8").replace(/^export\s+/gm, "").replace(/^import .*?;\n/gm, "");
 const PB = new Function(`"use strict";\n${proto.replace(/\{\{[A-Z_]+\}\}/g, (k) => ({ "{{NAME}}": "SoundPlant", "{{ID}}": "FM-1_10", "{{MAGIC}}": "LM8B",
-  "{{BACKUP_VERSION}}": "1", "{{EXT}}": "soundplant", "{{PORTS_JS}}": PORTS_JS })[k] || k)}\nreturn PB;`)();
+  "{{BACKUP_VERSION}}": "2", "{{EXT}}": "soundplant", "{{PORTS_JS}}": PORTS_JS })[k] || k)}\nreturn PB;`)();
 
 console.log("backup page: the samples section");
 {
@@ -136,7 +86,7 @@ console.log("backup page: the samples section");
   check("   the FM-1 refuses a write: said", e && /write/.test(e.message));
 
   // 5. the page's file (fm1-base's join: the backup, then "LSMP", length, the bank, its CRC-32)
-  py(`import fm1_backup as B\nopen("${dir}/proj.bin","wb").write(B.build([(1, b"p" * 300), (2, b"")], magic=b"LM8B", version=1))`);
+  py(`import fm1_backup as B\nopen("${dir}/proj.bin","wb").write(B.build([(1, b"p" * 300), (2, b"")], magic=b"LM8B", version=2))`);
   const proj = Uint8Array.from(readFileSync(join(dir, "proj.bin")));
   const file = PB.join(proj, [{ tag: "LSMP", data: got }]);
   writeFileSync(join(dir, "both.soundplant"), file);
@@ -159,7 +109,7 @@ const u32 = (b, o) => (b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24) >
 // the container, written here apart from the codec's: head 16 bytes, records (id, length, CRC-32, payload), the file's CRC-32
 function build(payloads, flags = 0) {
   const out = new Uint8Array(16 + payloads.reduce((a, p) => a + 8 + p.length, 4));
-  out.set([0x4C, 0x4D, 0x38, 0x42, 1, 0, payloads.length, 0]);
+  out.set([0x4C, 0x4D, 0x38, 0x42, 2, 0, payloads.length, 0]);
   out.set(le32(flags), 8);
   out.set(le32(PB.crc32(out, 0, 12)), 12);
   let at = 16;
@@ -172,13 +122,15 @@ function build(payloads, flags = 0) {
   out.set(le32(PB.crc32(out, 0, at)), at);
   return out;
 }
-// a slot's seven objects: the settings (the project's magic and format 22), then six stream objects; n of them hold something
-const settings = (tag) => { const s = new Uint8Array(64).fill(tag); s.set(le32(0x384D4F4C), 0); s.set(le32(22), 4); return s; };
+// a slot's seven objects: the settings (the project's magic and format 37), then six stream objects; n of them hold something
+const settings = (tag) => { const s = new Uint8Array(64).fill(tag); s.set(le32(0x384D4F4C), 0); s.set(le32(37), 4); return s; };
 const stream = (k, tag) => Uint8Array.from([2, 0, 0, 0, k, tag, 7, 7]);
 const slot = (tag, n = 7) => Array.from({ length: 7 }, (_, k) => k >= n ? new Uint8Array(0) : k === 0 ? settings(tag) : stream(k, tag));
 const none = () => Array.from({ length: 7 }, () => new Uint8Array(0));
 const PRESETS = Uint8Array.from({ length: 40 }, (_, i) => 200 + i);
-const imageOf = (slots, flags = 0) => build([PRESETS, ...slots.flat()], flags);
+// the user presets' two objects close the image (OBJ_UP0, OBJ_UP1): the first holds data, a flash sector of the pool's 20; the second is empty
+const USER_PRESETS = [Uint8Array.from({ length: 24 }, (_, i) => 100 + i), new Uint8Array(0)];
+const imageOf = (slots, flags = 0) => build([PRESETS, ...slots.flat(), ...USER_PRESETS], flags);
 const emptyTwo = () => imageOf([slot(9, 3), none(), none()]);
 
 const DIR = "../emu/demos/", CATALOG = DIR + "demos.json";
@@ -477,7 +429,17 @@ for (const [what, fix, re] of [
   r.tick(0);
   await r.click("demoGo");
   check("   a song that does not fit the FM-1's 20 flash sectors (7 + 7 + 7): MEMORY FULL before anything is sent, not half a restore",
-        r.isErr() && /^MEMORY FULL: the three slots would take 21 flash sectors and the FM-1 has 20 for them\. Choose fewer songs\./.test(r.said()) &&
+        r.isErr() && /^MEMORY FULL: the three slots and the user presets would take 22 flash sectors and the FM-1 has 20 for them\. Choose fewer songs\./.test(r.said()) &&
+        r.el("demoAsk").hidden && r.dev.restores === 0 && rested(r, before));
+}
+{
+  const r = rig(imageOf([slot(9, 7), slot(8, 6), none()]));
+  const before = Uint8Array.from(r.dev.image);
+  await r.click("demoShow");
+  r.tick(0);
+  await r.click("demoGo");
+  check("   the user presets' object is a sector of the pool: 7 + 6 + 7 slot sectors fit 20, with it they are 21 and the song is refused",
+        r.isErr() && /^MEMORY FULL: the three slots and the user presets would take 21 flash sectors and the FM-1 has 20 for them\. Choose fewer songs\./.test(r.said()) &&
         r.el("demoAsk").hidden && r.dev.restores === 0 && rested(r, before));
 }
 

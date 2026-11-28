@@ -51,7 +51,7 @@ knob 1 d9.k4 0
 knob 1 d9.volume 78
 knob 1 level 60
 # T2 acid squelch: the 303, ducked by the kick, resonant, the cutoff and resonance move with locks
-preset 2 squelch acid
+preset 2 acid_sqr flora
 param 2 oct 2
 knob 2 brain no
 knob 2 volume 127
@@ -63,7 +63,7 @@ knob 2 r 36
 knob 2 send1 22
 knob 2 send2 12
 # T3 bellows organ stab: the rave chord on the offbeats, into the echo
-preset 3 organ_stab bellows
+preset 3 organ flora
 param 3 oct 2
 knob 3 brain no
 knob 3 level 120
@@ -72,7 +72,7 @@ knob 3 pan 34
 knob 3 send1 46
 knob 3 send2 28
 # T4 voile vocal chop: the call of the chant, left of centre, in the echo and the room
-preset 4 vocal_chop voile
+preset 4 vocal_pad flora
 param 4 oct 2
 knob 4 brain no
 knob 4 level 127
@@ -82,7 +82,7 @@ knob 4 pan 40
 knob 4 send1 36
 knob 4 send2 34
 # T5 jacquard octave pad: the drone of the breakdown and the build, the low E that carries the final, the held E under the end
-preset 5 octave_pad jacquard
+preset 5 wt_drift flora
 param 5 oct 2
 knob 5 brain no
 knob 5 level 116
@@ -91,7 +91,7 @@ knob 5 r 64
 knob 5 pan 56
 knob 5 send2 52
 # T6 acid lead: the second 303, an octave up and right, a squelchy counter line
-preset 6 acid_lead acid
+preset 6 acid_lead flora
 param 6 oct 2
 knob 6 brain no
 knob 6 volume 127
@@ -103,7 +103,7 @@ knob 6 r 40
 knob 6 pan 84
 knob 6 send1 30
 # T7 rayon toy keys: ear candy, blips and arpeggios in the echo and the hall
-preset 7 toy_keys rayon
+preset 7 wurli flora
 param 7 oct 2
 knob 7 brain no
 knob 7 level 116
@@ -113,7 +113,7 @@ knob 7 pan 28
 knob 7 send1 44
 knob 7 send2 40
 # T8 voile vocal chop: the answer of the chant, right of centre
-preset 8 vocal_chop voile
+preset 8 vocal_pad flora
 param 8 oct 2
 knob 8 brain no
 knob 8 level 127

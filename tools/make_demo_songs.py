@@ -42,7 +42,8 @@ DEFAULT_OUT = ROOT / "app" / "builtin_songs.h"
 HOST = ROOT / "app" / "build" / "host" / "soundplant_host"
 
 # app/app.h: the backup image (base/device/backup.c), the store's objects, the slot's objects
-BACKUP_MAGIC, BACKUP_VERSION = 0x42384D4C, 1
+BACKUP_MAGIC = 0x42384D4C
+BACKUP_VERSION = int(re.search(r"#define\s+APP_BACKUP_VERSION\s+(\d+)u?", (ROOT / "app" / "app.h").read_text()).group(1))
 OBJ_PROJ0, PROJ_NOBJ, NPROJ = 2, 7, 3
 PROJ_MAGIC = 0x384D4F4C  # "LOM8"
 PROJ_STREAM = 2  # the format word of the packed objects (app/project.c)
@@ -244,7 +245,7 @@ def name_check(songs):
     for large in (False, True):
         lines = ["wait 300"] + (["large 1"] if large else []) + ["demo_pad"]
         lines += [f"demo_name {k} {s['name']}" for k, s in enumerate(songs, 1)]
-        lines += ["tap HOME", "tap SEL", "row LOAD PROJECT", "wait 40", f"turn ALGO {NPROJ}"]
+        lines += ["tap GLO", "tap SEL", "row LOAD PROJECT", "wait 40", f"turn ALGO {NPROJ}"]
         for k in range(1, len(songs) + 1):
             lines += [f"rowdemo {k}", "wait 100", "turn ALGO 1"]
         code, log = run_host(lines)

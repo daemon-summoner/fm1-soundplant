@@ -47,7 +47,11 @@
  *                                copy: a knob walk's value), liveT.P (the value a step lock holds now, -1 none), glidebars
  *                                (Setup's KNOB GLIDE), glides (the walks under way), tick (the sequencer's sixteenths), mst.NAME (a
  *                                master value, the mst command's names), pump (the
- *                                pump's duck now, tenths of a dB), the Garden's state (garden.h): gactN (plant N's activity,
+ *                                pump's duck now, tenths of a dB), modview (MOD VIEW shows), modcut / envdot (the
+ *                                Filter curve's cutoff and the Envelope dot as last drawn: x, -1 none), modticks (the
+ *                                knobs with MOD VIEW's tick, a bit each), roomT.Q / fxroomK / mstroom (track T's slot Q,
+ *                                FX K, Master FX has its memory in the effects' pool), the Garden's state (garden.h):
+ *                                gactN (plant N's activity,
  *                                0..255), gwiltN (0..255), gparts (petals in the air), gglitch (the glitch on now, GK_*), gsame
  *                                (1 if its state is as at the last gsame, which gives 0 the first time); and with more words:
  *                                step T VALUE, page NAME, comp T S VALUE (prints
@@ -96,6 +100,8 @@ static double work_k = 0.226;
 static uint64_t work_c2, work_ov, work_calls, work_t0, work_c20;
 static uint32_t work_blocks, work_over, work_over92, work_prof0[ENG_PROF_N];
 static double work_sum, work_worst, work_worst_s, work_s;
+static uint64_t work_subs, work_subs0, work_mst, work_prep, work_frames;     /* the stretches (sub-blocks) and, SOUNDPLANT_WORK=2, the
+                                                                 * master's and the stretches' set-up (ticks) */
 static FILE *work_log;
 static uint64_t work_skip;                                /* the simulator's own work inside the render (its MIDI log) */
 static uint64_t host_instr(void)                          /* instructions so far, the counting's own left out */
@@ -177,6 +183,11 @@ static int work_end(uint32_t n)                   /* the block's modelled load, 
                     100.0 * (double)drumline_host_cost[i][1] / ((double)n * 544.2));
         fputc('\n', work_log);
     }
+    work_frames += n;
+    work_subs += eng_prof[PR_SUBS] - work_subs0;
+    work_subs0 = eng_prof[PR_SUBS];
+    work_mst += eng_prof[PR_MST] - work_prof0[PR_MST];
+    work_prep += eng_prof[PR_PREP] - work_prof0[PR_PREP];
     for (unsigned i = 0; i < ENG_PROF_N; i++)
         work_prof0[i] = eng_prof[i];
     memset(drumline_host_cost, 0, sizeof drumline_host_cost);
@@ -190,6 +201,12 @@ static void work_print(void)
     printf("work: %u blocks, mean %.1f %%, worst %.1f %% at %.2f s, over 92 %%: %u, over 100 %%: %u (k %.3f ticks an "
            "instruction)\n", work_blocks, work_blocks ? work_sum / work_blocks : 0.0, work_worst, work_worst_s,
            work_over92, work_over, work_k);
+    if (work_blocks)                                  /* the stretches a block; the master and the set-up (SOUNDPLANT_WORK=2) */
+        printf("work: %.2f stretches a block%s", (double)work_subs / work_blocks, work_fine ? "" : "\n");
+    if (work_blocks && work_fine)
+        printf(", master %.1f %%, prep %.1f %% of a block\n", 100.0 * (double)work_mst / ((double)work_frames * 544.2),
+               100.0 * (double)work_prep / ((double)work_frames * 544.2));
+    work_subs = work_mst = work_prep = work_frames = 0;
     work_blocks = work_over = work_over92 = 0;
     work_sum = work_worst = work_s = 0.0;
 }
@@ -464,8 +481,13 @@ static void steps_print(int t, int p)
 static int isnum(const char *s);
 static int ieq(const char *a, const char *b);
 static int param_of(const char *s);
-static const char *const MN[NMS] = {"lo", "mid", "hi", "polish", "color", "camount", "ctone", "cmix", "perc", "mel",
-                                    "comp", "pump", "pumpby", "release", "accent", "level"};
+static void mod_target(const char *tw, const char *pw, int *tgt, int *param);
+static const char *const MN[NMS] = {"lo", "mid", "hi", "clip", "color", "camount", "ctone", "cmix", "perc", "mel",
+                                    "comp", "pump", "pumpby", "release", "accent", "level", "ck3", "cx1", "cx2",
+                                    "cx3", "cx4", "dfilt", "melf", "mfilt", "fres",   /* (color .. cmix, ck3 .. cx4:
+                                    * the slot, Master FX; dfilt .. fres: Master filter, the drums', the melodic
+                                    * group's, the mix's, their resonance) */
+                                    [MS_POLISH] = "polish"};
 /* fm1-base's expect, for SoundPlant's own state with one value */
 int app_expect(const char *what, int *got)
 {
@@ -473,24 +495,51 @@ int app_expect(const char *what, int *got)
         *got = seq.playing;
     else if (!strcmp(what, "scene"))
         *got = seq.scene + 1;
-    else if (!strcmp(what, "mute"))
+    else if (!strcmp(what, "mute"))                 /* the scene's note mutes (bit t-1 for track t) */
         *got = seq.mute;
     else if (!strcmp(what, "morph"))                /* the scene morph's percent (0 off) */
         *got = seq.morph & 0xFF;
     else if (!strcmp(what, "morphto"))              /* the scene it blends toward, from 1 (0 none) */
         *got = seq.morph ? (seq.morph >> 8) + 1 : 0;
+    else if (!strcmp(what, "amute") || !strcmp(what, "awet")) {   /* the engine's audio mutes (the Mix page's, a
+                                                     * solo's others): muted, wet only (bit t-1 for track t) */
+        *got = 0;
+        for (int t = 0; t < NTRK; t++)
+            *got |= (eng_amix[t] == (what[1] == 'm' ? AMIX_MUTE : AMIX_WET)) << t;
+    } else if (!strcmp(what, "solo"))               /* Mix: the tracks soloed (bit t-1) */
+        *got = ui.solo;
+    else if (!strncmp(what, "mixk", 4) && isnum(what + 4))   /* mixkT: kit T's keys muted at the mixer (bit k-1) */
+        *got = mix_keys((atoi(what + 4) - 1) & 7);
+    else if (!strncmp(what, "mix", 3) && isnum(what + 3))    /* mixT: track T's channel: 0 on, 1 muted, 2 wet only */
+        *got = proj.mixm[(atoi(what + 3) - 1) & 7];
     else if (!strncmp(what, "epar", 4) && strchr(what, '.')) {   /* eparT.P: the engine's own value of a parameter
                                                      * (with the locks and the shared LFO on a kit) */
         int t = atoi(what + 4) - 1, p = param_of(strchr(what, '.') + 1);
         if (t < 0 || t >= NALLTRK || p < 0 || p >= NTP)
             return 0;
         *got = epar[t][p];
-    } else if (!strncmp(what, "live", 4) && strchr(what, '.')) {   /* liveT.P: the value a step lock holds now, -1 none
-                                                     * (engine_live: a synth overlays its locks, epar keeps the base) */
-        int t = atoi(what + 4) - 1, p = param_of(strchr(what, '.') + 1);
-        if (t < 0 || t >= NALLTRK || p < 0 || p >= NTP)
-            return 0;
-        *got = engine_live(t, p);
+    } else if (!strcmp(what, "modview"))              /* MOD VIEW shows (Setup's on, the load under its guard) */
+        *got = mod_view();
+    else if (!strcmp(what, "modcut"))               /* the Filter page's curve: its cutoff's x as last drawn */
+        *got = mv_fc;
+    else if (!strcmp(what, "envdot"))               /* the Envelope page's dot: its x as last drawn, -1 none */
+        *got = mv_dot;
+    else if (!strcmp(what, "modticks")) {           /* the knobs with MOD VIEW's tick: a bit each */
+        knob_t k[4];
+        page_knobs(k);
+        *got = 0;
+        for (int i = 0; i < 4; i++)
+            *got |= (k[i].mod != 0) << i;
+    } else if (!strcmp(what, "modsel"))             /* the MOD page's lane picked, from 1 (0: none shown) */
+        *got = mod_lane_now() < 0 ? 0 : ui.mod_lane + 1;
+    else if (!strncmp(what, "knobnum", 7) && isnum(what + 7)) {   /* knobnumK: knob K's value as its bar shows it */
+        knob_t k[4];
+        page_knobs(k);
+        *got = k[(atoi(what + 7) - 1) & 3].num;
+    } else if (!strncmp(what, "knobtick", 8) && isnum(what + 8)) {   /* knobtickK: MOD VIEW's tick on knob K, 0 none */
+        knob_t k[4];
+        page_knobs(k);
+        *got = k[(atoi(what + 8) - 1) & 3].mod;
     } else if (!strcmp(what, "sendnotes"))            /* Setup's NOTES: MIDI notes out */
         *got = seq.send_notes;
     else if (!strcmp(what, "clock"))                /* Setup's CLOCK: SEQ_CLK_* (0 internal, 1 send, 2 receive) */
@@ -503,6 +552,25 @@ int app_expect(const char *what, int *got)
         if (sc < 0 || sc >= NSCENE || t < 0 || t >= NSEQT)
             return 0;
         *got = pats.scene[sc].pat[t] + 1;
+    } else if (!strcmp(what, "modpat"))             /* the MOD pattern playing, from 1 (0 none) */
+        *got = seq.mod_pat < NPATT ? seq.mod_pat + 1 : 0;
+    else if (!strcmp(what, "modpos"))               /* its step, from 1 */
+        *got = seq.mod_pos + 1;
+    else if (!strncmp(what, "smod", 4) && isnum(what + 4))   /* smodS: scene S's MOD pattern (0 none) */
+        *got = pats.scene_mod[(atoi(what + 4) - 1) & (NSCENE - 1)];
+    else if (!strncmp(what, "live", 4) && strchr(what, '.')) {   /* liveT.P: a lock's (or a MOD lane's) value on the
+                                                     * parameter now, -1 none */
+        int t = atoi(what + 4) - 1, p = param_of(strchr(what, '.') + 1);
+        if (t < 0 || t >= NALLTRK || p < 0 || p >= NTP)
+            return 0;
+        *got = engine_live(t, p);
+    } else if (!strncmp(what, "mlive.", 6)) {       /* mlive.NAME: a MOD lane's value on a master value now, -1 none */
+        int k;
+        for (k = 0; k < NMS && !ieq(what + 6, MN[k]); k++)
+            ;
+        if (k == NMS)
+            return 0;
+        *got = host_mst_live[k];
     } else if (!strcmp(what, "songlen"))            /* the song's slots */
         *got = pats.song.len;
     else if (!strncmp(what, "slotsc", 6))          /* slotscN: song slot N's scene, both from 1 */
@@ -519,13 +587,34 @@ int app_expect(const char *what, int *got)
         *got = (int)seq.step_tick;
     else if (!strcmp(what, "listopen"))             /* a SEL list up */
         *got = lst.open;
+    else if (!strncmp(what, "room", 4) && strchr(what, '.')) {   /* roomT.Q: track T's slot Q has its memory (from 1;
+                                                     * the effects' pool: synth_slot_wait) */
+        int t = atoi(what + 4) - 1, q = atoi(strchr(what, '.') + 1) - 1;
+        if (t < 0 || t >= NTRK || q < 0 || q > 1)
+            return 0;
+        *got = engine_slot_room(t, q);
+    } else if (!strncmp(what, "fxroom", 6))         /* fxroomK: FX K's (1, 2) memory holds its effect */
+        *got = engine_fx_room((atoi(what + 6) - 1) & 1);
+    else if (!strcmp(what, "mstroom"))              /* Master FX's memory holds its effect */
+        *got = engine_master_room();
     else if (!strcmp(what, "slot_reads"))           /* project_exists's reads of the flash so far */
         *got = (int)slot_reads;
+    else if (!strcmp(what, "projslot"))             /* the open project's slot, from 1 (0: none yet) */
+        *got = proj_slot < NPROJ ? proj_slot + 1 : 0;
+    else if (!strncmp(what, "pad", 3) && what[3] >= '1' && what[3] <= '9')   /* padK: kit pad K's flash as drawn, 0..16 */
+        *got = (int)pad_a((atoi(what + 3) - 1) % NDRUM);
     else if (!strncmp(what, "kvel", 4)) {          /* kvelT.PAT.S.K: kit sound K's own velocity on that step (0 none) */
         int t, pt, st, k;
         if (sscanf(what + 4, "%d.%d.%d.%d", &t, &pt, &st, &k) != 4)
             return 0;
         *got = step_vel(pats.lane, t - 1, pt - 1, st - 1, k - 1);
+    } else if (!strncmp(what, "ktune", 5)) {       /* ktuneT.PAT.S.K: kit sound K's pitch on that step (its own, or the
+                                                     * step's), semitones */
+        int t, pt, st, k, own;
+        if (sscanf(what + 5, "%d.%d.%d.%d", &t, &pt, &st, &k) != 4)
+            return 0;
+        own = step_tune_own(pats.lane, t - 1, pt - 1, st - 1, k - 1);
+        *got = own != LOCK_NONE ? own - TUNE_0 : step_tune(pats.lane, t - 1, pt - 1, st - 1);
     } else if (!strncmp(what, "kcond", 5) || !strncmp(what, "ktrick", 6)) {   /* kcondT.PAT.S.K / ktrickT.PAT.S.K: kit
                                                      * sound K's condition / first trick (its own, or the step's) */
         int t, pt, st, k, tr = what[1] == 't';
@@ -549,6 +638,8 @@ int app_expect(const char *what, int *got)
         *got = eng_voices;
     else if (!strcmp(what, "drumhits"))             /* the kit's hits so far (sequenced and played) */
         *got = (int)host_drum_hits;
+    else if (!strcmp(what, "kitsilent"))            /* the kit tracks with no drum unit: bit t-1 for track t */
+        *got = eng_kit_silent;
     else if (!strcmp(what, "guard"))
         *got = eng_voices_max;
     else if (!strcmp(what, "model_avg"))            /* the last "meter": the model's mean and peak load, % */
@@ -596,6 +687,12 @@ int app_expect(const char *what, int *got)
         *got = (int)eng_punch_mel;
     else if (!strcmp(what, "pump"))                 /* the pump's duck now, tenths of a dB */
         *got = (int)(eng_pump_db * 10.0f + 0.5f);
+    else if (!strcmp(what, "tkmiss"))               /* key presses the tick played but the main loop routed elsewhere */
+        *got = (int)tk_miss;
+    else if (!strcmp(what, "tkfast"))               /* key presses whose note the tick played at once */
+        *got = (int)tk_fast;
+    else if (!strcmp(what, "clip"))                 /* how deep CLIP clips now, % of its knee (Master EQ's column) */
+        *got = (int)(eng_clip * 100.0f + 0.5f);
     else if (!strncmp(what, "mst.", 4)) {           /* mst.NAME: a master value */
         int k;
         for (k = 0; k < NMS && !ieq(what + 4, MN[k]); k++)
@@ -669,6 +766,13 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
 {
     if (!strcmp(what, "step")) {                    /* expect step T VALUE: the playhead of track T (0-based) */
         host_fails += expect_val(what, eng_step[(atoi(a) - 1) % NSEQT], b);
+    } else if (!strcmp(what, "slot")) {             /* expect slot S TEMPO_X10 SCENES: slot S's summary (GLO's list) */
+        uint16_t tx = 0;
+        uint8_t ns = 0;
+        int have = project_slot_info(atoi(a) - 1, &tx, &ns), bad = !have || tx != atoi(b) || ns != atoi(c);
+        printf("%s slot %s: %s, tempo_x10 %u, scenes %u\n", bad ? "FAIL" : "  ok", a, have ? "saved" : "empty",
+               (unsigned)tx, (unsigned)ns);
+        host_fails += bad;
     } else if (!strcmp(what, "page")) {             /* expect page NAME ('_' for a space: Play_2) */
         const char *p = ui_page_name();
         int bad = 0, i;
@@ -809,6 +913,52 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         printf("%s hits %s %s %s: %s%s%s\n", bad ? "FAIL" : "  ok", t, pt, sn, got, bad ? ", expected " : "",
                bad ? want : "");
         host_fails += bad;
+    } else if (!strcmp(what, "modval")) {          /* expect modval PAT TARGET PARAM S V: a MOD lane's value on a step
+                                                     * (-1: no lane; 255 none) */
+        char pt[16] = {0}, tw[16] = {0}, pn[24] = {0}, st[16] = {0}, v[16] = {0};
+        int tg, pm, ln, got;
+        sscanf(plat_host_line, "%*s %*s %15s %15s %23s %15s %15s", pt, tw, pn, st, v);
+        mod_target(tw, pn, &tg, &pm);
+        ln = mod_lane_find(pats.lane, atoi(pt) - 1, tg, pm);
+        got = ln >= 0 && atoi(st) >= 1 && atoi(st) <= NSTEP ? pats.lane[ln].val[atoi(st) - 1] : -1;
+        if (got != atoi(v)) {
+            printf("FAIL expect modval %s %s %s %s = %s, got %d\n", pt, tw, pn, st, v, got);
+            host_fails++;
+        } else
+            printf("  ok modval %s %s %s %s: %d\n", pt, tw, pn, st, got);
+    } else if (!strcmp(what, "rowval")) {          /* expect rowval NAME VALUE: the open list's row NAME shows VALUE ('_'
+                                                     * for a space in both) */
+        int r, bad = 1;
+        list_build();
+        for (r = 0; r < lst.n; r++)
+            if (ieq(lst.row[r].name, a)) {
+                bad = !ieq(lst.row[r].val, b);
+                break;
+            }
+        printf("%s rowval %s: \"%s\"%s%s\n", bad ? "FAIL" : "  ok", a, r < lst.n ? lst.row[r].val : "(no row)",
+               bad ? ", expected " : "", bad ? b : "");
+        host_fails += bad;
+    } else if (!strcmp(what, "modvals")) {         /* expect modvals PAT TARGET PARAM N: the steps a MOD lane has values on */
+        char pt[16] = {0}, tw[16] = {0}, pn[24] = {0}, v[16] = {0};
+        int tg, pm, ln, got = -1;
+        sscanf(plat_host_line, "%*s %*s %15s %15s %23s %15s", pt, tw, pn, v);
+        mod_target(tw, pn, &tg, &pm);
+        if ((ln = mod_lane_find(pats.lane, atoi(pt) - 1, tg, pm)) >= 0)
+            for (int i = got = 0; i < NSTEP; i++)
+                got += pats.lane[ln].val[i] != LOCK_NONE;
+        host_fails += expect_val(what, got, v);
+    } else if (!strcmp(what, "modlanes")) {        /* expect modlanes PAT N: the lanes of MOD pattern PAT */
+        uint8_t ix[NMODL];
+        host_fails += expect_val(what, mod_lanes(pats.lane, (atoi(a) - 1) & (NPATT - 1), ix), b);
+    } else if (!strcmp(what, "modshape")) {        /* expect modshape PAT I V: lane I's (from 1) shape (LS_*: 0 step,
+                                                     * 1 linear, 2 ease in, 3 ease out, 4 smooth) */
+        uint8_t ix[NMODL];
+        int nl = mod_lanes(pats.lane, (atoi(a) - 1) & (NPATT - 1), ix), i = atoi(b) - 1;
+        host_fails += expect_val(what, i >= 0 && i < nl ? lane_shape(&pats.lane[ix[i]]) : -1, c);
+    } else if (!strcmp(what, "modglide")) {        /* expect modglide PAT I V: lane I's (from 1) glide (1) or step (0) */
+        uint8_t ix[NMODL];
+        int nl = mod_lanes(pats.lane, (atoi(a) - 1) & (NPATT - 1), ix), i = atoi(b) - 1;
+        host_fails += expect_val(what, i >= 0 && i < nl ? lane_glide(&pats.lane[ix[i]]) : -1, c);
     } else if (!strcmp(what, "weave")) {           /* expect weave PAT S MASK LEN: the WEAVE track's step */
         char pt[16] = {0}, st[16] = {0}, m[16] = {0}, l[16] = {0};
         const wv_step_t *w;
@@ -819,6 +969,21 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             host_fails++;
         } else
             printf("  ok weave %s %s == %s %s\n", pt, st, m, l);
+    } else if (!strcmp(what, "knobs")) {           /* expect knobs P1 P2 P3 P4: the parameter each knob of the page
+                                                     * turns (TP_* names as knob's, "-" none), and the names shown */
+        char pn[4][24] = {{0}};
+        knob_t kn[4] = {{0}};
+        int bad = 0;
+        sscanf(plat_host_line, "%*s %*s %23s %23s %23s %23s", pn[0], pn[1], pn[2], pn[3]);
+        page_knobs(kn);
+        for (int k = 0; k < 4; k++) {
+            int want = !strcmp(pn[k], "-") ? -1 : param_of(pn[k]), got = tp_page_param(ui.page, k, sel_trk());
+            bad |= want != got;
+        }
+        printf("%s knobs %s %s %s %s: %s, %s, %s, %s\n", bad ? "FAIL" : "  ok", pn[0], pn[1], pn[2], pn[3],
+               kn[0].name ? kn[0].name : "-", kn[1].name ? kn[1].name : "-", kn[2].name ? kn[2].name : "-",
+               kn[3].name ? kn[3].name : "-");
+        host_fails += bad;
     } else if (!strncmp(what, "par", 3) && !strchr(what, '.')) {
         printf("FAIL unknown expect %s\n", what);
         host_fails++;
@@ -854,11 +1019,20 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
  *   nudge T PAT S TICKS          -12..12 (24 a step)
  *   lock T PAT S PARAM VALUE     a parameter lock on the step (PARAM / VALUE as knob)
  *   scenedef N P1 .. P10         scene N's pattern for tracks 1-8, COND, THROW (1-based; 0 = pattern 1); used
- *   scenemute N MASK             scene N's mutes: a character a track 1-8, COND, THROW: x muted, . not
+ *   scenemute N MASK             scene N's mutes: a character a track 1-8, COND, THROW (an 11th: MOD): x muted, . not
+ *   scenemod N PAT|-             scene N's MOD pattern (1..8), or none
+ *   track N                      track N picked as ALGORITHM picks it (1..13 as knob's; 14 the MOD track)
+ *   modpat PAT LEN [SCALE]       a MOD pattern's length (1..64 steps) and scale (sixteenths a step: 1 2 3 4 5 6 8 16)
+ *   modlane PAT TARGET PARAM glide|step   a lane on MOD pattern PAT: TARGET a track as knob's (1..12: T1-T8, COND,
+ *                                THROW, FX I, FX II) with PARAM as knob's, or mst with a master value (mst's names)
+ *   modval PAT TARGET PARAM S V [S V ...]   the lane's values: step S (1..64) at V (as knob's or mst's values; - none)
  *   song S:R [S:R ...]           the song: scene S (1-based) for R bars (16 sixteenths each)
  *   songloop 0|1
- *   mst NAME VALUE               a master knob (lo mid hi color camount ctone cmix perc mel comp pump) or the
- *                                out page's list (pumpby kick|t1..t8|metro, release, accent on|off, level)
+ *   mst NAME VALUE               a master knob (lo mid hi clip, perc mel comp pump), Master FX's slot (color: the
+ *                                effect, a number or its name; camount ctone ck3 its knobs, cmix its mix, cx1..cx4 its
+ *                                extras), the out page's list (pumpby kick|t1..t8|metro, release, accent on|off,
+ *                                level) or Master filter's (dfilt melf mfilt: the drums', the melodic group's and the
+ *                                mix's filters, 64 off; fres their resonance)
  *   groove NAME                  the project's groove type (swing lilt weave ...)
  *   play T NOTE on|off [VEL]     a key on track T (through its player and the conductor), at any octave
  *   throw NAME on|off perc|mel [T]   a throw (mute stutter repeat echo build floor jumble warble pan octave chop
@@ -916,15 +1090,33 @@ static int param_of(const char *s)                 /* a TP_* name, dK.NAME (drum
         return TP_O2FINE;
     if (ieq(s, "rup"))                              /* the random player's octaves up (TP_RUP; p4 its octaves down) */
         return TP_RUP;
+    if (ieq(s, "o2wave") || ieq(s, "o2shape"))      /* knit's osc 2 wave and shape (TP_O2WAVE, TP_O2SHAPE) */
+        return s[2] == 'w' || s[2] == 'W' ? TP_O2WAVE : TP_O2SHAPE;
+    if (ieq(s, "ksync") || ieq(s, "ksweep") || ieq(s, "kcross") || ieq(s, "ksub"))   /* knit's Mod page */
+        return ieq(s, "ksync") ? TP_KSYNC : ieq(s, "ksweep") ? TP_KSWEEP : ieq(s, "kcross") ? TP_KCROSS : TP_KSUB;
+    if (ieq(s, "kanalog"))                          /* knit's analog */
+        return TP_KANALOG;
+    if (ieq(s, "lowcut") || ieq(s, "hpf"))
+        return TP_HPF;
+    if (ieq(s, "itype") || ieq(s, "i1") || ieq(s, "i2") || ieq(s, "i3"))   /* slot 2: its effect, its knobs */
+        return ieq(s, "itype") ? TP_ITYPE : TP_I1 + (s[1] - '1');
+    if (ieq(s, "s1k3") || ieq(s, "s2mix"))         /* slot 1's knob 3, slot 2's mix, their extras (s1x1 .. s2x4) */
+        return s[1] == '1' ? TP_S1K3 : TP_S2MIX;
+    if ((s[0] == 's' || s[0] == 'S') && (s[1] == '1' || s[1] == '2') && (s[2] == 'x' || s[2] == 'X') && s[3] >= '1' &&
+        s[3] <= '4' && !s[4])
+        return (s[1] == '1' ? TP_S1X1 : TP_S2X1) + (s[3] - '1');
+    if (ieq(s, "rops") || ieq(s, "rratio") || ieq(s, "rdepth") || ieq(s, "rfb"))
+        return ieq(s, "rops") ? TP_ROPS : ieq(s, "rratio") ? TP_RRATIO : ieq(s, "rdepth") ? TP_RDEPTH : TP_RFB;
     host_die("no parameter", s);
     return 0;
 }
 static int value_of(int t, int p, const char *s)   /* a number, a name of the value's list, uN */
 {
-    const tp_info_t *in = t < NTRK ? tp_info_par(p, proj.trk[t].par) : 0;
+    const tp_info_t *in = t < NTRK || t == AUX_FX1 || t == AUX_FX2 ? tp_info_par(p, proj.trk[t].par) : 0;
     if (in && in->kind == PK_NAMES && in->names)
         for (int k = in->lo; k <= in->hi; k++)
-            if (in->names[k] && ieq(s, in->names[k]))
+            if (in->names[k] && (ieq(s, in->names[k]) ||   /* (a reverb's SPU mode: "hall" or "PSX hall") */
+                                 (!strncmp(in->names[k], "PSX ", 4) && ieq(s, in->names[k] + 4))))
                 return k;
     if (s[0] == 'u' && isnum(s + 1))
         return smp_factory() + atoi(s + 1) - 1;
@@ -932,13 +1124,44 @@ static int value_of(int t, int p, const char *s)   /* a number, a name of the va
         for (int k = 0; k < smp_slots(); k++)
             if (ieq(s, smp_name(k)))
                 return k;
-    if (t == AUX_FX1 || t == AUX_FX2)
-        for (int k = 0; k < NFXPICK; k++)
-            if (p == TP_ENGINE && ieq(s, fx_pick_name(k)))
-                return k;
     if (!isnum(s))
         host_die("no value", s);
     return atoi(s);
+}
+/* an FX track's values as a script set them before format 29 ("knob 11 engine hall", "knob 11 e1 85", x1..x3, level:
+ * its pick, four knobs, the delay's PING WIDTH, WOBBLE, SMEAR, its return): the old ones read back from its slot, the
+ * one named set, the slot again (fx.h fx_pick_slot, as project.c converts a project) */
+static int fx_old_par(int k) { return k == TP_ENGINE || (k >= TP_E1 && k <= TP_E4) || (k >= TP_X1 && k <= TP_X3) || k == TP_LEVEL; }
+static void fx_old_knob(int t, int k, const char *val)
+{
+    static const char *const FXN[NFXT] = {"chorus", "delay", "lofi", "phaser", "reverb"};
+    const uint8_t *p = proj.trk[t].par;
+    const int ef = p[TP_CTYPE] % NEF, dl = ef == EF_DELAY;
+    int pick = dl ? FXT_DELAY : ef == EF_LOFI ? FXT_LOFI : ef == EF_PHASER ? FXT_PHASER
+             : ef == EF_REVERB ? FXT_REVERB + p[TP_S1X1] % NRV : FXT_CHORUS;
+    uint8_t e[4] = {p[TP_CAMT], dl ? p[TP_S1X1] : p[TP_CTONE], dl ? p[TP_CTONE] : p[TP_S1K3],
+                    dl ? p[TP_S1K3] : ef == EF_REVERB ? p[TP_S1X2] : p[TP_S1X1]}, o[SL_N];
+    int w = dl ? p[TP_S1X2] : 127, wob = dl ? p[TP_S1X3] : 0, smr = dl ? p[TP_S1X4] : 0, lev = p[TP_CMIX], v = -1;
+    if (k == TP_ENGINE)
+        for (int i = 0; i < NFXPICK && v < 0; i++)
+            if (ieq(val, i < FXT_REVERB ? FXN[i] : RV_NAME[i - FXT_REVERB]) ||   /* (an SPU mode: "hall" or "PSX hall") */
+                (i >= FXT_REVERB && !strncmp(RV_NAME[i - FXT_REVERB], "PSX ", 4) && ieq(val, RV_NAME[i - FXT_REVERB] + 4)))
+                v = i;
+    if (v < 0 && !isnum(val))
+        host_die("no value", val);
+    v = v < 0 ? atoi(val) : v;
+    if (k == TP_ENGINE)
+        pick = v;
+    else if (k >= TP_E1 && k <= TP_E4)
+        e[k - TP_E1] = (uint8_t)v;
+    else if (k == TP_LEVEL)
+        lev = v;
+    else
+        *(k == TP_X1 ? &w : k == TP_X2 ? &wob : &smr) = v;
+    fx_pick_slot(pick, e, w, wob, smr, o);
+    o[SL_MIX] = (uint8_t)lev;
+    for (int j = 0; j < SL_N; j++)
+        set_tp(t, TP_SLOT[0][j], o[j]);
 }
 static int note_of(const char *s)                  /* 60, C4, F#3, Bb2 */
 {
@@ -1010,12 +1233,12 @@ static float st_load, st_load_sum;
 #define LOAD_HIT_MS 6                                      /* a block, 5.8 ms */
 static float fx_cost(int k)                                /* an effect a block behind, on the second core (%) */
 {
-    int pick = fx_type[k], type = fx_pick_type(pick);
+    int mode, ef = fx_effect(FXS(k), &mode);
     if (!fx_lags(FXS(k)))
         return 0.0f;
     if (!fx_awake(FXS(k)))
         return 0.7f;
-    return type == FXT_DELAY ? 3.9f : type == FXT_CHORUS ? 3.0f : pick == FXT_REVERB ? 10.4f : 7.5f;
+    return ef == EF_DELAY ? 3.9f : ef == EF_CHORUS ? 3.0f : mode == RV_PLATE ? 10.4f : 7.5f;
 }
 static float load_model(int *nsyn, int *ndrum)
 {
@@ -1140,6 +1363,9 @@ static int mst_value(int k, const char *v)
     }
     if (k == MS_PUMP_ACC && (ieq(v, "on") || ieq(v, "off")))
         return ieq(v, "on");
+    for (int e = 0; k == MS_CTYPE && e < NEF; e++)   /* (the slot's effect by its name: "mst color tape") */
+        if (ieq(v, EFX[e].name))
+            return e;
     if (!(v[0] >= '0' && v[0] <= '9'))
         host_die("not a master value", v);
     return clampi(atoi(v), 0, master_max(k));
@@ -1200,14 +1426,42 @@ static void mst_override(void)                      /* SOUNDPLANT_MSTSET: knobs 
     }
 }
 
+/* a MOD lane's target from a script's words (modlane, modval, expect modval): mst NAME, or a track and a parameter */
+static void mod_target(const char *tw, const char *pw, int *tgt, int *param)
+{
+    if (ieq(tw, "mst")) {
+        int k;
+        for (k = 0; k < NMS && !ieq(pw, MN[k]); k++)
+            ;
+        if (k == NMS)
+            host_die("no master value", pw);
+        *tgt = MODT_MST;
+        *param = k;
+        return;
+    }
+    *tgt = atoi(tw) - 1;
+    if (*tgt < 0 || *tgt >= NALLTRK)
+        host_die("no track", tw);
+    *param = param_of(pw);
+    if (*param < 0 || *param >= NTP)
+        host_die("no parameter", pw);
+}
 static int song_cmd(const char *cmd)
 {
     char buf[512], *w[80];
     int n = words(buf, w, 80), t, k;
     host_env();
-    if (!strcmp(cmd, "knob")) {                     /* knob T PARAM VALUE */
+    if (!strcmp(cmd, "knob")) {                     /* knob T PARAM VALUE (a name of words: "filter free") */
+        static char val[80];
         if (n < 4)
             host_die("knob T PARAM VALUE", "");
+        if (n > 4) {                             /* (the value's words together: until 2026-11-27 only the first was
+                                                  * read, "ldest filter free" the key-synced "filter") */
+            snprintf(val, sizeof val, "%s", w[3]);
+            for (k = 4; k < n; k++)
+                snprintf(val + strlen(val), sizeof val - strlen(val), " %s", w[k]);
+            w[3] = val;
+        }
         t = atoi(w[1]) - 1;
         if (t < 0 || t >= NALLTRK)
             host_die("no track", w[1]);
@@ -1216,7 +1470,9 @@ static int song_cmd(const char *cmd)
             int v = value_of(t, k, w[3]);         /* a kit's send1 / send2: every key's (it has no track sends) */
             for (int d = 0; d < DL_NSOUND; d++)
                 set_tp(t, TP_DRUM(d, k == TP_SEND1 ? DP_SEND1 : DP_SEND2), v);
-        } else
+        } else if ((t == AUX_FX1 || t == AUX_FX2) && fx_old_par(k))
+            fx_old_knob(t, k, w[3]);
+        else
             set_tp(t, k, value_of(t, k, w[3]));
         run_ms(1);
     } else if (!strcmp(cmd, "glide")) {             /* glide T PARAM VALUE: a knob turned by hand (Setup's KNOB GLIDE says) */
@@ -1230,17 +1486,104 @@ static int song_cmd(const char *cmd)
         set_tp(t, k, value_of(t, k, w[3]));
         knob_hand = 0;
         run_ms(1);
-    } else if (!strcmp(cmd, "listdump")) {          /* listdump: the page's SEL list, a row a line (the menu inventory) */
+    } else if (!strcmp(cmd, "listdump")) {          /* listdump: the page's SEL list, a row a line (the menu inventory),
+                                                     * each row's value last */
         static const char *const KIND[] = {"knob", "more", "action", "pick", "note", "head"};
         list_build();
         for (uint32_t i = 0; i < lst.n; i++) {
             int k = lst.row[i].kind, set = k == LK_PICK && pick_sets(lst.row[i].id);
-            printf("LIST\t%s\t%s\t%s\t%s\n", page_name_of(ui.page, sel_trk()), KIND[k % 6],
-                   k == LK_PICK ? (set ? "setting" : "choice") : "", lst.row[i].name);
+            printf("LIST\t%s\t%s\t%s\t%s\t%s\n", page_name_of(ui.page, sel_trk()), KIND[k % 6],
+                   k == LK_PICK ? (set ? "setting" : "choice") : "", lst.row[i].name, lst.row[i].val);
         }
     } else if (!strcmp(cmd, "large")) {             /* large 0|1: large type (Setup > SEL > LARGE TYPE) off or on */
         large_type_set(n > 1 && atoi(w[1]) != 0);
         run_ms(40);
+    } else if (!strcmp(cmd, "webtables")) {         /* webtables FILE: what the presets page needs to make a knit preset
+                                                     * of a Juno or Prophet patch (app/web/presets/convert.js), as JSON:
+                                                     * knit's defaults, a preset's layout, the converters' parameters'
+                                                     * indices and their lists' names (tools/make_pages.py) */
+        static const char *const NM[] = {"engine", "e1", "e2", "e3", "e4", "x1", "fine", "kanalog", "o2wave", "o2shape",
+            "x2", "x3", "ksub", "x4", "a", "d", "s", "r", "fa", "fd", "fs", "fr", "ftype", "cut", "res", "fenv", "ktrk",
+            "ltype", "lspeed", "lamt", "ldest", "lx", "lx2", "hpf", "oct", "vmode", "volume", "itype", "ctype", "i1",
+            "i2", "s2mix", "ksync", "ksweep", "kcross", "porta", "bend"};
+        FILE *f = fopen(w[1], "w");
+        uint8_t par[NTP];
+        if (!f)
+            host_die("webtables: cannot write", w[1]);
+        sound_default(par, EG_FLORA);
+        memcpy(proj.trk[1].par, par, NTP);
+        proj.trk[1].par[TP_LTYPE] = LT_WAVE;
+        fprintf(f, "{\"fmt\": %u, \"name_len\": %d, \"ntp_sound\": %d, \"knit\": %d, \"preset_len\": %u,\n",
+                (unsigned)PRESETS_FORMAT, NAME_LEN, NTP_SOUND, EG_FLORA, (unsigned)sizeof(user_preset_t));
+        fprintf(f, " \"ps_x\": [");
+        for (k = 0; k < PS_N - NTP_SOUND; k++)
+            fprintf(f, "%s%d", k ? ", " : "", PS_X[k]);
+        fprintf(f, "],\n \"defaults\": [");
+        for (k = 0; k < NTP; k++)
+            fprintf(f, "%s%d", k ? ", " : "", par[k]);
+        fprintf(f, "],\n \"params\": {");
+        for (k = 0; k < (int)(sizeof NM / sizeof NM[0]); k++)
+            fprintf(f, "%s\"%s\": %d", k ? ", " : "", NM[k], param_of(NM[k]));
+        fprintf(f, "},\n \"lists\": {");
+        for (k = 0, t = 0; k < (int)(sizeof NM / sizeof NM[0]); k++) {
+            const int p = param_of(NM[k]);
+            const tp_info_t *in = p == TP_ENGINE ? 0 : tp_info_par(p, proj.trk[1].par);
+            if (p == TP_ENGINE) {                /* (the engines by name) */
+                fprintf(f, "%s\"%s\": [", t++ ? ", " : "", NM[k]);
+                for (int e = 0; e < NENGINE; e++)
+                    fprintf(f, "%s\"%s\"", e ? ", " : "", EG_NAME[e]);
+                fprintf(f, "]");
+                continue;
+            }
+            if (!in || in->kind != PK_NAMES || !in->names)
+                continue;
+            fprintf(f, "%s\"%s\": [", t++ ? ", " : "", NM[k]);
+            for (int v = 0; v <= in->hi; v++)
+                fprintf(f, "%s\"%s\"", v ? ", " : "", v >= in->lo && in->names[v] ? in->names[v] : "");
+            fprintf(f, "]");
+        }
+        fprintf(f, "}}\n");
+        fclose(f);
+    } else if (!strcmp(cmd, "trkname")) {           /* trkname T NAME: track T's name (_ a space; a user preset takes it) */
+        t = atoi(w[1]) - 1;
+        if (t < 0 || t >= NALLTRK || n < 3)
+            host_die("trkname T NAME", "");
+        memset(proj.trk[t].name, 0, NAME_LEN);
+        for (k = 0; w[2][k] && k < NAME_LEN - 1; k++)
+            proj.trk[t].name[k] = w[2][k] == '_' ? ' ' : w[2][k];
+        run_ms(1);
+    } else if (!strcmp(cmd, "userdump")) {          /* userdump SLOT FILE: user preset SLOT (1..16) as saved: the presets
+                                                     * format (4 bytes, little-endian), then its bytes (tools/soundplant_presets.py) */
+        FILE *f;
+        k = atoi(w[1]) - 1;
+        user_preset_t up;
+        if (k < 0 || k >= NUSER_PRESETS || n < 3 || user_preset_get(k, &up))
+            host_die("userdump SLOT FILE: no user preset", w[1]);
+        if (!(f = fopen(w[2], "wb")))
+            host_die("cannot write", w[2]);
+        {
+            const uint32_t fmt = PRESETS_FORMAT;
+            fwrite(&fmt, 4, 1, f);
+            fwrite(&up, sizeof up, 1, f);
+        }
+        fclose(f);
+    } else if (!strcmp(cmd, "sysexfile")) {         /* sysexfile FILE: each F0 .. F7 frame of a .syx as from USB (smp_frame);
+                                                     * "sysex: CMD rc R" for each answer (a preset pack's USER_PUT) */
+        static uint8_t buf[65536];
+        FILE *f;
+        size_t nb, i0 = 0, i;
+        if (!(f = fopen(w[1], "rb")))
+            host_die("no file", w[1]);
+        nb = fread(buf, 1, sizeof buf, f);
+        fclose(f);
+        for (i = 0; i < nb; i++)
+            if (buf[i] == 0xF0)
+                i0 = i;
+            else if (buf[i] == 0xF7 && i > i0) {
+                if (smp_frame(buf + i0 + 1, (uint32_t)(i - i0 - 1)))
+                    printf("sysex: %u rc %u\n", (unsigned)rp.b[4], (unsigned)rp.b[6]);
+                run_ms(1);
+            }
     } else if (!strcmp(cmd, "usersave")) {          /* usersave T SLOT: track T's sound as user preset SLOT (1..16) */
         t = atoi(w[1]) - 1;
         k = n > 2 ? atoi(w[2]) - 1 : -1;
@@ -1254,6 +1597,7 @@ static int song_cmd(const char *cmd)
         k = atoi(w[2] + 1) - 1;
         if (t < 0 || t >= NTRK || k < 0 || k >= NUSER_PRESETS || !preset_apply(t, NPRESETS + k))
             host_die("no user preset", w[2]);
+        ui.preset_i = (uint16_t)(NPRESETS + k);     /* (as PRESETS leaves it) */
         run_ms(1);
     } else if (!strcmp(cmd, "preset")) {            /* preset T NAME [ENGINE] (NAME: _ for spaces) */
         int pick = -1;
@@ -1281,7 +1625,7 @@ static int song_cmd(const char *cmd)
         }
         if (pick < 0)
             host_die("no preset", w[2]);
-        load_preset(t, &PRESETS[pick]);
+        load_preset_idx(t, pick);
         run_ms(1);
     } else if (!strcmp(cmd, "pat")) {               /* pat T PAT LEN [SCALE [NLEN [GROOVE [SHAPE]]]] */
         static const char *const SC[NTS] = {"h", "1", "2", "3", "4", "5", "6", "8", "16"};
@@ -1481,10 +1825,64 @@ static int song_cmd(const char *cmd)
         uint16_t m = 0;
         if (sc < 0 || sc >= NSCENE || n < 3)
             host_die("scenemute N MASK", "");
-        for (t = 0; t < NSEQT && w[2][t]; t++)
+        for (t = 0; t <= MOD_BIT && w[2][t]; t++)
             if (w[2][t] == 'x')
                 m |= (uint16_t)(1u << t);
         pats.scene[sc].mute = m;
+    } else if (!strcmp(cmd, "track")) {             /* track N: track N picked, as ALGORITHM picks it (14: MOD) */
+        t = atoi(w[1]) - 1;
+        if (t < 0 || t > AUX_MOD)
+            host_die("track N (1..14)", "");
+        track_select(t);
+        run_ms(1);
+    } else if (!strcmp(cmd, "scenemod")) {          /* scenemod N PAT|- */
+        int sc = atoi(w[1]) - 1, pt = n > 2 && strcmp(w[2], "-") ? atoi(w[2]) : 0;
+        if (sc < 0 || sc >= NSCENE || n < 3 || pt < 0 || pt > NPATT)
+            host_die("scenemod N PAT|-", "");
+        pats.scene_mod[sc] = (uint8_t)pt;
+    } else if (!strcmp(cmd, "modpat")) {            /* modpat PAT LEN [SCALE] */
+        static const char *const SC[NTS] = {"h", "1", "2", "3", "4", "5", "6", "8", "16"};
+        int pt = atoi(w[1]) - 1;
+        if (n < 3 || pt < 0 || pt >= NPATT || atoi(w[2]) < 1 || atoi(w[2]) > NSTEP)
+            host_die("modpat PAT LEN [SCALE]", "");
+        pats.mod[pt].len = (uint8_t)atoi(w[2]);
+        if (n > 3) {
+            for (k = TS_1; k < NTS && strcmp(w[3], SC[k]); k++)
+                ;
+            if (k == NTS)
+                host_die("no MOD scale (1 2 3 4 5 6 8 16)", w[3]);
+            pats.mod[pt].scale = (uint8_t)k;
+        }
+    } else if (!strcmp(cmd, "modlane")) {           /* modlane PAT TARGET PARAM SHAPE: step, linear (or glide),
+                                                     * ease_in, ease_out, smooth */
+        static const char *const SH[NLS] = {"step", "linear", "ease_in", "ease_out", "smooth"};
+        int pt = atoi(w[1]) - 1, tg, pm, l, sh = -1;
+        for (int i = 0; n >= 5 && i < NLS; i++)
+            if (!strcmp(w[4], SH[i]))
+                sh = i;
+        if (n >= 5 && !strcmp(w[4], "glide"))
+            sh = LS_LINEAR;
+        if (n < 5 || pt < 0 || pt >= NPATT || sh < 0)
+            host_die("modlane PAT TARGET PARAM step|linear|glide|ease_in|ease_out|smooth", "");
+        mod_target(w[2], w[3], &tg, &pm);
+        l = mod_lane_add(pats.lane, pt, tg, pm, sh);
+        if (l < 0)
+            host_die(l == -2 ? "eight lanes a MOD pattern" : "the lanes are full", "");
+        pats.lane[l].pat = (uint8_t)(pt | lane_shape_bits(sh));
+    } else if (!strcmp(cmd, "modval")) {            /* modval PAT TARGET PARAM S V [S V ...] */
+        int pt = atoi(w[1]) - 1, tg, pm, l;
+        if (n < 6 || pt < 0 || pt >= NPATT)
+            host_die("modval PAT TARGET PARAM S V ..", "");
+        mod_target(w[2], w[3], &tg, &pm);
+        if ((l = mod_lane_find(pats.lane, pt, tg, pm)) < 0)
+            host_die("no such MOD lane (modlane first)", plat_host_line);
+        for (int i = 4; i + 1 < n; i += 2) {
+            int st = atoi(w[i]) - 1;
+            if (st < 0 || st >= NSTEP)
+                host_die("no step", w[i]);
+            pats.lane[l].val[st] = !strcmp(w[i + 1], "-") ? LOCK_NONE
+                                 : (uint8_t)(tg == MODT_MST ? mst_value(pm, w[i + 1]) : value_of(tg, pm, w[i + 1]));
+        }
     } else if (!strcmp(cmd, "song")) {              /* song S:R ... */
         pats.song.len = 0;
         for (int i = 1; i < n && pats.song.len < NSONG; i++) {
@@ -1562,7 +1960,7 @@ static int song_cmd(const char *cmd)
 /* demorule: what a built-in song may use (the flash has no room for a bank, and no resource region is guaranteed) */
 static int demo_engine_ok(int e)
 {
-    return e == EG_KNIT || e == EG_RAYON || e == EG_BELLOWS || e == EG_CANE || e == EG_VOILE || e == EG_ACID || e == EG_DRUMLINE;
+    return e == EG_FLORA || e == EG_DRUMLINE;
 }
 static int demo_model_ok(int m) { return m != DM_SAMPLE && !(m >= DM_909CH && m <= DM_909CRASH); }
 static void demo_rule(void)
@@ -1574,6 +1972,13 @@ static void demo_rule(void)
         if (!demo_engine_ok(e)) {
             snprintf(w, sizeof w, "demorule: track %d uses the engine", t + 1);
             host_die(w, e < NENGINE ? EG_NAME[e] : "?");
+        }
+        if (e == EG_FLORA) {
+            int src = proj.trk[t].par[TP_E1] % NFL_SRC;
+            if (src == FL_WT || src == FL_SAMPLE) {
+                snprintf(w, sizeof w, "demorule: track %d uses flora source", t + 1);
+                host_die(w, FL_SRC_N[src]);
+            }
         }
         kit |= (uint8_t)((e == EG_DRUMLINE) << t);
     }
@@ -1616,6 +2021,36 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         return 1;
     if (!strcmp(cmd, "expect"))
         return expect_more(a, b, c, d);
+    if (!strcmp(cmd, "drumhit")) {                  /* drumhit K VEL: the selected kit track's key K (from 1) hit at VEL,
+                                                     * as a step plays it */
+        s_drum(0, proj.trk_sel, atoi(a) - 1, atoi(b), 0, 0, 0);
+        return 1;
+    }
+    if (!strcmp(cmd, "rowval") || !strcmp(cmd, "norow")) {   /* rowval NAME = VALUE: the open list's row NAME shows
+                                                               * VALUE; norow NAME: the list has no row NAME */
+        int val = cmd[0] == 'r';
+        const char *nm = plat_host_line + (val ? 6 : 5), *eq;
+        size_t l, vl = 0;
+        while (*nm == ' ')
+            nm++;
+        eq = val ? strstr(nm, " = ") : 0;
+        l = eq ? (size_t)(eq - nm) : strcspn(nm, "\r\n");
+        while (l && nm[l - 1] == ' ')
+            l--;
+        if (eq)
+            vl = strcspn(eq + 3, "\r\n");
+        list_build();
+        for (int r = 0; r < lst.n; r++)
+            if (strlen(lst.row[r].name) == l && !strncmp(lst.row[r].name, nm, l)) {
+                int bad = !val || strlen(lst.row[r].val) != vl || strncmp(lst.row[r].val, eq + 3, vl);
+                printf("%s %s %.*s: \"%s\"\n", bad ? "FAIL" : "  ok", cmd, (int)l, nm, lst.row[r].val);
+                host_fails += bad;
+                return 1;
+            }
+        printf("%s %s %.*s: not in the list\n", val ? "FAIL" : "  ok", cmd, (int)l, nm);
+        host_fails += val;
+        return 1;
+    }
     if (!strcmp(cmd, "row")) {                      /* row NAME: the open list's row of that name picked (as SELECT
                                                      * would: remembered), whatever the order; none: a failure */
         const char *nm = plat_host_line + 3;
@@ -1924,13 +2359,21 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
                 fwrite(&n, 4, 1, f);
                 if (n > 0)
                     fwrite(store[o], 1, (size_t)n, f);
-            } else {
-                if (o == OBJ_BLE && fread(&n, 4, 1, f) != 1) {   /* a file from before OBJ_BLE (0.8): none */
-                    store_len[o] = -1;
-                    store_prev_len[o] = -1;
-                    continue;
+            } else {                             /* (past the projects' objects a file holds 3 (UP0, UP1, the radio's:
+                                                  * since presets format 19), 1 (the radio's: 0.8 ..) or none) */
+                if (o >= OBJ_UP0 && fread(&n, 4, 1, f) != 1) {
+                    if (o == OBJ_UP1) {          /* (one past the projects': the radio's, read into UP0's place) */
+                        memcpy(store[OBJ_BLE], store[OBJ_UP0], PLAT_STORE_MAX);
+                        store_len[OBJ_BLE] = store_len[OBJ_UP0];
+                        store_prev_len[OBJ_BLE] = -1;
+                        o = OBJ_BLE;
+                    }
+                    for (uint32_t r = OBJ_UP0; r < OBJ_NOBJ; r++)
+                        if (r != o || o != OBJ_BLE)
+                            store_len[r] = store_prev_len[r] = -1;
+                    break;
                 }
-                if ((o != OBJ_BLE && fread(&n, 4, 1, f) != 1) || n > (int32_t)PLAT_STORE_MAX ||
+                if ((o < OBJ_UP0 && fread(&n, 4, 1, f) != 1) || n > (int32_t)PLAT_STORE_MAX ||
                     (n > 0 && fread(store[o], 1, (size_t)n, f) != (size_t)n))
                     host_die("storeload: a short or broken file", a);
                 store_len[o] = n;
@@ -1938,6 +2381,46 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             }
         }
         fclose(f);
+    }
+    else if (!strcmp(cmd, "statesave") || !strcmp(cmd, "stateload")) {   /* statesave FILE / stateload FILE: the live
+                                                     * mirror's state (app.c app_state_get) to a file, and taken from
+                                                     * one as live.html's copy takes it (tests/scenarios/live*.xy) */
+        static uint32_t sb[MR_STATE_MAX / 4u];
+        int save = cmd[5] == 's';
+        uint32_t n = 0;
+        FILE *f = fopen(a, save ? "wb" : "rb");
+        if (!f)
+            host_die(save ? "statesave: cannot write" : "stateload: cannot read", a);
+        if (save) {
+            n = app_state_get((uint8_t *)sb, sizeof sb);
+            if (!n)
+                host_die("statesave: the state is larger than MR_STATE_MAX", a);
+            fwrite(sb, 1, n, f);
+        } else {
+            n = (uint32_t)fread(sb, 1, sizeof sb, f);
+            app_state_set((const uint8_t *)sb, n);
+        }
+        fclose(f);
+        run_ms(1);
+    }
+    else if (!strcmp(cmd, "projdump")) {           /* projdump FILE: what the state's project hash covers (pats, proj,
+                                                     * proj_par), raw: where two copies differ */
+        FILE *f = fopen(a, "wb");
+        if (!f)
+            host_die("projdump: cannot write", a);
+        fwrite(&pats, 1, sizeof pats, f);
+        fwrite(&proj, 1, sizeof proj, f);
+        fwrite(proj_par, 1, sizeof proj_par, f);
+        fclose(f);
+        printf("projdump: pats %u B, proj %u B, proj_par %u B\n", (unsigned)sizeof pats, (unsigned)sizeof proj,
+               (unsigned)sizeof proj_par);
+    }
+    else if (!strcmp(cmd, "statesig")) {           /* statesig: the state's signature, as the FM-1 sends it (mirror.c) */
+        static uint32_t sb[MR_STATE_MAX / 4u];
+        uint32_t n = app_state_get((uint8_t *)sb, sizeof sb), h = 2166136261u;
+        for (uint32_t i = 0; i < n; i++)
+            h = (h ^ ((const uint8_t *)sb)[i]) * 16777619u;
+        printf("statesig %08x (%u B)\n", h, n);
     }
     else if (!strcmp(cmd, "projsave")) {           /* projsave SLOT [NAME]: saved into slot 1..3 (as SAVE there) */
         int slot = atoi(a) - 1;

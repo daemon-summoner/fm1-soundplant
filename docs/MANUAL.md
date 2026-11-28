@@ -2,7 +2,8 @@
 
 SoundPlant turns your M-VAVE FM-1 into a pocket groovebox: eight threads of sound on a 64-step grid.
 
-Each track can play one of seven synths, a sample, a chopped-up break, a drum kit, or another synth over MIDI.
+Each track can play one of nine synths, a sample, a chopped-up break, a cloud of grains, a drum kit, or another
+synth over MIDI.
 Write patterns of up to 64 steps, then give any step a trick, or lock a knob to its own value there. Use the
 conductor to lead the band through a chord progression, and hold a key to throw in a momentary effect while it
 plays. Weave two patterns into a third: bar by bar, step by step, or with one's rhythm and the other's notes. Mix
@@ -20,11 +21,13 @@ To see it played first, watch the [SoundPlant video](https://www.youtube.com/wat
 - [Steps](#steps)
 - [Recording](#recording)
 - [Sounds](#sounds)
+- [Effects](#effects)
 - [Players](#players)
 - [Arrange, scenes and the song](#arrange-scenes-and-the-song)
 - [The aux tracks](#the-aux-tracks)
 - [Mix and master](#mix-and-master)
 - [Saving](#saving)
+- [Export a song](#export-a-song)
 - [Page by page](#page-by-page)
 - [Troubleshooting](#troubleshooting)
 - [Screen reader](#screen-reader)
@@ -48,7 +51,7 @@ keys 1 to 11.
    <img src="img/screen-seq-held.png" width="240" alt="Steps on T2 with SEQ held: the keys play notes, and the line above the grid says the notes a step will write" title="SEQ held on Steps"> <img src="img/screen-step-record2.png" width="240" alt="Step record on T2: the red cursor on the next step after the notes written so far; the footer says KEYS write, OCT skip or back, REC+OCT clear, REC done" title="Step record">
 3. **Tricks.** Still on T2, hold white key 7 and press **ARP**. Turn **KNOB 1** to multiply and **KNOB 2** to 3,
    and step 7 plays three hits. Let go. Now hold white key 14, press **ARP**, turn **KNOB 1** to jump and **KNOB 2**
-   to "either", and the pattern starts to wander. Last, hold white key 1, press **ARP** and turn **KNOB 1** to
+   to "fwd/back", and the pattern starts to wander. Last, hold white key 1, press **ARP** and turn **KNOB 1** to
    skip trig, so step 1 only plays every other time round.
 
    <img src="img/screen-trick.png" width="240" alt="Step 7 held with ARP: multiply 3 on the step; the knob strip shows its two trick slots and their values" title="A trick on step 7">
@@ -93,7 +96,7 @@ Next, hold a step to see its velocity, length, chance and pitch. Hold a step and
 Master out and turn **KNOB 4** to make the mix pump while it plays. To find out what a button does, hold it for a
 second.
 
-To hear a finished song first, press **HOME**, press **SEL**, pick LOAD PROJECT and turn **ALGORITHM** past Proj 3 to a
+To hear a finished song first, press **GLO**, press **SEL**, pick LOAD PROJECT and turn **ALGORITHM** past Proj 3 to a
 Demo. It plays from the FM-1 itself and leaves your three projects alone (see Saving).
 
 ## Cheat sheet
@@ -101,22 +104,26 @@ Demo. It plays from the FM-1 itself and leaves your three projects alone (see Sa
 ### The words
 
 - **Track** (T1 to T8): one sound and its patterns. After T8 come the aux tracks: COND (the conductor), THROW (the
-  throws), FX I and FX II.
+  throws), WEAVE, MOD (the lanes), FX I and FX II.
 - **Pattern** (P1 to P8): a track's steps, up to 64 of them in four bars. Each track has eight patterns.
 - **Step**: one cell of a pattern. It holds up to four notes (on a drum track, any of the eleven sounds), two
   tricks, a chance and parameter locks.
 - **Trick**: something a step does as it plays, such as pulse, hold, multiply, flam or jump. There are fifteen,
   and a step can have two: hold it and press ARP.
 - **Lock**: a knob value that a step sets as it plays.
+- **Lane**: a knob moved by the MOD track over many bars, with a value on the steps you choose. It moves from one
+  value to the next in a shape (linear, ease in, ease out, smooth), or steps.
 - **Scene** (S1 to S32): which pattern each track plays, plus the mutes (a kit's individual sounds too) and the
   conductor's key.
 - **Song**: a chain of scenes, each played for a number of bars.
-- **Engine**: the way a track makes its sound. There are seven synths (knit, rayon, jacquard, bellows, cane, voile
-  and acid), two sample engines (sample and slice) and the kit, a drum synth.
-- **Preset**: a sound to load. 93 come with SoundPlant, from seven to eighteen for each engine, and 16 are your own.
+- **Engine**: the way a track makes its sound. There are nine synths (knit, rayon, jacquard, bellows, tartan, cane,
+  lace, voile and acid), three sample engines (sample, slice and tulle) and the kit, a drum synth.
+- **Preset**: a sound to load. 169 come with SoundPlant, from seven to forty for each engine, and 64 are your own.
 - **Player**: what the keys do on a track: arp, strum, hold or random.
 - **Conductor**: an aux track that sets the key, scale and chords for the other tracks. It plays its own chords,
   or takes them from a track's notes.
+- **Effect**: one of SoundPlant's eighteen effects (drive to reverb), in one list. Each track has two, Insert 1 and
+  Insert 2; FX I and FX II are the send effects, and Master FX is on the whole mix.
 - **Throw**: a momentary effect on the drums or the melodic tracks. Hold a key on FX's Throws page to play one.
 - **Weave**: crossing one pattern with another as they play. They take turns by bars or steps, or one plays its
   rhythm with the other's notes. Set it up on the track's ARP pages, and play it on the WEAVE track.
@@ -139,7 +146,7 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | see a step | On Steps, hold its white key. The knobs show its velocity, length, chance and pitch. <!-- hint: white 5 --> |
 | make a note longer | Hold its step and press a later white key. A bar under the cells shows how far a note reaches. <!-- hint: white 1,5 --> |
 | nudge a step | Hold its step and press **OCT−** or **OCT+**. <!-- hint: press OCT−, OCT+; white 5 --> |
-| copy and paste | On Steps, press **SEL** and pick COPY PATTERN or COPY BAR. Where you want it, pick PASTE PATTERN or PASTE BAR (PASTE LOCKS ONLY pastes just the locks). For one step, hold it, press **SEL** and pick COPY STEP; then hold another step, press **SEL** and pick PASTE STEP. |
+| copy and paste | On Steps, press **SEL** and pick COPY PATTERN or COPY BAR. Where you want it, pick PASTE (turn **ALGORITHM** to "locks only" to paste just the locks). For one step, hold it, press **SEL** and pick COPY STEP; then hold another step, press **SEL** and pick PASTE STEP. |
 | make a pattern twice as long | On Steps, press **SEL** and pick DOUBLE PATTERN. The pattern plays itself twice, so you can vary the second half. |
 | change a step's note | Hold its step and turn **KNOB 4**. This works on a drum step too: its hits play higher or lower. <!-- hint: turn KNOB 4; white 5 --> |
 | put a second sound on a drum step | Hold the step and press the sound's black key. <!-- hint: black 2; white 5 --> |
@@ -150,6 +157,8 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | give a step a chance | Hold the step and turn **KNOB 3**. Past 99 %, the A:B cycles come next. <!-- hint: turn KNOB 3; white 5 --> |
 | give one drum sound a chance or a trick | On a drum track, each sound on a step has its own chance and tricks. Hold the step, turn **PRESETS** to the sound (the header names it), then turn **KNOB 3** or press **ARP**. The step's other sounds keep theirs. <!-- hint: turn PRESETS, KNOB 3; white 5 --> |
 | lock a knob on a step | Hold the step, press **EDIT**, **ENV**, **FX** or **LFO**, and turn a knob. To clear a lock, hold **SEL** and turn that knob. The step's **SEL** list also has CLEAR LOCKS. <!-- hint: press EDIT; turn KNOB 1; white 5 --> |
+| open a filter over 32 bars | Turn **ALGORITHM** to MOD and press **SEQ**. Turn **KNOB 1** to P1 so the scene plays it. Press **SEL**, pick the track, page and knob (T2, Filter, cutoff) and ADD LANE. Turn **KNOB 3** to 16 (a bar a step) and **KNOB 2** to 32. Tap step 1, then hold step 29 (**OCT+** for its bar) and turn **KNOB 4** up. See [The MOD track](#the-mod-track). <!-- hint: turn ALGORITHM, KNOB 4; press SEQ, SEL; white 1 --> |
+| move a knob on the MOD track by turning it | On the MOD track's Lanes page (with a MOD pattern picked on **KNOB 1**), press **SEL** and pick LEARN. Then turn the knob you mean, on any page: it becomes a new lane, and the Lanes page comes back. |
 | clear a knob's automation | Hold **SEL** and turn the knob. This clears its motion and locks in the pattern (or, with steps held, only theirs). <!-- hint: hold SEL; turn KNOB 1 --> |
 | see the next bar | Press **OCT+** on Steps. (While **SEQ** is held, **PRESETS** sets the track's sound, so you can try notes before you write them; the keys play at the octave **OCT** set on the sound pages.) <!-- hint: press OCT+ --> |
 | move a whole pattern an octave | On Steps, hold **SEQ** and press **OCT−** or **OCT+**. Hold **HOME** and press **REC** to undo it. <!-- hint: hold SEQ; press OCT+ --> |
@@ -160,15 +169,18 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | change the pattern | On Steps, turn **KNOB 1**. While it plays, the new pattern comes in at the next bar line. Until then, the knob reads NEXT 1>2 and the tag line says "next P2". |
 | weave two patterns | On the track, press **ARP** and go to its last page, Weave. Press a black key for the track to weave in and a white key for its pattern; **KNOB 3** sets the rule. From then on, it plays woven. To bring it in by hand instead, set **KNOB 4** to "on WEAVE", then pick the WEAVE track with **ALGORITHM** and hold that track's white key. <!-- hint: press ARP; black 2; white 1; turn KNOB 3 --> |
 | change the sound | Press **EDIT** and turn **PRESETS** to step through the engine's own sounds. A name like "BASS 3/11" tells you what the sound is for and where you are in the list. **SEL** changes the engine. |
+| change the engine | Hold **EDIT** and turn **ALGORITHM**. The track loads the new engine's first sound. |
 | edit a drum sound | On a drum track, press **EDIT** and press the sound's black key. The knobs are the model's own four. Turn **SELECT** for the model, random, pan and volume. Its **SEL** list has the play mode. <!-- hint: press EDIT; black 1 --> |
 | shape one drum | On a drum track, press **ENV** and press the drum's black key to get its own attack, hold, decay and lag. Turn **SELECT** for its filter: **PRESETS** picks low-pass, high-pass or band-pass, and the knobs set cutoff, resonance, envelope and drive. <!-- hint: press ENV; black 1 --> |
 | play a sample | On a drum track, set a key's model to sample. On a synth track, press **SEL** and set ENGINE to sample. The sample knob picks the sample. |
 | load my own samples | Open <https://daemon-summoner.github.io/fm1-soundplant/samples/> in Chrome or Edge with the FM-1 connected by USB. Add, replace, rename, reorder or remove samples, then press Send. They come after the factory samples, as user 1, user 2 ... |
+| make a WAV of a song | Save a backup, then open it on <https://daemon-summoner.github.io/fm1-soundplant/export/>, pick the project and its song or a scene, and press Export. |
 | get the breaks back (0.7 on) | On the samples page, press Add the breaks, then Send. |
 | chop a break | On a synth track, press **SEL** and set ENGINE to slice. Each key plays one slice of the break, with F3 playing the first. Write them on the steps in any order. To load your own break, run `tools/soundplant_samples.py load "amen.wav@2"` (here, a loop of 2 bars). |
 | change the filter | Press **ENV** and turn **SELECT** to Filter. **PRESETS** changes the filter type. |
-| give a sound some character | Press **FX** for the Character page. **PRESETS** changes the type (drive, fold, crush, ring, tilt, tape, sampler), and the knobs set its amount, tone and mix. |
-| use the effects | Press **FX** and turn **SELECT** to Sends, the track's sends. Keep turning to reach FX I and FX II, where **PRESETS** picks the effect. |
+| put an effect on a track | Press **FX** for Insert 1 (turn **SELECT** once for Insert 2). **PRESETS** steps to the next effect, or press **SEL** and pick one from the list. The knobs set its three values and the mix. See [Effects](#effects). |
+| use the send effects | Press **FX** and turn **SELECT** to Sends, the track's sends. FX I and FX II are **GLO**'s, after Mix (or pick them in Sends' **SEL** list): there **PRESETS** picks the effect and **KNOB 4** sets its return. |
+| put an effect on the whole mix | Press **GLO** and turn **SELECT** to Master FX. **PRESETS** picks the effect, and **KNOB 4** sets the mix. |
 | play | Press **PLAY**: every track starts from step 1. On Steps or Bar, hold **SEQ** and press **PLAY** to start from the bar on screen. |
 | record live | Hold **REC** and press **PLAY**. Recording starts from step 1 straight away (after the count-in, if you set one). With COUNT on "on note", nothing moves until you play: your first note lands on step 1. |
 | record while playing | While it plays, hold **REC** and play: it records for as long as you hold **REC**. Hold **REC** and press **PLAY** to keep recording on. |
@@ -180,19 +192,23 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | set the tempo | Press **HOME** and turn **KNOB 1**. Hold **HOME** while you turn it for tenths. On any page, you can also hold **HOME** and turn **SELECT**. |
 | use a throw | Press **FX** and turn **SELECT** to Throws. Hold a key: the lower octave works on the drums and the upper octave on the melodic tracks. Hold **REC** while it plays to record throws into the THROW track. <!-- hint: press FX; turn SELECT; white 1-16 --> |
 | make a new scene | Press **HOME** and press an empty white key. It becomes a copy of the scene that is playing. **OCT+** puts scenes 17 to 32 on the white keys. <!-- hint: press HOME; white 2 --> |
+| clear a scene | On Arrange, hold the scene's white key for about a second. SoundPlant asks first. |
 | switch scenes while playing | On Arrange, press the scene's white key, and it starts at the next bar. Press it again to switch at once. To wait for the end of T1's pattern instead, set SCENES SWITCH in the **SEL** list to "pattern end". <!-- hint: press HOME; white 2 --> |
-| mute a track | On Arrange or Mix, press its black key. On Mix, hold it to solo the track for as long as you hold it. <!-- hint: black 1 --> |
-| mute one drum sound in a scene | On Arrange, hold the kit track's black key and press white keys 1 to 11. <!-- hint: black 1; white 1-11 --> |
+| mute a track | On Mix, tap its black key: its sound goes off (its notes keep playing, so its reverb and echoes ring out), and the mute stays whatever scene plays. To take the track out of a scene's arrangement instead, press its black key on Arrange: its notes stop in that scene. <!-- hint: press GLO; black 1 --> |
+| hear only a track's reverb and echoes | On Mix, hold **SEL** and tap the track's black key: wet only, its own sound off, its sends to FX I and FX II still on. Do it again, or tap the key, to have it back. <!-- hint: press GLO; black 1 --> |
+| mute one drum sound | On Mix, hold the kit track's black key and press white keys 1 to 11: their sound goes off, in every scene. To mute a sound's notes in one scene, do the same on Arrange. <!-- hint: press GLO; black 1; white 1-11 --> |
+| sweep the mix or the drums with a filter | Press **GLO** and turn **SELECT** to Master filter. Turn **KNOB 3** left for a low-pass on the whole mix, right for a high-pass; **KNOB 1** does the same to the drums alone, **KNOB 2** to the synths. In the middle, they're off. <!-- hint: press GLO; turn SELECT, KNOB 3 --> |
 | make the whole mix pump with the kick | Press **GLO**, turn **SELECT** to Master out and turn **KNOB 4** (pump). **SEL** picks what drives it and how fast it swells back. <!-- hint: press GLO; turn SELECT, KNOB 4 --> |
-| solo a track | On Mix, hold its black key (hold several to solo them together). Let go and the mutes come back. Tap it twice and the solo stays when you let go (also on other pages); tap any track's black key on Mix to end it. <!-- hint: black 1 --> |
+| solo a track | On Mix, hold its black key (hold several to solo them together): the others are muted at the mixer. Let go and they come back. Tap it twice and the solo stays when you let go (also on other pages); tap any track's black key on Mix to end it. <!-- hint: press GLO; black 1 --> |
 | sweep a few tracks together | Press **GLO** and turn **SELECT** to LFO, the shared LFO. The black keys pick the tracks, and **KNOB 4** picks what it moves. <!-- hint: press GLO; turn SELECT, KNOB 4; black 1,2,3 --> |
 | play a progression | Turn **ALGORITHM** to COND and press **EDIT**. Play a chord, and every track that follows the conductor moves to it. To write it down, press **SEQ** and press a step to put the chord there. On the Bar page, set the scale to 4 so each step lasts a beat. <!-- hint: turn ALGORITHM; press EDIT; white 1,3,5 --> |
 | let a track lead the chords | On COND, press **EDIT** and turn **SELECT** to Follow. Press the track's black key, and its notes set the chord for the others. A chord part or a bass line works well. Press the same key again to turn it off. <!-- hint: press EDIT; turn SELECT; black 3 --> |
 | harmonize a track to the chords | Give the conductor some chords: play them on COND's keys, or let a track lead from its Follow page. Then go to the track you want to harmonize, press **SEL** and set FOLLOWS CONDUCTOR to harmony. Each of its notes snaps to the nearest note of the conductor's chord. With **ch. deg**, each note's place in the scale picks a chord note instead. <!-- hint: press EDIT; press SEL; turn ALGORITHM --> |
 | get new sounds for the band | Press **HOME**, press **SEL** and pick RANDOMIZE PRESETS: T2 to T8 each get a random preset for their part. Press **SEL** for yes. |
 | save | SoundPlant saves by itself when it is stopped and quiet. **SAVE** saves at once. Hold **SAVE** and press white key 1 to 3 to save to that slot. <!-- hint: press SAVE --> |
-| keep a sound | On a sound page, hold **SAVE** and press a white key. The sound becomes that user preset. <!-- hint: hold SAVE; white 1 --> |
-| load a project | Hold **HOME** and press white key 1 to 3 to load that slot. An empty slot says so, and nothing changes. If you have unsaved changes, SoundPlant asks first: press **SEL** for yes. You can also press **HOME** and press **SEL**. On LOAD PROJECT, turn **ALGORITHM** to pick the slot, then press **SEL**. After Proj 3 come the songs built into the FM-1, as Demo: and the song's name. NEW PROJECT starts an empty project in a free slot, with its sounds picked at random (new ones, as RANDOMIZE PRESETS gives). <!-- hint: hold HOME; white 1-3 --> |
+| keep a sound | On a sound page, hold **SAVE** and press a white key. The sound becomes that user preset (U1 to U16; SAVE AS PRESET on the **SEL** list reaches U64). <!-- hint: hold SAVE; white 1 --> |
+| add a preset pack | Open the site's Presets page in Chrome or Edge, connect, open the pack (or a Juno-106 or Prophet-5 bank), drag presets onto slots and press Send to the FM-1. |
+| load a project | Hold **HOME** and press white key 1 to 3 to load that slot. An empty slot says so, and nothing changes. If you have unsaved changes, SoundPlant asks first: press **SEL** for yes. For the list, press **GLO** and press **SEL**: it starts with your three projects, each with its tempo and scenes, then the songs built into the FM-1, as Demo: and the song's name. Pick one with **SELECT** and press **SEL** to load it. An empty slot starts a new project there, with its sounds picked at random. <!-- hint: hold HOME; white 1-3 --> |
 | listen on Bluetooth headphones | Put them in pairing mode. Press **GLO**, turn **SELECT** to Setup and press **SEL**. Turn **SELECT** to AUDIO DEVICE and press **SEL**. Turn **SELECT** to the headphones and press **SEL**. |
 
 ### The buttons
@@ -202,23 +218,33 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | **PLAY** | Starts and stops. Every track starts from step 1. To start from the bar on screen instead, hold **SEQ** on Steps or Bar and press **PLAY**. If you change a track's scale or length, it stays in time with the others. On the Song page, it plays the song from the selected slot. Hold **REC** and press **PLAY** to record live. |
 | **REC** | While it plays, hold **REC** to record for as long as you hold it. On a sound page, the knobs you turn are recorded too. While stopped, tap it to start step recording. Hold it while stopped (or on Steps) to set up recording with the knobs: click, count-in, quantize and mode. |
 | **SEL** | Opens a list of this page's settings and actions. Hold a step and press it to see the step's notes. When SoundPlant asks a question, **SEL** means yes. |
-| **HOME** | Opens Arrange. On Arrange, it opens the Song page, and **SELECT** goes on to the Garden. Hold it as a shift key for buttons and knobs: undo and redo, fine tempo, and the scenes on **PRESETS**. Hold it and press white key 1 to 3 to load that project. When SoundPlant asks a question, **HOME** means no. |
-| **SEQ** | Opens Steps; page 2 is Bar. Hold it on Steps and the keys play the track and set what a step writes (**PRESETS** sets the track's sound, and **OCT** moves the whole pattern an octave). Hold it on Bar and black keys 1 to 4 jump to a bar or loop bars. Hold it on Steps or Bar and press **PLAY** to start from the bar on screen. |
-| **EDIT** | Opens Engine. Page 2 is Play and page 3 is Play 2 (the octave). The knit, rayon and acid engines have a page 4, Sub, with the engine's second set of knobs. A sample track in a loop mode has its Loop page second. On a drum track, page 2 holds the key's model, random, pan and volume, and page 3 its sends. On the conductor, the pages are its key, the routing and Follow. |
-| **ENV** | Opens Envelope (on a drum track: lag, attack, random, length), then Filter, then the filter's envelope. |
-| **FX** | Opens Character, the track's own effect. Next come Sends, the track's sends to FX I and FX II, and then FX I and FX II, the two effects. |
+| **HOME** | Opens Arrange. On Arrange, it opens the Song page, and **SELECT** goes on to the Garden. Hold it as a shift key for buttons and knobs: undo and redo, the scenes on **PRESETS**, and a knob back to its default (on Arrange, **KNOB 1** sets the tempo in tenths). Hold it and press white key 1 to 3 to load that project. When SoundPlant asks a question, **HOME** means no. |
+| **SEQ** | Opens Steps; page 2 is Bar. On the MOD track, it opens Lanes. Hold it on Steps and the keys play the track and set what a step writes (**PRESETS** sets the track's sound, and **OCT** moves the whole pattern an octave). Hold it on Bar and black keys 1 to 4 jump to a bar or loop bars. Hold it on Steps or Bar and press **PLAY** to start from the bar on screen. |
+| **EDIT** | Opens Engine. The pages go from the sound to how it plays. On most engines, page 2 is Play (mode, glide, bend and octave) and page 3 is Play 2 (low cut and volume). On rayon, tulle and acid, page 2 is Sub, with the engine's second set of knobs (on lace, Exciter; on tartan, Voices), and Play and Play 2 follow it. Rayon has its Ops page after Sub, tulle its Grain page and tartan its Morph page. A MIDI track, and a kit key whose model has eight knobs, have Engine 2. On knit, the pages are Engine, Osc 2, Mod, Levels, Play and Play 2. A sample track in a loop mode has its Loop page second. On a drum track, page 2 holds the key's model, random, pan and volume, and page 3 its sends. On the conductor, the pages are its key, the routing and Follow. |
+| **ENV** | Opens Envelope, then Filter, then the filter's envelope (acid: Envelope and Filter only; a MIDI track has none). On a drum track: the key's Envelope (attack, hold, decay, lag) and Filter, then Kit env (lag, attack, random, length) and Kit filter. |
+| **FX** | Opens Insert 1, the track's first effect, then Insert 2. Next come Sends, the track's sends to FX I and FX II, and Throws. The two send effects themselves are on **GLO**. |
 | **LFO** | Opens LFO. Page 2 has the type's fourth and fifth knobs. |
-| **ARP** | Opens Players. With the arp, page 2 has its second set of knobs and page 3 is hold. |
-| **GLO** | Opens Mix. Turn **SELECT** for Master EQ, Master color, Master out, LFO (the shared LFO) and Setup. |
+| **ARP** | Opens Players. With the arp, page 2 has its second set of knobs and page 3 is hold. With random, page 2 has its randomization and page 3 the octaves. Weave is last. |
+| **GLO** | Opens the page you had open last of its own (Mix at first; pressed on one of them, Mix). Turn **SELECT** for FX I, FX II, Master EQ, Master FX, Master filter, Master out, LFO (the shared LFO) and Setup. |
 | **SAVE** | Saves. Hold it and press a white key to save to a slot, or to keep a sound. |
 | **OCT−** / **OCT+** | Move the keys an octave. On Steps, they show the bar before or after (with **SEQ** held, they move the pattern an octave), and with a step held, they nudge it. In step record, they move the cursor. On Arrange and Song, they put scenes 1 to 16 or 17 to 32 on the white keys. |
 | **SELECT** | Turns to a button's next page. In a list, it moves up and down. |
-| **ALGORITHM** | Picks the track. In a list, it changes the row's value. |
-| **PRESETS** | Steps to the next item of whatever the page shows: a preset, a drum key, an effect, a pattern, a drum sound, a scene. |
-| **KNOB 1–4** | Set the four values at the bottom of the screen. |
+| **ALGORITHM** | Picks the track. On the MOD track's Lanes page, it picks the lane first. In a list, it changes the row's value. |
+| **PRESETS** | Steps to the next item of whatever the page shows: a preset, a drum key, an effect (it stops at the list's first and last), a pattern, a drum sound, a scene. On the MOD track's Lanes page, it steps the lane to its next shape. |
+| **KNOB 1–4** | Set the four values at the bottom of the screen. Hold **HOME** and turn one to put it back to its default (see below). |
 
-Hold any button for a second, and a card explains it. The two lines at the bottom of the screen always say
+Hold any button but **HOME** for a second, and a card explains it. The two lines at the bottom of the screen always say
 what each control does on the page you're on.
+
+**Back to the default.** Hold **HOME** and turn a knob, on a sound, effect or mix page, and it goes back to where it starts: a master
+filter to off, a pan to the centre, an effect's knob to that effect's own starting value, a sound's knob to the
+engine's, a master value to a new project's. The screen and the screen reader say it ("melodic off"). (Steps, Bar, Arrange, Song, Setup, the MOD pages and the
+lists don't reset; there the knob turns as usual. On Arrange, **KNOB 1** keeps setting the tempo in tenths.) With a step held, **HOME** doesn't reset its locks: hold **SEL** and
+turn the knob to clear them.
+
+**The middle holds.** The master filters, a pan and a pitch that sit in the middle stop there as you turn through
+it, and stay for a couple of clicks before going on, so a sweep can rest at off. A value sent over MIDI lands where
+it says.
 
 ## Getting around
 
@@ -282,10 +308,11 @@ SoundPlant couldn't do something, and the message tells you why.
 
 ### The tracks
 
-Turn **ALGORITHM** to pick a track. After T1 to T8 come COND (the conductor), THROW (the throws) and WEAVE. On Mix,
+Turn **ALGORITHM** to pick a track. After T1 to T8 come COND (the conductor), THROW (the throws), WEAVE and MOD. On Mix,
 **ALGORITHM** steps through the mixer strips instead: T1 to T8, then the effect returns FX I and FX II. On the
 Engine, Play, Envelope, Filter, LFO and Players pages, the keys play the track you picked. On a drum track, the
-black keys are the eleven drum keys, and the white keys play them too. On FX I and FX II, the keys play the
+black keys are the eleven drum keys. On a kit's **EDIT** pages the white keys are its steps (see [Kit](#kit)), and they
+play the drums while **EDIT** is held or while you record. On FX I and FX II, the keys play the
 instrument track you picked last, so you can hear the effect.
 
 ### The lights
@@ -294,7 +321,9 @@ instrument track you picked last, so you can hear the effect.
 armed. **SAVE** lights when there is something to save, and the current page's button is lit. On Steps, the steps
 with notes glow and the step playing is bright. On Arrange, the scenes in use glow and the one playing is bright.
 On Arrange and Mix, a track's black key is lit while the track plays. It is bright for the selected track and dark
-while the track is muted. Turn Setup's LIGHTS on to make the other buttons glow too.
+while the track is muted (on Arrange, its notes in the scene; on Mix, its sound at the mixer, or left out of a solo;
+dim there while it is wet only). Setup's LIGHTS sets all this: on (as a new project starts) lights the keys and makes
+the other buttons glow, keys lights only the keys, and off leaves them dark.
 
 ## Steps
 
@@ -312,18 +341,19 @@ type the bars are numbered squares on the tag instead.
 
 - **Hold SEQ and play keys** to choose what a step writes. The keys play the track, and the keys you hold
   together become the remembered notes, so you can write a chord. On a drum track, the key you play becomes the
-  sound shown. While **SEQ** is down, **OCT−** and **OCT+** shift the keys' octave. On a synth track, **PRESETS**
+  sound shown. While **SEQ** is down, **OCT−** and **OCT+** move the whole pattern an octave. On a synth track, **PRESETS**
   steps through the track's sounds, so you can try the notes before you write them. Letting go of **SEQ** changes
   nothing else.
 - **Tap a white key** to put the remembered notes on that step, or to clear the step.
 - **Hold a white key** to see the step. If you hold it longer than a tap, the step stays as it is. **KNOB 1** sets
   its velocity, and **KNOB 2** sets its length in steps. **KNOB 3** sets its chance. It goes from always, through
   a percentage, to the A:B cycles, which play on the A-th of every B times round. On a drum track, each sound on a
-  step has its own velocity, chance and tricks, and the knobs show those of the sound named in the header. Pick
+  step has its own velocity, chance, tricks and pitch, and the knobs show those of the sound named in the header. Pick
   the sound with its black key before you hold the step, or turn **PRESETS** while you hold it to go through the
   step's sounds. **KNOB 4** sets the step's pitch. On a synth track, its notes move by semitones, and a chord moves
-  all together. On a drum track, the step's hits play up to 24 semitones from their key's pitch. This is the
-  step's own note, separate from the key's pitch knob and its locks. **OCT−** and **OCT+** nudge the step earlier
+  all together. On a drum track, it sets the pitch of the sound named in the header, up to 24 semitones from
+  its key's pitch, so you can pitch the snare down without moving the clap on the same step. This is separate
+  from the key's pitch knob and its locks. **OCT−** and **OCT+** nudge the step earlier
   or later.
 - **Hold a step and tap a later white key** to stretch its note to that step. The length is set when you let go
   of that key. Turn **KNOB 2** to take it further, up to the pattern's whole length. It moves in quarter steps up
@@ -356,8 +386,8 @@ done.
 On a drum track, each sound on the step has its own tricks, as it has its own chance. The knobs show the tricks
 of the sound on screen. If you flam the snare, the kick on the same step still hits once, and you can multiply the hat in
 fours while the snare flams. On an empty drum step, the tricks belong to the step itself (a jump works there), and
-a sound you add later plays them. When you take a sound off a step, it loses its own velocity, chance and tricks
-there. If you put it back or record it again, it starts plain.
+a sound you add later plays them. When you take a sound off a step, it loses its own velocity, chance, tricks and
+pitch there. If you put it back or record it again, it starts plain.
 
 | # | Trick | Values: 1 to 9, then random |
 | --- | --- | --- |
@@ -365,13 +395,13 @@ there. If you put it back or record it again, it starts plain.
 | 2 | hold: keeps the note going over the next steps | 1 to 9 steps |
 | 3 | multiply: retriggers the step | 1 to 9 hits |
 | 4 | velocity | 4, 8, 16, 32, 64, 100, 112, 127, 0 |
-| 5 | ramp up: the note climbs the scale each time round | 2 to 6 steps over one octave, then over three |
+| 5 | ramp up: the note climbs the scale each time round | 2 to 6 steps over one octave ("2 in 1" .. "6 in 1"), 2 to 5 over three ("2 in 3" .. "5 in 3"), random |
 | 6 | ramp down | the same |
 | 7 | random: a different note of the scale each time round | the same |
 | 8 | glide: slides into the note | 10 % to 80 %, then off |
 | 9 | bend | down-up, up-down, bumps, springs, fades, random 1 and 2 |
 | 10 | tonality: how the step follows the conductor | ignore, transpose only, octave up, fifth up, third up, chromatic up, chromatic down, quantize 33 %, 66 %, 100 % |
-| 11 | jump: moves the playhead | to step 1, 5, 9, 13, forward, back, either, stay, align |
+| 11 | jump: moves the playhead | to step 1, 5, 9, 13, forward, back, fwd/back, stay, align, random, then to step 17 .. 61 for longer patterns |
 | 12 | skip lock: the locks play every Nth time round | a cycle of 1 to 9 |
 | 13 | skip trick: the other trick plays every Nth time round | a cycle of 1 to 9 |
 | 14 | skip trigger: the step plays every Nth time round | a cycle of 1 to 9 |
@@ -380,8 +410,8 @@ there. If you put it back or record it again, it starts plain.
 A step whose tonality is **ignore** follows nothing. Its notes stay as they are, whatever the conductor's chord,
 and harmony leaves them alone too. For the three skips, the value carries on past random. The same cycles come
 round again, first playing every time but the last, then playing only the first time. A new trick starts at its
-default: pulse and hold 4, multiply 2, velocity 64, the ramps and random 4, glide 40 %, bend down-up, tonality
-fifth up, jump forward, the skips a cycle of 2, and flam 4 32nds.
+default: pulse and hold 4, multiply 2, velocity 64, the ramps and random "5 in 1", glide 40 %, bend down-up, tonality
+fifth up, jump to 13, the skips a cycle of 2, and flam 4 32nds.
 
 Pulse and hold keep time. The playhead keeps moving, the steps they cover give way to them, and the track carries
 on where it would have been. On a drum track, only the sound with the trick gives way. The other sounds play
@@ -412,7 +442,7 @@ letters show the tricks of the sound on screen, or of another sound when that on
 
 Hold a step and press **EDIT**, **ENV**, **FX** or **LFO**. The knob strip becomes that module's four knobs for
 the held step. Turn **SELECT** for the module's other pages. **ENV** has the envelope, the filter and the filter
-envelope, and **FX** has the character and the sends. A knob shows "–" when the step has no lock on it, and locked
+envelope, and **FX** has Insert 1, Insert 2 and the sends. A knob shows "–" when the step has no lock on it, and locked
 values show in red. Turn a knob to lock its value on the step, and let go of the step to go back. A lock lasts
 until the next step that plays without one, and that step plays the knob's own value again.
 
@@ -521,7 +551,7 @@ keeps its own. **KNOB 2** sets its length, from 16 to 64 sixteenths, or the step
 
 **Keep it.** The **SEL** list on the Weave page has KEEP AS PATTERN. It writes the weave into the track's first
 empty pattern, so you can edit it like any other. To make variations, weave a pattern with a shifted copy of
-itself: copy it, use ROTATE FORWARD, then weave it by steps. To make a riff, weave a drum pattern's rhythm with a
+itself: copy it, use ROTATE (turn **ALGORITHM** to how far), then weave it by steps. To make a riff, weave a drum pattern's rhythm with a
 melody's notes.
 
 <img src="img/screen-weave.png" width="240" alt="ARP's Weave page on T2: T2 weaves with T1, by rhythm: T2 P1's rhythm, T1 P1's pitch; rows for T2 P1's steps, T1 P1's, and what plays; on, it plays woven" title="A weave set up"> <img src="img/screen-woven.png" width="240" alt="The WEAVE track's page: ten boxes, T1 to T8, COND and THROW; T2's lit while its key is held, its weave T1 P1, rhythm" title="Weaving">
@@ -534,7 +564,7 @@ melody's notes.
   moves until you play. That note lands on step 1, and everything runs from there.
 - To record while it plays, hold **REC** and play. It records only while you hold **REC**. To keep recording on,
   hold **REC** and press **PLAY**. Press **REC** again to turn it off.
-- While you record, any knob you turn on a sound page (Engine, Envelope, Filter, Character, Sends, LFO ...) writes
+- While you record, any knob you turn on a sound page (Engine, Envelope, Filter, Insert 1, Sends, LFO ...) writes
   its motion onto the steps as locks as they play. To punch it in, hold **REC** while it plays and turn the knob.
   It records while you hold **REC**, and the keys record too.
 - To record chords on the conductor, turn **ALGORITHM** to COND and record the same way. Each chord lands on the
@@ -576,7 +606,9 @@ plucks and leads send to the delay. Press **SEL** for the list:
 
 - PRESET picks a preset by name. ENGINE changes the engine and loads its first sound.
 - SCRAMBLE gives you a random sound.
-- The list also has SAVE AS PRESET and RESET SOUND.
+- The list also has SAVE AS PRESET and RESET SOUND. SAVE AS PRESET keeps the sound as one of your 64 user presets,
+  U1 to U64: turn **ALGORITHM** to the slot and press **SEL**. If the slot holds a preset, SoundPlant asks first. For
+  U1 to U16 there's a shortcut: hold **SAVE** and press a white key.
 - Use COPY SOUND, then PASTE SOUND on another track, to put the same sound there, just as loading a preset would.
   The track keeps its own level, pan, player and MIDI OUT. A synth's sound pastes onto a synth track, and a kit onto
   a kit track. Undo takes it back.
@@ -610,23 +642,28 @@ the same chord:
 Harmony and ch. deg need a chord. Until the conductor has played one, they behave like diatonic. A step whose
 tonality is **ignore** follows nothing.
 
-<img src="img/screen-engine.png" width="240" alt="The Engine page on T2: the engine, its picture, the preset name, and its four knobs from 00 to 99" title="The Engine page"> <img src="img/screen-play.png" width="240" alt="Play: voice mode, portamento, bend range and volume" title="The Play page">
+<img src="img/screen-engine.png" width="240" alt="The Engine page on T2: the engine, its picture, the preset name, and its four knobs from 00 to 99" title="The Engine page"> <img src="img/screen-play.png" width="240" alt="Play: voice mode, portamento, bend range and octave" title="The Play page">
 
 | Engine | Knobs | Presets |
 | --- | --- | --- |
-| knit | wave, detune, voices, width | 11 |
-| rayon | bright, ratio, edge, tine | 10 |
+| knit | wave, detune, voices, width | 40 |
+| rayon | bright, ratio, edge, tine | 18 |
 | jacquard | table, scan, bend, ripple | 11 |
 | bellows | stops, pedal, rotor, rate | 9 |
+| tartan | chord, spread, rotate, detune | 16 |
 | cane | model, timbre, color, damp | 8 |
+| lace | material, bright, damp, position | 14 |
 | voile | model, timbre, color, breath | 7 |
 | sample | sample, start, length, mode | 18 |
 | slice | sample, slices, pitch, gate | 11 |
+| tulle | sample, position, spray, scan | 9 |
 | acid | wave, accent, slide, tune | 8 |
 | kit | the model knobs of the key shown | |
 | midi | eight knobs, each sending a CC | |
 
-Knit and rayon have a second set of knobs. To reach them, press **EDIT** and turn **SELECT** to the Sub page.
+Rayon, tartan, lace, acid and tulle have a second set of knobs. To reach them, press **EDIT** and turn **SELECT** once:
+the Sub page (on lace, Exciter; on tartan, Voices). Rayon, tartan and tulle have a third after it: Ops, Morph and
+Grain. Knit has three more pages instead, Osc 2, Mod and Levels.
 
 ### Knit
 
@@ -637,12 +674,42 @@ saw through a square to a narrow pulse. Put an LFO on it for PWM. **voices** sta
 in unison. **detune** spreads their pitches, finely at first and widely toward the end, and **width** spreads them
 across the stereo field. With a single voice, **detune** gives a slow drift of the pitch instead.
 
-On the Sub page, **osc 2** adds one more copy of the wave, up to 24 semitones above or below the note. **level**
-sets how loud it is, and 0 turns it off. **sub** adds a sine an octave down, and **noise** adds noise. **detune**
-also tunes osc 2 up to 20 cents above its interval, however many voices you have. For the classic sound of two
-oscillators beating, set osc 2 to 0 semitones and add a little detune. To tune osc 2 finely, hold **HOME** and turn
-**KNOB 1** ("osc 2 fine"). This goes 50 cents either way and tunes osc 2 alone, without the drift or spread that
-detune brings.
+Osc 2 adds one more copy of the wave. To set it up, press **EDIT** and turn **SELECT** once, to the Osc 2 page.
+**interval** puts osc 2 up to 24 semitones above or below the note. **fine** tunes it by up to 50 cents either way,
+without the drift or spread that detune brings. **detune** on the Engine page also tunes osc 2 up to 20 cents above
+its interval, however many voices you have. For the classic sound of two oscillators beating, set the interval to 0
+semitones and add a little detune. **wave** starts at same, where osc 2 plays osc 1's wave and follows an LFO on it.
+Turn it to saw, square, pulse, triangle or sine to give osc 2 a wave of its own. **shape** sweeps osc 2 from a saw
+through a square to a narrow pulse, as **wave** does for osc 1. It counts for saw, square and pulse, and turning
+**wave** to one of them sets **shape** there.
+
+Turn **SELECT** again for the Mod page, where osc 2 shapes osc 1 and the sub gets its wave. **sync** restarts osc 2
+each time osc 1 starts a new cycle, so osc 2 always plays at osc 1's pitch and its interval changes its tone instead.
+With **sync** on, set osc 2 to pulse in unison on the Osc 2 page for the SH-101's saw and pulse from one oscillator.
+**sweep** lets the filter envelope raise osc 2's pitch, by up to 48 semitones at the envelope's peak. With **sync**
+on, a sweep gives the classic sync lead. **cross** lets osc 2 move osc 1's frequency, for metallic and growling
+tones. It works even when osc 2's level is 0, so you hear only its effect. **sub** picks the sub's wave: a sine or a
+square an octave down, or a square or a narrow pulse two octaves down, like the SH-101's. At 0 and off, the four
+knobs leave knit as it was. To hear the Mod page, try the presets sync lead, rubber bass, poly sync, cross growl and
+step bleeps.
+
+On the Mod page, the **SEL** list has two extras after the knobs. **OSC 1 LEVEL** turns osc 1 down, from 100% to 0,
+so in a synced patch you hear only osc 2, or the two oscillators balance either way. **SWEEP TO** picks what
+**sweep** moves: osc 2's pitch (as it always did) or osc 1's pulse width, so the filter envelope narrows the pulse as
+a Prophet-5's Poly-Mod does. Both start where knit always was, so older projects and presets sound the same.
+
+Turn **SELECT** once more for the Levels page. **osc 2** sets how loud osc 2 is, and 0 turns it off, so osc 2 sounds
+only when this is above 0. **sub** sets how loud the sub is, and **noise** adds noise. **analog** makes knit behave
+more like an analog synth. Each oscillator drifts slowly in pitch on its own, each note comes out a little different
+in pitch, brightness and envelope, the edges of the wave get softer, and the sound saturates a little before the
+filter. At 0, knit is exact. To hear what osc 2 does, try the presets fifth lead, pulse bass, chime keys and reed pad,
+and for analog, warm poly, old strings and old lead. Knit's Play and Play 2 pages come last, after Levels, and Play 2
+has the track's volume, as on the other engines.
+
+Some of knit's presets come with an effect on Insert 2. The Juno-style ones (juno pad, juno brass, juno bass, juno
+str) carry the juno chorus, and so do hoover, deep stab, liquid pad and rave stab. Dub chord carries a delay, rat stab
+and noise burst the rat, hypnotic and dirty reese a phaser, neuro an autowah. Rumble is for techno: put it on its own
+track and play a low note with each kick, and its rumble rings on under the beat.
 
 A wide unison costs more than an ordinary voice, so knit plays at most six voices, or five when its unison is set
 to seven. A new note beyond that takes over the oldest one.
@@ -651,7 +718,8 @@ to seven. A new note beyond that takes over the oldest one.
 
 <img src="img/screen-engine-rayon.png" width="240" alt="Engine on T3 rayon, the glass bell preset: the carrier's circle with the modulator turning on it; knobs bright 47, ratio 3.5:1, edge 00, tine 23" title="Rayon">
 
-Rayon is two-operator FM in the DX style. Use it for e-pianos, bells, mallets and basses. **bright** sets how much
+Rayon is FM synthesis in the DX style: a pair of operators, with an optional second pair. Use it for e-pianos, bells,
+mallets and basses, and with the second pair for growls, clavs, digital leads and layered bells. **bright** sets how much
 the modulator moves the carrier, and a soft note gets less. **ratio** sets the modulator's pitch relative to the
 note. The left half of the knob gives a detuned 1:1 for slow beating. The right half gives ratios from 0.5:1 to 8:1,
 including the inharmonic ones that make bells. **edge** feeds the modulator back into itself, which turns it from a
@@ -660,6 +728,14 @@ quarter of a second. The harder you play, the louder it is. This is an e-piano's
 
 On the Sub page, **fall** sets how fast the brightness falls from the start of the note, and 0 holds it. **floor**
 sets how much brightness is left, and **keyscale** makes high notes less bright.
+
+Turn **SELECT** once more for the Ops page, where ops 3 and 4 join the pair. **ops** picks how. At off, rayon is the
+pair alone. On stack, ops 3 and 4 move the modulator, for denser and harsher sounds: growls, metal and digital leads.
+On layer, they play as a second pair beside the first, such as a bell over a soft body. **ratio** sets op 3's pitch
+relative to the note, from 0.5:1 to 16:1, with inharmonic ratios at the top of the knob. **depth** sets how much op 4
+moves op 3, and op 3 the modulator on stack. It falls with the brightness. **feedback** feeds op 4 back into itself
+for grit. To hear the Ops page, try the presets clav, growl bass, digital, grit brass, layer pad, metal hit and bell
+layer.
 
 ### Jacquard and bellows
 
@@ -672,9 +748,53 @@ the table's sixteen frames, and draws the frame that scan reads bright, bent and
 live beside the firmware, like the 909 cymbals' samples. Until the installer has written them, jacquard is silent,
 and picking it says NO WAVETABLES. Installing again from the site writes them.
 
+**Your own wavetables.** Add wavetables on the samples page ("Add wavetables"), and **table** goes on past the nine:
+U1, U2 and so on up to U16, by name ("U1 resonant"). Each is a WAV file:
+
+- a **wavetable**: frames of 2048 samples back to back, as Serum and Vital save them (a `clm` chunk in the file may
+  give another frame size), or
+- a **single cycle**: the whole file one wave.
+
+SoundPlant keeps 16 frames, spread across the table, each 128 samples (128 bytes a frame, 2 KB a table), and smooths each
+frame to the harmonics a 128-sample wave can hold. Wavetables live in the sample bank beside your samples: each takes
+one of the 32 places your samples use, and room in the bank. From a computer: `tools/soundplant_samples.py load ...
+wt:FILE.wav` (`wt:FILE.wav#8` keeps 8 frames).
+
 **Bellows** is the organ, with six drawbars. Its four knobs go from 1 to 8. **stops** picks the registration:
 transistor, combo, jazz, gospel, rock, theater, pipe or church. **pedal** adds the low 16' bar, and 1 leaves it out.
 **rotor** sets how deeply the rotating speaker swirls, with none at 1, and **rate** sets how fast it turns.
+
+### Tartan
+
+**Tartan** is Chordism, the chord synth, as an engine. Each key plays a chord of four voices, and each voice has its
+own wave, level and place in the stereo field. Use it for chord stabs, pads and keys from single notes. Its knobs:
+
+| Knob | What it does |
+| --- | --- |
+| chord | Picks the chord: octaves, fifth, minor, min7, min9, min11, major, maj7, maj9, sus4, 6/9, min6, 10th, dom7, 7b9 or half-dim, or one of the two that follow the conductor, in key and conductor. |
+| spread | Spreads the voicing: at 50 the chord as it is, lower closer, higher wider, in whole semitones. |
+| rotate | Turns the chord's voices around, from 0 to 3, so the levels and places below fall on other notes. |
+| detune | Detunes each voice a little more than the one before. |
+
+The Voices page sets the sound of the four. **waves** picks their waves together: saws, sines, pulses, squares,
+glass, harmonic, or one of the mixes. **shape** changes every wave: the sine folds, the triangle leans, the saw blends
+with its octave, the pulses narrow, harmonic adds partials. **width** spreads the voices across the stereo field,
+and **fm** lets the first voice bend the other three's phase, for bells and metal.
+
+The Morph page moves the voices. **morph** picks how loud each voice is, from sixteen shapes (all equal, rising,
+falling, the outer two, the inner two and so on), and **amount** sets how far. **pan** picks where each voice sits,
+from sixteen patterns, and **sway** sweeps each voice's shape a quarter cycle apart, so the chord's color slowly
+moves. The picture shows the chord: each voice at its place, as high as its note, as big as it is loud.
+
+The last two chords follow the conductor. **in key** stacks the conductor's scale in thirds on each note you play:
+in C major, D plays D minor 7, G plays G7, B plays B half-diminished, so every note's chord belongs to the key.
+**conductor** plays the conductor's chord of the moment, voiced from your note up: whichever key you press, you hear
+the song's chord at that height, and a chord you hold moves to the next one when the conductor changes. Until the
+conductor has a chord, conductor plays as in key.
+
+Tartan is a track like any other: follow the conductor to move its chords with the song, use the filter, envelopes,
+LFO and players as usual, and send it to the effects. Each note is already a chord of four, so a tartan track plays
+two at a time: the chord you play and the last one ringing out its release; a third takes over the oldest. Its presets are sixteen of Chordism's own, converted.
 
 ### Cane and voile
 
@@ -697,7 +817,7 @@ on the model. The fourth knob is SoundPlant's own.
 
 **damp** darkens the sound. The pluck gets softer, the bridge or bore duller, and on the bell and the drum the
 upper partials die first. The pluck and the strikes play once on each note. The bow and the breath start again on
-each note, and when you play legato they carry on while the pitch moves. Cane plays at most four voices at once,
+each note, and when you play legato they carry on while the pitch moves. Cane plays at most five voices at once,
 because each voice keeps its own strings and tubes in memory. A new note beyond that takes over the oldest one. If a
 note is too low for the bow or the flute, you hear it an octave up.
 
@@ -718,6 +838,33 @@ Turn it all the way up for a pure whisper.
 
 Most of these models cost about as much as any other voice, or less. Cane's bell, with its eleven partials, costs
 about a third more.
+
+### Lace
+
+**Lace** is a resonator: a set of twelve tuned modes, the ways a bar, a bell, a bowl or a string rings. Something sets the
+modes ringing, and each one dies away at its own speed. Use it for mallets, bells, singing bowls, plucked and bowed strings,
+glass and gongs. Its knobs:
+
+| Knob | What it does |
+| --- | --- |
+| material | Picks what rings: bar, marimba, church (a church bell, its hum two octaves under the note), glass, plate, string, wood, gong or bowl (a singing bowl, its modes in pairs that beat). |
+| bright | Sets how loud the higher modes are, from dark to bright. |
+| damp | Sets how fast the modes die away. The higher ones always die first. |
+| position | Sets where it's struck, from near the end to the middle. Each spot leaves out different modes. |
+
+The Exciter page sets what makes it ring. **exciter** picks a mallet (a strike on each note), noise (a breath, held
+as long as the note) or a bow (a held, scraping drive that settles into a tone). **stretch** pulls the modes closer
+together or further apart, from glassy to metallic. **spread** sends the modes across the stereo field, and
+**hardness** sets how hard the mallet is, how bright the noise is or how hard the bow presses. Lace rings in the
+release of the amp envelope, so its presets hold the sustain at the top and leave a long release.
+
+The picture shows what rings, shaking as it sounds. The mallet, the breath or the bow sits where it's struck, so
+turning **position** moves it. **bright** sends sparks off it, **damp** presses a felt pad on it, and **hardness**
+gives the mallet a soft, fuzzy head or a small, hard one. Up to five lace notes
+play at once across all tracks, and a sixth takes over the oldest. Each note keeps its modes in memory, and a
+repeated note on a ringing voice strikes it again; after you change the preset, the next note starts on silent modes.
+A note frees its voice once its modes have died away, so a long release doesn't hold one of the five. There are fourteen presets: lace, rosewood, kalimba, church bell,
+glass harp, air glass, harp, bowed wire, steel plate, wood block, gong, storm bell, prayer bowl and rubbed bowl.
 
 ### Acid
 
@@ -755,7 +902,14 @@ clap, shaker, tambourine, string (a plucked string), conga, tom, fm or sample. I
 (x kick, x snare, x hat, x clap, x tom, x rim, x fm, x noise), sophie, clang, or one of the 909 models (909 kick,
 909 snare, 909 tom, 909 rim, 909 clap, 909 hat, 909 open, 909 ride, 909 crash). The kit is tuned to C: kick G1,
 snare G3, low tom C3, high tom G3, conga C4, string C3, fm C5. To pick the key the knobs edit, press a black key or
-turn **PRESETS**. The four knobs on the Engine page belong to that key's model:
+turn **PRESETS**.
+
+Three kit tracks can play at once, because each kit takes its own share of the FM-1's memory, even with only one
+sound in use. If you make a fourth kit track, SoundPlant tells you which track is silent (for example "T4 SILENT, 3
+kits at most"), and that track's Engine page shows its pads faded behind "SILENT, 3 kits at most". It plays as soon
+as one of the other kits becomes another engine.
+
+The four knobs on the Engine page belong to the key's model:
 
 <img src="img/screen-drum-engine.png" width="240" alt="Engine on T1 kit: the eleven keys as pads, the snare picked; its knobs pitch, length, wires, punch" title="A drum key&#x27;s knobs"> <img src="img/screen-drum-key.png" width="240" alt="The Key page: the snare&#x27;s model, random, pan and volume" title="The Key page"> <img src="img/screen-drum-envelope.png" width="240" alt="ENV&#x27;s Kit env page on a drum track: lag, attack, random and length for the whole kit" title="The kit&#x27;s envelope">
 
@@ -823,8 +977,8 @@ then put that key on the bar's steps, just as on Steps. Tap to add it and tap ag
 light where it plays. That way you can shape a sound and write it without leaving the page. To lock a knob on a
 step, hold its white key and turn the knob. The key goes on the step if it was not there. To clear the lock, hold
 **SEL** and turn the knob. Hold **EDIT**, or record, and the white keys play the kit as before.
-Turn **SELECT** for the Key page.
-It has the model, random (a variation on every hit), pan, and volume in dB. Its **SEL** list sets the play mode:
+Turn **SELECT** for the Key page, and once more for the Sends page, the shown key's sends to FX I and FX II.
+The Key page has the model, random (a variation on every hit), pan, and volume in dB. Its **SEL** list sets the play mode:
 one-shot, gated, loop, or choke group 1 to 3. When you change a key's model, the new model starts from its own knob
 settings. COPY DRUM copies the drum on the key shown, and PASTE DRUM puts it on another key, in this kit or another.
 It copies the model, knobs, envelope, filter and sends. This is a quick way to start two snares tuned apart. On
@@ -832,7 +986,7 @@ It copies the model, knobs, envelope, filter and sends. This is a quick way to s
 four pages.
 
 **Kits.** On a kit track, **EDIT**'s **SEL** list has **KIT** and **SAVE KIT**. Use KIT to load a whole kit onto the
-track. You get its eleven keys with all their settings, plus the kit's envelope, filter, LFO and character. The
+track. You get its eleven keys with all their settings, plus the kit's envelope, filter, LFO and inserts. The
 track's level, pan, player and MIDI OUT stay as they are. SoundPlant comes with eleven kits, named for fibers and cloth:
 
 - **SoundPlant**: the kit a new project starts with.
@@ -891,14 +1045,14 @@ from the end back to the start. It plays to the end of the sample, or for as lon
 sample keys can sound at once, and a fifth takes over from the oldest.
 ### Samples
 
-SoundPlant carries a bank of samples. Sixteen of them are its own. There's a 909 kick, snare, hat and clap, a noise
-sweep, and piano, upright bass, strings, brass, flute and an orchestra hit. There's a vinyl loop, and four breaks
-for the slice engine (classic, heat, choke and ecstasy). After those come thirty-two slots for your own samples,
+SoundPlant carries a bank of samples. Seventeen of them are its own. There's a 909 kick, snare, hat and clap, a noise
+sweep, and piano, upright bass, strings, brass, flute and an orchestra hit. There's a vinyl loop, four breaks
+for the slice engine (classic, heat, choke and ecstasy), and bowl, a singing bowl for tulle. After those come thirty-two slots for your own samples,
 user 1 to user 32. The sample model on a drum key and the sample engine on a synth track both play them, and the
 knob shows each one's name.
 
-SoundPlant's own sounds live in the sample bank, in the FM-1's flash, beside yours. The bank holds 178 KB of sound,
-about 16 seconds at 22 kHz. The twelve sounds other than the breaks take 77 KB of it. The installer puts them
+SoundPlant's own sounds live in the sample bank, in the FM-1's flash, beside yours. The bank holds 162 KB of sound,
+about 14 seconds at 22 kHz. The thirteen sounds other than the breaks take about 100 KB of it. The installer puts them
 there after your samples. (Before 0.8, they were built into the firmware.) They don't use up user slots, so user 1
 to user 32 are all still yours. The sounds keep their own places on the sample knob, so kits, presets and your
 projects can find them.
@@ -933,7 +1087,7 @@ the loop's ends are marked. In loop and ping-pong modes, **SELECT** has one more
 Use **loop start** to set where the loop begins within the part that plays, and **loop len** to set how much of
 the rest it loops. At 0, loop len reads "auto", and it uses the sample's own loop or loops to the end. The loop
 point is crossfaded over 8 ms, so you won't hear a click wherever you set it. After that, the track's envelopes,
-filter, character and LFO shape the sound as they do for any engine. There are eighteen presets:
+filter, inserts and LFO shape the sound as they do for any engine. There are eighteen presets:
 
 - piano is looped, with a little tape. dusty keys is darker, with the tape wobbling. piano stab is short and
   bright, and rev piano is the piano backwards.
@@ -973,7 +1127,7 @@ How notes overlap depends on the play mode:
   beginning.
 - In legato mode, a new note moves to the same position in the new slice, so the time keeps running.
 
-After that, the envelopes, filter, character and LFO shape the sound as they do for any engine. The presets keep
+After that, the envelopes, filter, inserts and LFO shape the sound as they do for any engine. The presets keep
 the filter's key tracking at 0, so every slice sounds alike. A slice always plays to its gate, however short the
 note. The gate sets the length, not the step, so slices on the steps play through just as the break did.
 
@@ -1031,14 +1185,14 @@ evens out its peak level.
   tempo, and its root (slice 1) is F3 unless `:ROOT` says otherwise. The tool prints the tempo the loop has at its
   own speed. Trim the loop to exactly its bars first, because the slices are even cuts of the whole file.
 
-**How much fits.** The bank holds 178 KB of sound. Each sample keeps its own rate, and a lower rate fits more:
+**How much fits.** The bank holds 162 KB of sound. Each sample keeps its own rate, and a lower rate fits more:
 
 | rate | keeps sound up to | fits in all |
 |---|---|---|
-| 32000 Hz (`%32k`) | 16 kHz: bright drums and loops | 10 seconds |
-| 22050 Hz (`%22k`) | 11 kHz: most sounds | 14.7 seconds |
-| 16000 Hz (`%16k`) | 8 kHz: bass, pads, voices | 20 seconds |
-| 11025 Hz (`%11k`) | 5.5 kHz: lo-fi, sub bass | 29 seconds |
+| 32000 Hz (`%32k`) | 16 kHz: bright drums and loops | 9.8 seconds |
+| 22050 Hz (`%22k`) | 11 kHz: most sounds | 14.2 seconds |
+| 16000 Hz (`%16k`) | 8 kHz: bass, pads, voices | 19.5 seconds |
+| 11025 Hz (`%11k`) | 5.5 kHz: lo-fi, sub bass | 28.3 seconds |
 
 Put `%RATE` after a file to set its rate, or put `--rate RATE` right after `load` to set the rate for the rest.
 Otherwise the tool picks the highest of 22050, 16000 and 11025 Hz at which everything fits. It prints each
@@ -1050,6 +1204,36 @@ up to about 14 seconds long at 22050 Hz.
 The sound stops while the FM-1 writes the samples, and a fuller bank takes longer. When the screen says LOADED,
 the FM-1 has checked every byte. A track that was playing a sample keeps pointing at the same slot, so user 2 is
 still user 2, whatever is in it now.
+
+### Tulle
+
+**Tulle** plays a sample as a cloud of grains: short, overlapping pieces of it, each with its own fade, place, pitch
+and position in the stereo field. Use it for pads, drones, frozen moments, shimmers and smeared textures. Notes play
+the grains at their pitch, as the sample engine plays a sample. Its knobs:
+
+| Knob | What it does |
+| --- | --- |
+| sample | Picks the sample: one of SoundPlant's own, or one of yours. |
+| position | Sets where in the sample the grains come from. |
+| spray | Scatters each grain's position around it, and its start in time: at 0 the grains start at a steady rate, for a pitched buzz, and turned up they start at random, for a cloud. |
+| scan | Moves the position through the sample on its own. At 0 it stays still, for a frozen sound. |
+
+The Engine page is the playhead: where the grains come from. The Sub page is the grains themselves: **size** sets
+how long each grain is, from 10 ms (a buzz) to half a second (a smear), **density** sets how many start each second,
+from 2 (sparse) to 60 (a thick cloud), **pitch** detunes each grain at random, by up to an octave at the top, and
+**width** spreads the grains across the stereo field. To move through the sample by hand or with a pattern, put an
+LFO or a lock on **position**.
+
+Turn **SELECT** once more for the Grain page. **shape** changes each grain's fade: at 0 it swells and fades evenly,
+and turned up it starts sharply and rings out, like a pluck. **reverse** sets how many grains play backwards, from
+none to all of them. A new tulle track starts on **bowl**, a singing bowl that comes with SoundPlant for tulle.
+
+The picture shows the sample's waveform, with the part the grains come from lit and a dot at the position. While
+a note plays, each grain shows as a line at the spot it reads from, rising and fading as the grain does. Up to five
+tulle notes play at once across all tracks, and a sixth takes over the oldest. Each note has up to 8 grains sounding
+at once. When size and density ask for more, the grains spread out evenly instead. Tulle sounds best on a long, changing sample, such as a voice,
+a field recording or a pad of your own. SoundPlant's own sounds are short. There are nine presets: tulle, frozen keys,
+flute glow, brass haze, vinyl dust, hit stutter, thick cloud, backwards and bowl rain.
 
 ### MIDI
 
@@ -1064,24 +1248,36 @@ each one's CC number under it. To change which CC a knob sends, press **SEL** an
 to 119). They start as 74, 71, 73 and 72, which are cutoff, resonance, attack and release on most synths. The
 next four are 1, 75, 91 and 93: mod wheel, decay, reverb and chorus.
 
-A MIDI track has no envelope, filter, LFO, character or sends, so **ENV** and **LFO** take you to its knobs.
-**FX** shows only FX I, FX II and Throws. Play keeps its glide, voice mode and octave. SCRAMBLE sets the eight
-knobs at random and leaves their CC numbers alone. CC 9 on the track's channel still mutes it, but other CCs
+A MIDI track has no envelope, filter, LFO, inserts or sends, so **ENV** and **LFO** take you to its knobs.
+**FX** shows only Throws. Play keeps its glide, voice mode and octave. SCRAMBLE sets the eight
+knobs at random and leaves their CC numbers alone. The Mix page's mutes turn off sound, so they leave a MIDI track's
+notes alone: mute it on Arrange. CC 9 on the track's channel still mutes it, but other CCs
 coming in on its channel do nothing. That way, a synth that echoes CCs back can't change the CC numbers.
 
 ### The synth pages
 
-On the Engine page, turn **SELECT** for the Play page. It sets poly, mono or legato, portamento, the bend range
-(off, 1 to 7 semitones, or an octave) and the track's volume. Turn it again for Play 2, which sets the sound's
-octave, from two down to two up. Bass presets come an octave or two down. This moves every note the track plays,
-including the steps. On knit and rayon, turn once more for Sub.
+EDIT's pages start with the sound and end with how it plays. On most engines, turn **SELECT** once from the Engine
+page for the Play page. Some engines have pages before it: knit Osc 2, Mod and Levels (see [Knit](#knit)); rayon
+Sub and Ops; tartan Voices and Morph; tulle Sub and Grain; lace Exciter; acid Sub; midi Engine 2; and the sample
+engine Loop, when the sample loops.
+
+The Play page sets poly, mono, legato or retrig, portamento, the bend range (off, 1 to 7 semitones, or an octave) and
+the sound's octave, from two down to two up. Mono restarts the envelopes from where they are, so with a slow release a
+new note starts partway up; retrig is mono with both envelopes starting from zero on every note, for the same attack
+and filter sweep however the release is set. Bass presets come an octave or two down. The octave moves every note the
+track plays, including the steps. These four knobs are the same on every synth engine. Turn **SELECT** once more for
+Play 2. **low cut** (KNOB 3) takes the lows out of each note before the filter, like the Juno-106's high-pass
+slider: off at 0, then from 20 Hz up to 2 kHz. Use it to thin out pads, strings and stabs so they sit above the
+bass. KNOB 4 is the track's volume.
 
 <img src="img/screen-envelope.png" width="240" alt="ENV: the amp envelope&#x27;s attack, decay, sustain and release, drawn" title="The Envelope page"> <img src="img/screen-filter.png" width="240" alt="ENV&#x27;s Filter page: an lp24 filter at 481 Hz, its curve drawn; PRESETS turns the type" title="The Filter page"> <img src="img/screen-lfo.png" width="240" alt="LFO: a wave LFO at 1/4 moving the filter cutoff, its shape drawn" title="The LFO page">
 
-**ENV** opens on the amp envelope. Next comes the filter, with cutoff in Hz, resonance, envelope amount and key
-tracking. Turn **PRESETS** to change its type (lp24, ladder, lp12, hp12, bp12, off). Last is the filter's
-envelope. **FX** has the track's character (below), then its sends to FX I and FX II, its pan and its level, and
-then the two effects. **LFO** has the type and its first three knobs on page 1, and its fourth and fifth on page
+**ENV** opens on the amp envelope. Its attack, decay and release go from 1 ms to 10 s over most of the knob, then
+keep turning past it for up to about 40 s, for slow swells and long sweeping releases (the filter's envelope too). A
+MIDI CC reaches 10 s, as before; the longer times are turned by hand. Next comes the filter, with cutoff in Hz,
+resonance, envelope amount and key tracking. Turn **PRESETS** to change its type (lp24, ladder, lp12, hp12, bp12, off). Last is the filter's
+envelope. **FX** has the track's two inserts (see [Effects](#effects)), then its sends to FX I and FX II, its pan and
+its level, and then Throws (the two send effects are **GLO**'s). **LFO** has the type and its first three knobs on page 1, and its fourth and fifth on page
 2. When you pick a new type, it starts from its own defaults:
 
 | Type | Page 1 | Page 2 |
@@ -1091,42 +1287,159 @@ then the two effects. **LFO** has the type and its first three knobs on page 1, 
 | wobble | speed, vibrato, volume | envelope, shape |
 | pump | source, amount, hold | release |
 
+The wave's shapes are square, sine, ramp, saw and random. Random holds a new value for each cycle, like the
+sample and hold on an SH-101: put it on the filter's cutoff for stepped bleeps.
+
 Turn the speed knob left for synced speeds, from 2/1 to 1/64, or right to run it free in Hz. The destination is
 a module, and the parameter is one of that module's four:
 
 - synth: the engine's four knobs
 - envelope: attack, decay, sustain, release
 - filter: cutoff, resonance, envelope, key tracking
-- voice: volume, pitch, pan, character
+- voice: volume, pitch, pan, insert 1 (Insert 1's first knob)
 
 A destination marked "free" keeps running instead of restarting on each note.
 
-### Character
+MOD VIEW shows what the LFOs and envelopes do to the selected track's newest note while it sounds. A knob that the
+track's LFO or the shared LFO is moving gets a thin tick on its bar, at the value it has now. A lock's red dot can
+show beside it. The Filter page draws its curve at the cutoff as it sounds, with the filter envelope and the LFOs
+added to the knob, and the faint line stays where the knob is. On the Envelope pages, a dot travels along the curve
+as the note goes through its attack, decay, sustain and release. When the track is silent, you still see a
+free-running LFO and the shared LFO, because they keep moving the sound between notes. An LFO that restarts on each
+note and the envelopes wait for the next note. MOD VIEW is on to start with. To turn it off, set MOD VIEW to off in Setup's **SEL** list (**GLO**).
+It pauses while SoundPlant is busy, when the sound takes more than 80 % of the processor, and comes back once that falls
+under 70 %.
 
-Each voice of a synth track has its own effect after the filter and before the sends. This is its character.
-Every voice is shaped on its own, so a chord driven hard still sounds like a chord. Press **FX** to open the
-Character page. It shows the type and what it does, with a picture of either the curve a sample goes through or
-what it does to a wave. The faint line is the sound without it. Turn **PRESETS** to change the type. The knobs
-are type, amount, tone and mix, from dry to wet, and at mix 0 the character is off. Each factory preset has its
-own character, so a preset is a whole sound.
+## Effects
 
-<img src="img/screen-character.png" width="240" alt="FX&#x27;s Character page on T2: drive, a soft saturation, its curve drawn; knobs type, amount, tone and mix" title="The Character page">
+SoundPlant has one list of effects, and every place that takes an effect picks from it: each track's two inserts, the
+two send effects FX I and FX II, and Master FX on the whole mix. An effect has the same name, the same three knobs
+and the same sound wherever it sits. The fourth knob is always its mix: from dry to wet on an insert and on Master
+FX, and the return level on FX I and FX II.
 
-| Type | Amount | Tone |
-| --- | --- | --- |
-| off | | |
-| drive | How hard it saturates. The level stays the same. | A low-pass after it, 400 Hz to 20 kHz. |
-| fold | How far the wave folds over. The level stays the same. | The bias. Away from the center, it folds one side more. |
-| crush | How far it drops. | What drops: the sample rate to the left, the bits to the right, both in the middle. |
-| ring | How deep the ring modulation goes. | The ratio of the ring's sine to the note, 0.25:1 to 7:1. |
-| tilt | The pivot, 150 Hz to 6 kHz. | The tilt: darker to the left, brighter to the right, 6 dB each way at the ends. |
-| tape | Worn tape: saturation, plus a pitch wow that deepens with it. | The top-end roll-off, 1.5 to 18 kHz. |
-| sampler | An old sampler's grain, with a lower rate and fewer bits. | Its output filter, 2 to 20 kHz. |
+### The list
 
-You can lock the amount, tone or mix on a step like any knob: hold the step and press **FX**. The LFO can reach
-the amount through the voice module's fourth knob, "character". On a kit, the character belongs to the whole kit
-and comes after its bus filter. The keys' sends are taken before it. A kit's ring uses a ratio of C4, and its
-tape has no wow.
+The effects come in four groups, and **PRESETS** steps through them in this order. Picking an effect sets its knobs
+to their starting values. What doesn't fit on the knobs is in the page's **SEL** list, under the effects.
+
+At their starting values the effects sound about as loud as the sound without them (within about 1.5 dB, on a track at
+an everyday level), so scrolling through them compares sounds, not levels: the dirt keeps the level, tremolo keeps
+it on average, and the effects with a dry and a wet (chorus, juno, lofi, delay, reverb) are as loud half mixed as dry.
+Rumble is the one that adds: its tail rings between the kicks, the kicks as loud as dry.
+
+| Group | Effect | Knob 1 | Knob 2 | Knob 3 | In SEL | Memory |
+| --- | --- | --- | --- | --- | --- | --- |
+| | off | | | | | |
+| dirt | drive | amount: how hard it saturates; the level stays the same | tone: a low-pass after it, 400 Hz to 20 kHz | | | |
+| dirt | rat | distort, after the RAT pedal: more gain, and darker as it rises | filter: darker turned up | level: at its starting value (80) as loud as without it, whatever the distortion and however loud the track; it trims from there | | |
+| dirt | fold | amount: how far the wave folds over | bias: away from the center it folds one side more | | | |
+| dirt | crush | amount: how far it drops | which: the sample rate to the left, the bits to the right, both in the middle | | | |
+| dirt | ring | depth of the ring modulation | ratio of its sine to the note, 0.25:1 to 7:1 | | | |
+| dirt | tilt | pivot, 150 Hz to 6 kHz | tilt: darker to the left, brighter to the right, 6 dB each way at the ends | | | |
+| color | tape | amount: worn tape, saturation and a pitch wow that deepens with it | tone: the top-end roll-off, 1.5 to 18 kHz | | | on FX I, FX II and Master FX (its wow) |
+| color | sampler | amount: an old sampler's grain, 26 kHz and 14 bits down to 11 kHz and 11 bits | tone: its output filter, 2 to 20 kHz | | | |
+| color | lofi | rate | bits | smooth | width | yes |
+| movement | tremolo | rate: synced divisions to the left, free rates to the right, as the LFO's speed | depth | pan: at 0 both sides rise and fall together; turned up they move apart, at the top an auto-pan | | |
+| movement | phaser | freq | depth: how far the notches sweep | rate | feedback: sharper, more ringing notches | |
+| movement | univibe | rate, as tremolo's | depth | vibrato: at 0 the classic chorus; turned up, the swept sound alone, a pitch wobble | | |
+| movement | chorus | rate | depth | feedback | width | yes |
+| movement | juno | mode: I, II or I+II, the Juno-60's three buttons | tone: darker turned down, like the Juno's bucket-brigade chips | | | yes |
+| movement | autowah | sense: how far your playing opens the filter | reso | decay: how slowly it closes again | | |
+| space | delay | time: a note value at the tempo | repeats | tone: how bright the repeats are | fine, width, wobble, smear | yes, a lot |
+| space | rumble | decay: how long it rings after each kick | tone: its low-pass, 80 to 320 Hz | | | yes |
+| space | reverb | size | decay (the plate: motion) | tone | type, damp (shimmer: shimmer) | yes, by its type |
+
+A list's knob moves one value a click: the delay's time, juno's mode, a synced rate and, in **SEL**, the reverb's
+type. On a synth track, ring and tape work on each note on its own: ring's sine follows every note's pitch, and
+tape's wow bends every note together. On a kit, on FX I and FX II and on Master FX, ring uses a ratio of C4 and
+tape's wow runs through a short line.
+
+**The delay.** Its time runs from 1/32 to 1/4D of the tempo, with triplets and dotted values, a value a click, and
+**fine** (in **SEL**) moves it up to 25 % either way. A delay takes only the memory its time needs, so a short delay
+leaves room for other effects. It holds at most a second: below 60 BPM a 1/4 (below 90, a 1/4D) plays at half its
+time, and the knob says "max". When you turn the time up and there is no memory for it, the delay keeps the memory it
+has and plays at half time, and SoundPlant tells you: "CAPPED AT 1/8, FREE AN FX" (turn off an effect you don't need, or
+pick a smaller reverb). When there is memory, the echoes fade out for a moment and start again at the new time.
+**repeats** at 56 gives about eight;
+each 14 steps doubles them, and at 127 the knob says "hold": they ring on until you turn it down. **width** sets how
+far apart the echoes bounce (at 127, hard left and right; at 0, in the center). **wobble** makes the time drift
+slowly, like tape, more with each repeat, and **smear** blurs each repeat a little more than the last, until the
+echoes turn into a wash. With repeats high and a little of each, a single pluck rings on for many bars.
+
+**The reverb.** It has thirteen types, picked in **SEL** by name, and each starts at its own settings. A reverb you
+pick starts as **lush S**, a small, wide reverb built like lush (Jon Dattorro's plate) at the scale of the
+reverbs in Mutable Instruments' Clouds and Rings. It needs the least memory of the smooth types. **TYPE** turns
+through them in this order: lush S, the PSX types, lush, shimmer, and the plate last. **plate** is the reverb SoundPlant
+started with, after 9W9's. Nine come from the original PlayStation's sound chip, the reverbs its games used, and are named PSX:
+**PSX room**, **PSX studio S**, **PSX studio M** and **PSX studio L**, **PSX hall**, **PSX half echo**, **PSX space
+echo**, **PSX chaos echo** (it almost never stops) and **PSX one echo** (a single repeat). They run at the console's
+22 kHz, so their top is soft and a little grainy, as the games sounded. The bigger types need more of SoundPlant's effects
+memory: with two delays already holding it (a track's insert and FX I), the largest are not offered until one goes. **lush** is a smooth, wide plate based on Jon Dattorro's. **shimmer** is lush with
+its own sound fed back an octave up, so the tail rises in octaves; its **shimmer** sets how much goes back in. On
+the console types, **size** stretches their delays, from small and metallic to the console's own at the top,
+**decay** sets how long the tail lasts (the console's own in the middle), **tone** darkens the tail below the
+middle and thins it above, and **damp** softens the reflections. On lush and lush S, size also lengthens the gap before the
+tail, and damp darkens the tail as it fades. Lush S's size goes from a small room to about half of lush's. The page shows "Reverb" with the type's name under it.
+
+**Rumble** is for techno: the kick's reverb treated as a bass instrument. The lowest of the kick is kept out of it,
+the tail is filtered steeply and saturated a little, and it ducks on each kick so it swells back between them. Its
+decay is about 1.8 s to start, up to eight seconds, and down to a short thump at 0. On a kit, rumble hears only the
+kicks (the first key, and any key with the kick model), so the snare and hats stay out of it.
+
+**Memory.** The effects marked in the table share one pool of memory with FX I, FX II and Master FX. Whatever holds
+memory keeps it: a slot only offers the effects that would find room where it is now, counting the memory it already
+has (a delay changed to a reverb can use the delay's). **PRESETS** passes the others by, and in the **SEL** list they
+are dimmed with "no memory" beside them; **SEL** on one says "no memory" and changes nothing. Turn another effect off
+or change it, and they come back. A new project's delay and lush S leave room for another delay or two, a few reverbs, or many
+choruses. A big reverb type takes more than a small one, and the reverb's **TYPE** skips the ones that won't fit.
+
+An effect can still arrive where there's no room: from a preset or kit, a lock, MIDI, or a project. Then it passes the
+sound through unchanged (a send stays silent) and its page says "not playing: memory full", until something else gives
+its memory back. A project gives memory out in a fixed order when it loads: FX I, FX II, Master FX, then the tracks in
+order, Insert 1 before Insert 2, so a project that played when you saved it plays the same when you load it. When you
+stop, a delay's repeats and a reverb's or rumble's tail ring out.
+
+### Insert 1 and Insert 2
+
+Each track has two inserts, one after the other, after its filter and before its sends. Press **FX** for Insert 1,
+and turn **SELECT** once for Insert 2. Both take any effect of the list. They work on the whole track, as a pedal
+would: a chord's notes go through them together, so a driven chord growls as one, and turning the track's level
+down on the Mix page doesn't change how hard it drives. On a kit, they work on the whole kit, after its bus filter;
+the keys' sends are taken before them.
+
+<img src="img/screen-character.png" width="240" alt="FX&#x27;s Insert 1 page on T2: drive, a soft saturation, its curve drawn; knobs amount, tone and mix" title="Insert 1">
+
+The page shows the effect's name, what it does and where it sits, with a picture of what it does: the curve a sample
+goes through (the faint line is the sound without it), the delay's repeats, the reverb's rings, the phaser's
+notches. **KNOB 1** to **3** are the effect's, **KNOB 4** the mix; at mix 0 the insert is off. **PRESETS** steps to
+the next effect. The **SEL** list has every effect, in its groups (press **SEL** on one to use it), then the effect's
+extras. The hint at the bottom says what the extras are, such as "SEL type, damp" on a reverb.
+
+You can lock the knobs on a step like any knob: hold the step and press **FX**. The LFO can reach Insert 1's first
+knob through the voice module's fourth knob, "insert 1", and the shared LFO through its destination "insert 1".
+Each factory preset carries its inserts, so a preset is a whole sound, and COPY SOUND carries them too.
+
+### FX I and FX II
+
+Each track sends to the two send effects on its Sends page (**FX**, then **SELECT**). FX I and FX II are shared by
+every track, so their pages are **GLO**'s, right after Mix (on Sends, its **SEL** list has FX I and FX II to go
+straight there). Their pages are the inserts' page: any effect of the list, its three knobs, **PRESETS** for the
+next. **KNOB 4** is the **return**, how loud the effect comes back. An effect on a send returns only the sound it
+makes; the track's own sound stays on the track. The keys play the track you were on.
+
+<img src="img/screen-fx1.png" width="240" alt="GLO&#x27;s FX I page: the delay with time, repeats, tone and return" title="FX I"> <img src="img/screen-fx2-hall.png" width="240" alt="GLO&#x27;s FX II page: the reverb, hall, with size, decay, tone and return" title="FX II, the reverb">
+
+The **SEL** list has the effects, the effect's extras, and then the send's own **HIGH-PASS** and **LOW-PASS** and,
+on FX I, **TO FX II**, the send from FX I into FX II. A new project starts with a delay on FX I and lush S on FX II,
+and its high-passes keep the lows dry: the echoes start at about 130 Hz and the reverb at about 230 Hz. If you turn
+to FX I or FX II with **ALGORITHM** on Mix (or press black key 9 or 10 there), **EDIT** has the same knobs, and its page 2 the high-pass, low-pass and feed.
+
+### Master FX
+
+**GLO**, then **SELECT** four times (after FX I, FX II and Master EQ): one effect on the whole mix, after the master EQ and before the compressor. It is the
+same page again, with the mix on **KNOB 4** (at 0 it's off). An effect that needs memory finds it beside the sends and
+the tracks' (when a project loads: after FX I and FX II, before the tracks). A new project starts with it off. A project from an older version keeps its master color: its
+tape or sampler is Master FX's, with the same settings.
 
 ## Players
 
@@ -1134,8 +1447,8 @@ Press **ARP** and turn **KNOB 1** to pick the player: off, arp, strum, hold or r
 
 <img src="img/screen-players.png" width="240" alt="Players: the arp at 1/16, up, one octave, with C4 E4 G4 held" title="The arp">
 
-- **arp** plays the held notes one after another. Page 1 has the speed (1/4 to 1/64, with triplets and dotted 1/8 and 1/16), the pattern
-  (up, down, up down 1, up down 2, as played, random) and the range. Page 2 has the note length, a style, glide
+- **arp** plays the held notes one after another. Page 1 has the speed (1/4D, a dotted quarter, to 1/64, with triplets and dotted 1/8 and 1/16), the pattern
+  (up, down, bounce, bounce+, played, random) and the range. Page 2 has the note length, a style, glide
   and stereo. Page 3 is hold.
 - **strum** plays a chord from one key, built on that key in the conductor's key and scale. At first it plays a
   triad, so the white keys in C major give the chords of the key: C, Dm, Em, F, G, Am and Bdim. Hold up to eight
@@ -1195,16 +1508,22 @@ that is playing.
 - COPY SCENE in the **SEL** list copies the scene that is playing. Switch to another scene and pick PASTE SCENE to
   make it the same again: its patterns, its mutes, the conductor's key and the weave. While playing, you hear the
   change at the next bar.
-- Turn **PRESETS** to cue the next scene for the next bar in the same way.
+- Turn **PRESETS** to cue the next scene for the next bar in the same way. It steps through the scenes you've
+  made and skips the empty ones, so a turn never makes a new scene.
 - Press an empty scene's key to turn it into a copy of the scene that is playing.
 - Hold a white key for a second to clear that scene. The playing scene keeps going while SoundPlant asks you to
   confirm. Holding an empty scene's key does nothing.
 
-The black keys mute. Keys 1 to 8 mute the tracks, 9 mutes the conductor and 10 mutes the throws. A kit track's
+The black keys mute notes, in the scene playing: they are part of the arrangement, and each scene keeps its own.
+Keys 1 to 8 mute the tracks, 9 mutes the conductor, 10 mutes the throws and 11 the MOD track. A muted track's notes
+stop, and what it was playing rings out. A kit track's
 black key mutes it when you let go. To mute the kit's sounds one by one in this scene, hold its black key instead
 and press white keys 1 to 11. A lit key means that sound is playing. The first four kit tracks each have their own
 sound mutes, and the row shows how many are off. A muted sound still drives the pump, and its key still plays when
 you press it. To change scenes from any page, hold **HOME** and turn **PRESETS**.
+
+The Mix page has mutes of its own, for playing live: they mute a track's sound at the mixer, not its notes, and no
+scene changes them (see [Mix and master](#mix-and-master)). A track can be muted in both ways at once.
 
 <img src="img/screen-song.png" width="240" alt="The Song page: S1, S1 and S2 in a row, a bar each, looping" title="The song">
 
@@ -1213,10 +1532,13 @@ The knobs on Arrange:
 - **KNOB 1** sets the tempo. Hold **HOME** while you turn it for tenths.
 - **KNOB 2** sets the groove type: swing, lilt, weave, stretch, drunk, jitter, accent, lazy, push pull, sway or
   swell.
-- **KNOB 3** sets the selected track's groove amount, from −99 to 99. Hold **HOME** and it becomes MORPH (below).
+- **KNOB 3** sets the groove amount of the selected track's pattern, from −99 to 99 (the same as GROOVE on Steps).
+  Hold **HOME** and it becomes MORPH (below).
 - **KNOB 4** sets the selected track's pattern in this scene ("T2 PAT"). **ALGORITHM** picks the track. While it
   plays, the new pattern comes in at the track's next bar line. Use it to set a scene's patterns track by track
-  without leaving Arrange.
+  without leaving Arrange. With the MOD track picked, it sets the scene's MOD pattern ("MOD PAT"), or none ("-").
+
+The last row, MD, is the MOD track: the scene's MOD pattern and where it is.
 
 You'll find the click on **REC**'s knobs.
 
@@ -1229,6 +1551,10 @@ plays four.
 - **KNOB 3** sets how many bars it plays, from 1 to 64. A bar is always 16 sixteenths, whatever the patterns'
   lengths, so a 64-step pattern takes four bars. Hold **HOME** and it becomes MORPH (below).
 - **KNOB 4** sets whether the song loops or stops at the end.
+
+The song follows the scenes, and so does the MOD track: a slot whose scene plays another MOD pattern starts it from
+step 1, and a slot with the same MOD pattern carries it on, so a sweep can span a slot of 32 bars and go on through
+the next.
 
 Press **PLAY** on the Song page to play the song from the selected slot. To play it from the top, pick PLAY SONG in
 the **SEL** list. As the song plays, a bar along the bottom of the playing slot fills up over its bars. The **SEL**
@@ -1305,8 +1631,6 @@ other page. **SEL** has the projects, as on Arrange.
 Turn **ALGORITHM** past T8 to reach the aux tracks. Each one has its own page under **EDIT** and its own steps
 under **SEQ**.
 
-<img src="img/screen-fx1.png" width="240" alt="FX&#x27;s FX I page: the delay with time, fine, repeats and tone" title="An effect"> <img src="img/screen-fx2-hall.png" width="240" alt="FX&#x27;s FX II page: the reverb in its hall mode, with size, decay, tone and damp" title="The reverb, hall">
-
 - **COND** is the conductor. Its knobs are key, scale and link. Link picks an instrument track that also plays
   the conductor's keys. Play a chord on its keys and the tracks that follow move to it. Its steps hold the chords
   you played: press **SEQ** and a white key. Set the track scale to 4 so each step lasts a beat, or to 16 for a
@@ -1334,6 +1658,7 @@ under **SEQ**.
 - **WEAVE** holds the weaves. Hold its white keys 1 to 10 to weave T1 to T8, COND and THROW. With latch on, one
   tap turns a weave on and another turns it off. Each track weaves the way its ARP's Weave page sets it, and REC
   records the weaves onto the WEAVE steps. For more, see Weave, above.
+- **MOD** moves knobs over many bars. See [The MOD track](#the-mod-track), below.
 - **THROW** holds the throws. The keys fire them, on the drum tracks from the lower octave and on the melodic
   tracks from the upper one. Slice tracks count as drums. Their fills play the pattern's own slices: the slice on
   the downbeat acts as the kick, the one on the backbeat as the snare, and an off-beat one as the hat. The octave
@@ -1362,64 +1687,129 @@ under **SEQ**.
 
   You can also throw from any track. The last page of **FX**, Throws, has the same keys and the latch.
 
-- **FX I** and **FX II** are a send effect each: chorus, delay, lofi, phaser or reverb, each with four knobs. To
-  reach them from any track, press **FX** and turn **SELECT**. **PRESETS** picks the effect. The **SEL** list has
-  its high-pass and low-pass and, on FX I, the send into FX II. On a delay, it also has **PING WIDTH**, which sets
-  how far apart the echoes bounce. At 127, as in a new project, they go hard left and right. At 0, they sit in the
-  center. In a new project, the high-passes keep the lows dry: the echoes start at about 130 Hz and the reverb at
-  about 230 Hz. The keys play the track you were on. If you turn to FX I or FX II with **ALGORITHM**, **EDIT** has
-  the same knobs.
+- **FX I** and **FX II** are the two send effects. Selected with **ALGORITHM** on Mix, **EDIT** has the effect's knobs and
+  the return, and page 2 its high-pass, low-pass and, on FX I, the send into FX II. See [FX I and FX II](#fx-i-and-fx-ii).
 
-| Effect | Knobs |
-| --- | --- |
-| chorus | rate, depth, feedback, width |
-| delay | time (a note value, synced to the tempo), fine, repeats, tone (how bright the repeats are); in **SEL**'s list, ping width |
-| lofi | rate, bits, smooth, width |
-| phaser | freq, depth, rate, feedback |
-| reverb, plate | size, motion, tone, damp (how fast the tail darkens) |
-| reverb, the other modes (lush too) | size, decay, tone, damp |
+### The MOD track
 
-  The effects return only the sound they make. The track's own sound stays on the track.
+The MOD track moves knobs while the song plays: a filter opening over 32 bars, a send pushed for a bar, the master
+filter closing on the drums before a drop. It has no sound and no notes, only lanes. A lane is one knob and a value
+on the steps you choose. Lanes live in the project, so a loop can change slowly with your hands off the knobs.
 
-  The delay's time runs from 1/32 to 1/4 of the tempo, with triplets and dotted values, and fine moves it up to 25 %
-  either way. The delay holds half a second, so it halves a time longer than that and the knob shows what plays. For
-  example, below 120 BPM a 1/4 shows "1/4 as 1/8", and below 90 BPM a 1/8D shows "1/8D as 1/16D".
+Turn **ALGORITHM** to MOD and press **SEQ** (or **EDIT**) for its page, Lanes. It has eight patterns, like any
+track. Each pattern has up to eight lanes, its length (1 to 64 steps, **KNOB 2**) and its scale (**KNOB 3**: a step
+is a sixteenth, an eighth, a beat ... up to a bar). At a bar a step, 64 steps last 64 bars. **KNOB 1** picks the MOD
+pattern the scene plays, or none ("-"). A new scene starts with none, so a lane plays only where you put it. With
+none, the page says so: turn **KNOB 1** to pick a pattern for the scene, and its lanes appear. The page shows the
+lane you picked as a line in its knob's colour (a track's colour; the master, FX I and FX II in white) over the
+pattern's steps, with its values as dots and the playhead. Under it, the grid follows the scale: at a sixteenth a
+step, a tick on each beat and a line on each bar; at a beat a step, a line on each bar; at a bar a step, a tick on
+each bar and a line every four bars. The top right says which lane it is, its shape, and the pattern's length
+("1/2 smooth, 32 bars"). **ALGORITHM** picks the lane. Turn it past the last lane (or the first) to go on to the next
+track.
 
-  The reverb has eleven modes, and **PRESETS** steps through them after the phaser. **plate** is SoundPlant's own.
-  Nine come from the PlayStation's sound chip, the reverbs its games used: **room**, **studio S**, **studio M** and
-  **studio L** (small, medium and large), **hall**, **half echo**, **space echo**, **chaos echo** and **one echo**.
-  Chaos echo almost never stops, and one echo is a single repeat. **lush** is a smooth, wide plate based on Jon
-  Dattorro's, and a new project starts with it.
+<img src="img/screen-mod.png" width="240" alt="The MOD track's Lanes page: T2 cutoff in T2's colour, a linear lane from step 1 to step 9 then held, a line on each bar, the playhead at step 4, 1/1 linear, 4 bars; KNOB 1 P1, KNOB 2 16 steps, KNOB 3 4 (a beat a step), KNOB 4 STEP and a dash: no step tapped yet" title="A lane">
 
-  The console modes keep their grain, because they run at half the sample rate, as lush does. On these, **size**
-  stretches their delays, from small and metallic at 0 to the console's own at the top. A mode you've just picked
-  starts at the top. **decay** sets how long the tail lasts, with the console's own in the middle. **tone** darkens
-  the tail below the middle and thins it above. **damp** softens the reflections. When you change the mode, the
-  reverb goes empty for a moment. On **lush**, **size** also lengthens the gap before the tail, and **damp** darkens
-  the tail as it fades. Only FX II has the reverb. FX I has the delay's memory in its place.
+**Add a lane.** Press **SEL**. Its list has three parts: "lanes" (each lane, with its knob and its shape: press
+**SEL** on one to pick it), "this lane" (the lane you picked, named: its SHAPE, its target, REMOVE LANE and
+CLEAR LANE) and "new lane". Under "new lane", pick the TRACK (T1 to T8, FX I, FX II or master), the PAGE and
+the KNOB with **ALGORITHM**, as you would find the knob on its own page, then pick ADD LANE. Or pick LEARN and turn
+the knob you mean, on any page: it becomes the lane, and the Lanes page comes back. A lane can move any knob of a
+sound (a kit's keys too), FX I and FX II, and the master's: EQ, Master FX, the master filter and Master out. Knobs
+that pick something (an engine, an effect, a type, a model) can't be lanes.
+
+**Move a lane to another knob.** Under "this lane", turn **ALGORITHM** on TARGET TRACK, TARGET PAGE or TARGET KNOB:
+the lane moves at once to the next knob there that can be a lane (and that no other lane of the pattern has). Or pick
+LEARN TARGET and turn the knob you mean, on any page. The lane keeps its steps and values (kept inside the new knob's
+range), and the knob it left goes back to its own value.
+
+**Values.** The white keys are the pattern's steps, and **OCT−** and **OCT+** show its other bars. A step's key is
+lit when the lane has a value there. Tap a step to put the knob's value now on it, and tap it again to take it off.
+Hold a step and turn **KNOB 4** to set its value; the knob reads in its own units, as on its page. Without a step
+held, **KNOB 4** sets the step you tapped last (it is outlined, and the knob reads STEP and its number). Here
+**KNOB 4** only ever sets the lane's values: it never moves the knob itself, which you play on its own page. With
+steps held, **SEL** takes their values off.
+
+**Shape.** How the lane goes from one value to the next: **step** (it jumps at each value), **linear** (an even
+line), **ease in** (slow, then fast), **ease out** (fast, then slow) or **smooth** (slow at both ends, an S). A new
+lane starts smooth; a lane from a project saved before shapes is linear (it was a glide). On the Lanes page, turn
+**PRESETS** for the next shape (after smooth comes step again), and the curve on the screen takes it. In the **SEL**
+list, it is the SHAPE row under "this lane": turn **ALGORITHM** to go through them. A moving shape goes from each value
+to the next over the steps between. After the last value, the knob stays there until the pattern comes round. Before
+the first value, a step lane leaves the knob alone, and the others move there from wherever the knob is. Change a
+value while the lane plays and it follows at once: it goes from where the knob is now to the new next value, in its
+shape.
+
+**Record it.** While it plays, hold **REC** on Lanes and turn **KNOB 4**: the knob's moves are written on the steps
+as they play.
+
+**What you see.** While a lane holds a knob, the knob shows the value playing, moving with the lane, wherever it is
+drawn (the knob's page, the Master filter's curves, an effect's picture, Mix), with a thin tick on its bar where the
+knob itself is set. This is part of MOD VIEW: with MOD VIEW off, the knob shows its own value and the value playing is
+a red dot, as a lock's.
+
+**Who wins.** A knob you turn by hand wins: it takes the knob back until the lane's next value, starting from the
+value playing (so it doesn't jump), and that is now the knob's own value. Next comes the lane, from its first value
+on. While a lane holds a knob, the pattern's own locks and motion on that knob wait. They aren't changed, and they
+play again when the MOD track lets go. Last comes the knob's own value.
+
+**Scenes, the song and the mute.** When a scene (or a song slot) starts another MOD pattern, it starts from step 1.
+When it has the same MOD pattern as the one playing, the pattern carries on where it is, so a sweep can run across
+scenes. When the MOD track lets go of a knob, the knob glides back to its own value (or the pattern's lock on it):
+with a scene of none ("-"), with the mute (black key 11 on Arrange), with a pattern that has no lane on that knob,
+and when you remove the lane. A lane of the next pattern on the same knob carries on from where it is instead. When
+the mute ends, the lanes pick up from where the pattern is. When you stop, every knob goes back to its own value, as
+the locks do. The MOD track has no MIDI channel. It sends no CCs, and a lane's moves
+are not sent out as the knob's CC.
+
+The lanes share their room with the locks and motion: the project holds 96 in all.
 
 ## Mix and master
 
-Press **GLO** for the Mix page, with a meter for each track. Each black key belongs to its track. Tap it to mute or
-unmute the track, or hold it to solo the track until you let go. Hold several to solo them together. Each one you
-let go leaves the solo, and when you let go of the last one, the mutes come back as they were. Tap a black key
-twice and its track stays soloed after you let go, on every page, and **SOLO** shows at the right of the meters. It
-stays until you tap a track's black key on Mix again or mute a track elsewhere. Then the mutes come back. A muted
-track's meter still moves, in gray, while its steps go by, so you can tell it from an empty track. The knobs are the
-sends to FX I and FX II, the pan and the level. On a drum track, you set the sends for each key, on the Sends page
-of **FX**.
+Press **GLO** for the Mix page, with a meter for each track. Each black key belongs to its track, and its mutes are
+the mixer's: they turn the track's sound off, not its notes. The track keeps playing underneath, so what is already
+in FX I and FX II rings out, and the mute stays as it is whatever scene plays or the song does. The project keeps
+these mutes when you save it; the scenes don't. (Arrange's black keys mute notes, scene by scene.)
+
+- Tap a black key to mute the track's sound: its own sound and its sends to FX I and FX II go off, faded over a few
+  milliseconds. Tap it again to have it back. A crossed speaker takes the place of the track's number, and its fader
+  dims.
+- Hold **SEL** and tap a black key for **wet only**: the track's own sound goes off, but its sends stay on, so you
+  hear only its reverb and echoes. A "W" takes the place of its number. Do it again, or tap the key, to have it back.
+- Hold a kit track's black key and press white keys 1 to 11 to mute its sounds one by one, in the same way. A lit
+  white key means that sound is heard.
+- Hold a black key to solo the track until you let go: every other track is muted at the mixer. Hold several to
+  solo them together. Each one you let go leaves the solo, and when you let go of the last one, the tracks come
+  back as they were. A soloed track is heard even if you had muted it. Tap a black key twice and its track stays
+  soloed after you let go, on every page, and **SOLO** shows at the right of the meters. It stays until you tap a
+  track's black key on Mix again or mute another track there.
+
+A black key is lit when its track is heard, dim when it is wet only, and off when it is muted at the mixer or left
+out of a solo. FX I and FX II's black keys only pick them: they have no mute. A track whose notes are muted in the
+scene is dimmed, with a bar under its number, and its meter still moves, in gray, while its steps go by, so you can
+tell it from an empty track. The knobs are the sends to FX I and FX II, the pan and the level. On a drum track, you
+set the sends for each key, on the Sends page of **FX**.
 
 Turn **SELECT** for more pages:
 
-- Master EQ has low, mid, high and polish. 64 is flat on the three bands. **Polish** is a de-harsh band. It watches
-  the 2 to 5 kHz range and cuts it when that range sticks out above the sound on either side of it, which is what a
-  resonant filter parked around 3 kHz does. Evenly bright, dark or noisy sound passes untouched. The knob sets how far
-  it cuts, up to 9 dB, and only the peaks. It starts at 40 and works gently. Turn it to 0 and it is off. Projects
-  saved before polish existed load with it at 40, so they sound a little different. The CC for it is 19. Behind the
-  EQ curve, a faint line draws the sound leaving the FM-1: the last 22 milliseconds of the master output, started at
-  the same point of the wave each time, so a steady tone holds still instead of scrolling. It is a flat line when
-  nothing sounds.
-- Master color is described below.
+- FX I and FX II, the two send effects (see [FX I and FX II](#fx-i-and-fx-ii)).
+- Master EQ has low, mid and high (64 is flat) on **KNOB 1** to **KNOB 3**, and **push** on **KNOB 4**. Push: 0 is off; turning it up pushes the whole
+  mix, up to +8 dB, into a soft clipper just before the limiter. Up to about 6 dB under the ceiling nothing changes;
+  above that the peaks are rounded off smoothly, so the mix gets louder and denser, the kick's and snare's tips shaved
+  and a little grit added. Its column at the right of the page shows how hard you push (from the bottom), and a grey
+  bar hanging from the top shows how deep into the clipper the loudest peaks go right now: no bar, nothing is
+  touched; a short bar, the peaks are just being rounded; a bar that keeps reaching the bottom means the peaks are
+  flattened against the ceiling (several dB taken off them) and you hear it as distortion, so push less.
+  **Polish** has no knob: it is the POLISH row in the **SEL** list, under Master EQ, and **ALGORITHM** sets it. It is a
+  de-harsh band. It watches the 2 to 5 kHz range and cuts it when that range sticks out above the
+  sound on either side of it, which is what a resonant filter parked around 3 kHz does. Evenly bright, dark or noisy
+  sound passes untouched. The row sets how far it cuts, up to 9 dB, and only the peaks. It starts at 40 and works
+  gently. Turn it to 0 and it is off. Projects saved before polish existed load with it at 40, so they sound a little
+  different. The CC for it is 14. Behind the EQ curve, a faint line draws the sound leaving the FM-1: the last 22
+  milliseconds of the master output, started at the same point of the wave each time, so a steady tone holds still
+  instead of scrolling. It is a flat line when nothing sounds.
+- Master FX has one effect on the whole mix (see [Effects](#effects)).
+- Master filter has DJ filters on the drums, on the synths and on the whole mix (below).
 - Master out has the drums' level, the melodic tracks' level, the compressor and the pump. The **SEL** list on
   these pages lists their knobs, page by page, along with what the pump follows, its release and accent, and the
   master level.
@@ -1427,16 +1817,22 @@ Turn **SELECT** for more pages:
 On Setup, the knobs set the lights, the MIDI clock, sending MIDI notes and the theme. The clock is internal, receive
 or send (see MIDI, below). Sending notes is on to start with. The theme is prism to start with, or tape deck,
 blueprint or b/w. The page also shows where the tempo comes from (SoundPlant, or a MIDI clock coming in), the USB audio level,
-the autosave, Bluetooth audio and the Bluetooth MIDI device (see Bluetooth, below). The version is on the next page,
-Debug. The **SEL** list on Setup has the FM-1's own settings, in three groups:
+the autosave, Bluetooth audio, the Bluetooth MIDI device (see Bluetooth, below) and SoundPlant's version, which is also
+the first line under the projects in the **SEL** list. The **SEL** list on Setup has the FM-1's own settings, in three groups:
 
 - Bluetooth: BT MIDI, MIDI DEVICE, BT AUDIO and AUDIO DEVICE.
-- USB and MIDI: the USB audio level, USB PORT, CLOCK, NOTES, CC IN, CC OUT and SCENES OUT.
-- SoundPlant: LIGHTS, THEME, LARGE TYPE, MOTION, AUTOSAVE, LOOP THROWS and KNOB GLIDE.
+- USB and MIDI: the USB audio level, CLOCK, NOTES, CC IN, CC OUT and SCENES OUT.
+- SoundPlant: LIGHTS, THEME, LARGE TYPE (bigger text on the pages), MOTION, AUTOSAVE, LOOP THROWS, KNOB GLIDE, MOD VIEW (see [The synth pages](#the-synth-pages)) and CPU, then ALL NOTES OFF.
+
+CPU sets the FM-1's processor speed: 360 MHz, as it comes, or 396 MHz for about 10 % more room for voices and
+effects. The new speed starts the next time you turn the FM-1 on ("(restart)" shows until then). 396 MHz is the
+top speed the chip's maker gives, and they don't use it for mass production, so it's off to start with; it uses a
+little more battery and makes the FM-1 a little warmer. If the FM-1 can't start at 396 MHz, it starts at 360
+instead.
 
 All of Setup's settings, the theme too, belong to the FM-1, not the project. Every project you load or start keeps
 them as you left them. On every page, the header shows the scene playing ("S3") before the tempo. You'll find the
-projects in **HOME**'s **SEL** list and the count-in on **REC**'s knobs.
+projects in **GLO**'s **SEL** list and the count-in on **REC**'s knobs.
 
 **Knob glide** makes a knob you turn by hand take its time. KNOB GLIDE is off to start with. Set it to 1 to 64 bars,
 and a knob you turn on a sound page while the sequencer plays no longer jumps. The knob and the saved project show
@@ -1457,24 +1853,31 @@ one-bar loop.
 - **KNOB 2** sets the rate, from 16 bars to a sixteenth in time with the tempo, or 0.02 to 10 Hz free.
 - **KNOB 3** sets how much, in either direction.
 - **KNOB 4** sets what it moves: cutoff, resonance, pitch (up to 12 semitones), pan, volume, the FX I or FX II
-  send, or the character's amount.
+  send, or Insert 1's first knob ("insert 1").
 
 Black keys 1 to 8 pick the tracks it moves, and they light up. The LFO starts again from the beginning when PLAY
 starts, so a long sweep lines up with the bars. On a kit, it moves every sound, or just one. White keys 1 to 11
-pick the sound, such as a hat's pitch or the snare's send, and white key 12 goes back to every sound. The
-character's amount is the whole kit's.
+pick the sound, such as a hat's pitch or the snare's send, and white key 12 goes back to every sound. Insert 1 is
+the whole kit's.
 
-**Master color** gives the whole mix a color after the EQ. **color** picks it, and **amount**, **tone** and
-**mix** shape it.
+**Master FX** puts one effect on the whole mix, after the EQ and before the compressor: any effect of the list the
+inserts and FX I and FX II use. See [Master FX](#master-fx).
 
-- **tape** sounds like worn tape. You get a slow wow and a quick flutter on the pitch, more as you raise the
-  amount, with soft saturation and a gentle roll-off of the top. Tone sets where the roll-off starts, from 1.5 to
-  18 kHz.
-- **sampler** gives the grain of an old sampler. The mix is held at a lower rate and fewer bits, then goes through
-  its filter (tone). Amount goes from 26 kHz and 14 bits down to 11 kHz and 11 bits.
-- **off** leaves the mix as it is. A new project starts here.
+**Master filter** has three DJ filters, one knob each. **KNOB 1** filters the drums: every kit track, and what they
+send to FX I and FX II, so their reverb and echoes follow the filter (what is already ringing in FX I and FX II rings
+out). **KNOB 2** filters the melodic tracks, the synths, and what they send, before the drums and the FX returns join
+them. **KNOB 3** filters the whole mix, returns and all, after the compressor and the pump and before PUSH and the
+limiter. Turn a knob left of the middle for a low-pass that closes from 20 kHz down to 60 Hz, or right of it for a
+high-pass that opens from 20 Hz up to 8 kHz. In the middle (62 to 66) the filter is off and the sound is exactly as
+without it, and a new project starts there. **KNOB 4** sets the resonance of all three, up to a strong peak at the
+cutoff. The level is made up for it, so a resonant sweep doesn't jump. A filter glides as you turn it, by hand or
+over MIDI, and fades in when you leave the middle. To take the drums out for a breakdown, close KNOB 1 to the left
+and leave the bass and chords playing; thin the synths with KNOB 2 under a full kick; or open the mix's high-pass for
+a build and drop it back to the middle on the one. The screen draws each filter's curve, and each knob's bar grows
+from the middle: to the left for a low-pass, to the right for a high-pass.
 
-Each synth track's Character page has the same two, for one sound.
+A kit's sends go through its own filter too (its dynamic filter on Filter, under **ENV**), as its sound does. Its
+inserts don't reach its sends: a kit with drive on Insert 1 sends its clean hits to FX I and FX II.
 
 **Pump** is Master out's fourth knob. It lowers the mix each time the kick plays, by up to 24 dB, and lets it swell
 back up, for the big-beat breathing of house and French touch. When a kit drives it, through its kick or as a kit
@@ -1501,7 +1904,7 @@ between the samples. The MASTER knob on the side only turns the sound down from 
 This pump works on the whole mix. A track's own pump LFO (above) still ducks just that track. Use it for a bass that
 gets out of the kick's way while the rest plays on.
 
-<img src="img/screen-mix.png" width="240" alt="Mix: a meter for each track while playing; knobs fx I, fx II, pan and level" title="The mixer"> <img src="img/screen-sends.png" width="240" alt="FX&#x27;s Sends page: the track&#x27;s sends to FX I (delay) and FX II (reverb lush), its pan and level" title="The sends"> <img src="img/screen-master.png" width="240" alt="Master EQ: low, mid and high, flat at 64" title="Master EQ"> <img src="img/screen-master-out.png" width="240" alt="Master out: bars for drums, melodic, comp and pump; knobs drums 100, melodic 100, comp 30, pump 4.0 dB" title="Master out">
+<img src="img/screen-mix.png" width="240" alt="Mix: a meter for each track while playing; knobs fx I, fx II, pan and level" title="The mixer"> <img src="img/screen-sends.png" width="240" alt="FX&#x27;s Sends page: the track&#x27;s sends to FX I (delay) and FX II (reverb lush), its pan and level" title="The sends"> <img src="img/screen-master.png" width="240" alt="Master EQ: low, mid and high, flat at 64" title="Master EQ"> <img src="img/screen-master-filter.png" width="240" alt="Master filter: three curves, the drums' a resonant low-pass at 5.8 kHz, the melodic group's and the mix's high-passes at 73 Hz; knobs drums LP 5.8 kHz, mel HP 73 Hz, mix HP 73 Hz, res 90" title="Master filter"> <img src="img/screen-master-out.png" width="240" alt="Master out: bars for drums, melodic, comp and pump; knobs drums 100, melodic 100, comp 30, pump 4.0 dB" title="Master out">
 
 ### Bluetooth
 
@@ -1520,8 +1923,8 @@ come in two pairs:
 - **AUDIO DEVICE** shows the headphones or speaker playing, or "choose". Press **SEL** to choose one.
 
 **Headphones and speakers.** Put the headphones or speaker in pairing mode, then press **SEL** on AUDIO DEVICE. The
-list's first line tells you what to do. It says "looking for devices..." while SoundPlant looks, "pick a device. SEL
-connects" once it has found some, or "none found. In pairing mode?". The devices you've used before come first,
+list's first line tells you what to do. It says "looking for devices..." while SoundPlant looks, "pick one and press
+SEL" once it has found some, or "none found. In pairing mode?". The devices you've used before come first,
 marked "remembered". The one in use says "playing" or "connecting". After them come the ones it found, marked
 "new". Turn **SELECT** to one and press **SEL** to connect. A new one is paired and remembered, and SoundPlant remembers
 four. While Bluetooth audio plays, the FM-1's own speaker and headphone jack are silent. The sound reaches your ears
@@ -1574,24 +1977,13 @@ A project from 0.7 or older that sent the clock opens on send, and one that didn
 Each track has its own channel. T1 to T8 are on channels 1 to 8, FX I on 9, FX II on 10, and the master and the
 scenes on 11. Notes on channels 12 to 16 play whichever instrument track is selected. If the conductor or the throws
 track is selected, they play the last instrument track you had. SoundPlant never sends on 12 to 16. Notes on 9 and 10
-do nothing.
-
-**USB keyboards and synths.** SoundPlant can host a USB MIDI keyboard, controller or synth itself, with no computer
-around. Press **GLO**, open Setup's **SEL** list and set USB PORT to **MIDI host**. Then plug the device in through
-a powered USB hub or a powered USB-C adapter, because the FM-1 gives its USB port no power. It takes one device at
-a time, plugged in directly or behind one hub. The device's notes and CCs play SoundPlant as a computer's would, by
-channel as above. What SoundPlant sends goes to it: the tracks' MIDI OUT, the midi engine, and the clock on send. That
-means SoundPlant can play a hardware synth. The header tells you when a device connects, has no MIDI, or is lost. If
-it's lost, the notes it held are let go. The screen freezes for a moment while a device connects, longer behind a
-hub, but the sound plays on. While USB PORT is MIDI host, there's no computer link, so no USB audio, backup, mirror
-or samples page. Bluetooth MIDI works as before. USB PORT goes back to **computer** at every start, so updating
-always works.
+do nothing. Pitch bend on a track's channel (or on 12 to 16) bends that track up to 2 semitones either way.
 
 You can also record SoundPlant on a computer over USB, as an audio input with ten channels at 44.1 kHz. Channels 1
 and 2 carry the master, as you hear it. Channels 3 to 10 carry tracks 1 to 8, one track each, so you can record
 every track on its own. Each track's channel has the track at its level, before its pan, with its own filter and
-character. The sends' effects and the master's EQ, color, compressor and pump are only on channels 1 and 2. A
-muted track's channel is silent. To set the level of all ten, use USB audio on Setup's **SEL** list. With
+inserts. The sends' effects and the master's EQ, Master FX, filters, compressor and pump are only on channels 1 and 2. A
+muted track's channel is silent (muted on Arrange or at the mixer). To set the level of all ten, use USB audio on Setup's **SEL** list. With
 **follows knob**, MASTER sets it. With **full**, the speaker follows MASTER and the recording stays at full level.
 With **stereo**, the master is recorded at full level as with **full**, and channels 3 to 10 are silent. Use it when
 you only record the master: sending the tracks takes some of SoundPlant's time, which a busy song may need.
@@ -1638,15 +2030,19 @@ the selected instrument track.
 | CC | FX I / FX II | Master |
 | --- | --- | --- |
 | 7 | return level | level |
-| 16-19 | the effect's four knobs | EQ low / mid / high / polish |
-| 20-23 | - | color type / amount / tone / mix |
+| 14 | - | polish |
+| 16-18 / 19 | the effect's knobs 1-3 / the return | EQ low / mid / high / push |
+| 20-23 | - | Master FX: the effect / knob 1 / knob 2 / mix |
 | 24-27 | - | drums level / melodic level / comp / pump |
 | 28 | - | pump release |
-| 74 / 75 | low-pass / high-pass | - |
+| 29 | - | Master FX: knob 3 |
+| 30 / 31 | - | Master filter: the drums' filter / the melodic filter |
+| 74 / 75 | low-pass / high-pass | Master filter: the mix's filter (74) |
+| 71 | - | Master filter: the resonance (all three) |
 | 93 | feed into FX II (channel 9 only) | - |
 
-A mute (CC 9, or 16 to 26 on a kit) works like the mute on the Mix page and is saved into the scene that is
-playing. The mutes for a kit's sounds work on the first four kit tracks, as on Arrange. While you record, a CC on
+A mute (CC 9, or 16 to 26 on a kit) works like a black key on Arrange: it mutes the track's notes and is saved into
+the scene that is playing. The Mix page's mutes, which mute the sound, have no CC. The mutes for a kit's sounds work on the first four kit tracks, as on Arrange. While you record, a CC on
 a track's parameter records into that track's own automation. That's while you hold **REC** during playback, or
 after you keep recording on with **REC** and **PLAY**.
 
@@ -1657,14 +2053,20 @@ CC IN, in Setup's **SEL** list (**GLO**), tells SoundPlant what a controller's k
 to start with, for pots and faders: a CC's value is where the parameter goes. **endless** is for endless encoders
 that send relative values. On a Launchkey, set its encoders to relative. Each message turns the parameter by its
 amount, in the knob's own steps, so nothing jumps when the FM-1's value and the encoder's disagree. Both of the
-usual relative codes work: values around 64 (65 is +1, 63 is -1) and signed values (1 is +1, 127 is -1). A mute's
-CC mutes when you turn up and unmutes when you turn down. Like CC OUT, CC IN belongs to the FM-1 and is kept across
+usual relative codes work: values around 64 (65 is +1, 63 is -1) and signed values (1 is +1, 127 is -1). Mutes
+work the same in both settings, because a mute is a switch: 64 or more mutes, less unmutes, so a pad that sends 127
+and 0 mutes and unmutes. Like CC OUT, CC IN belongs to the FM-1 and is kept across
 projects.
 
 CC OUT is in Setup's **SEL** list (**GLO**) and is on to start with. With it on, when you turn a mapped knob or
 **SEL** row by hand, SoundPlant sends its CC on its channel, if the track's MIDI OUT is on. FX and the master always
-send. SoundPlant never sends back what comes in. It never sends locks, automation, presets or a kit's 91 / 93 either,
-because each sound's own send is a separate parameter, and it isn't mapped.
+send. Apart from mutes, SoundPlant never sends back what comes in. It never sends locks, automation, presets or a
+kit's 91 / 93 either, because each sound's own send is a separate parameter, and it isn't mapped.
+
+Mutes are the exception. With CC OUT on, whenever a track's mute changes, SoundPlant sends CC 9 on the track's channel
+(127 muted, 0 playing), if the track's MIDI OUT is on. It sends it however the mute changed: on Arrange, by a scene,
+or by a CC 9 that came in. These are the notes' mutes; the Mix page's mutes and solo send nothing. That way a controller's mute pads follow SoundPlant. Since the value sent
+back is the one that came in, it changes nothing on the controller.
 
 SCENES OUT comes after CC OUT in Setup's **SEL** list and is off to start with. With it on, when the scene changes
 on SoundPlant or when you load a project, SoundPlant sends that scene's Program Change on channel 11. A scene change that
@@ -1675,7 +2077,7 @@ When you turn the FM-1 on, SoundPlant opens the project you saved or loaded last
 after your last change, but only once it is stopped and silent, because writing to the flash would cut the sound.
 Until it saves, the header says "unsaved" and **SAVE** lights. Press **SAVE** to save at once.
 
-To save to another slot, hold **SAVE** and press white key 1 to 3. You can also pick SAVE TO on **HOME**'s **SEL**
+To save to another slot, hold **SAVE** and press white key 1 to 3. You can also pick SAVE TO on **GLO**'s **SEL**
 list and turn **ALGORITHM** to the slot. If the slot holds another project, SoundPlant asks first. NEW PROJECT starts
 in the first empty slot. If all three slots are taken, the new project has none, and it waits for you to use
 SAVE TO before it saves. To save only when you press **SAVE**, press **GLO**, go to Setup and set AUTOSAVE to off
@@ -1683,7 +2085,7 @@ in its **SEL** list. Every project keeps that choice.
 
 To load another project, hold **HOME** and press white key 1 to 3. The song stops. If you have unsaved changes,
 SoundPlant asks first: **SEL** is yes and **HOME** is no. A slot with no project says so, and nothing changes. You can
-also pick LOAD PROJECT on **HOME**'s **SEL** list and turn **ALGORITHM** to the slot.
+also pick LOAD PROJECT on **GLO**'s **SEL** list and turn **ALGORITHM** to the slot.
 
 **Demo songs.** After Proj 3, LOAD PROJECT lists the songs built into the FM-1, as Demo: and the song's name (in large type, with less room, just the name). A demo
 loads like a project, with the same question first if you have unsaved changes, but it has no slot of its own. It never
@@ -1694,13 +2096,14 @@ that slot whole, and it is yours from then on. **SAVE** picks the first empty sl
 asks before it replaces the project in the slot SAVE TO shows. Holding **HOME** and a white key loads your slots only.
 
 A new project starts with a band picked at random from the factory presets. T1 gets the kit. T2 to T8 get a mono
-bass, a polyphonic synth, a pad, a mono lead, keys, an effect, and a pluck or bell, and every track follows the
+bass, a polyphonic synth, a pad, a mono lead, keys, an effect, and a pluck, bell or voice, and every track follows the
 conductor. To pick another band for T2 to T8, use RANDOMIZE PRESETS on **HOME**'s **SEL** list. It asks first,
 and it keeps your patterns, the kit and the mix. A project saves every knob as you left it, not the preset it
 came from.
 
-**Projects have no names.** Each project is its slot. LOAD PROJECT and SAVE TO show them as Proj 1, Proj 2 and
-Proj 3, and mark which slots are empty and which one is open.
+**Projects have no names.** Each project is its slot. **GLO**'s **SEL** list shows them as PROJ 1, PROJ 2 and
+PROJ 3, each with its tempo and scenes, and marks which slots are empty and which one is open. SAVE TO shows the
+slot it will save to the same way.
 
 **Older projects.** Projects saved by 0.5-beta to 0.5.4-beta load and are converted. Their scenes go into the
 thirty-two, MIDI notes are switched on, and T1 to T8 go on channels 1 to 8. Projects saved by this version don't
@@ -1730,55 +2133,77 @@ with the Backup page. It checks the result against what the FM-1 can store and w
 else in the file goes back exactly as it was, so the presets, the samples and the sound settings stay. The same page
 saves a pattern or a scene as a MIDI file, and reads a MIDI file into a pattern after a preview that lists what it can't hold.
 
-**Mirror.** To see SoundPlant's screen live on a computer, open <https://daemon-summoner.github.io/fm1-soundplant/mirror/> in
-Chrome or Edge with the FM-1 connected by USB. Use it for a video, a lesson, or a bigger view. The page
-shows the buttons, keys and knobs too, and you can play them from there. The music always comes first, so on a
-busy screen the picture may skip a frame, but the sound never does. From a terminal,
-`python3 base/tools/fm1_mirror.py screen.png` saves the screen as a PNG.
-
 To keep a track's sound, go to a sound page, hold **SAVE** and press white key 1 to 16. The sound becomes that
-user preset.
+user preset, U1 to U16. For U17 to U64, use SAVE AS PRESET on the page's **SEL** list.
+
+**Preset packs.** The site's Presets page (<https://daemon-summoner.github.io/fm1-soundplant/presets/>, Chrome or Edge with
+the FM-1 connected by USB) shows a library beside the FM-1's 64 user presets and 8 user kits. Open a preset pack, a
+backup, or a Juno-106 or Prophet-5 bank of your own (a `.syx` file: its patches become knit sounds, there in the
+page). Drag the presets and kits you want onto the FM-1's slots, or select several and click a slot to fill the slots
+from there on, then press **Send to the FM-1**. SoundPlant saves each one and says so. **Save the FM-1's presets** keeps
+what the FM-1 holds as a pack, to share or to put back later. Sending replaces only the slots you filled.
+
+## Export a song
+
+Use the export page to make a WAV file of a project's song, or of one of its scenes played up to 16 times. Open
+<https://daemon-summoner.github.io/fm1-soundplant/export/> and open a backup there: one you saved on the backup page, or with
+Save backup in the emulator. Or read it straight from the FM-1: connect it by USB, and press **Read from the FM-1**
+in Chrome or Edge. That reads the projects, the presets and the samples, and changes nothing on the FM-1. The
+samples take the longest, up to a minute. SoundPlant can keep playing, but stop it first if you have changes that
+aren't saved yet, so they're in the export too. Then pick the project and what to play, and press **Export**. Your browser plays it faster than real time, so you don't need the FM-1 for it. The file is
+16-bit, 44.1 kHz stereo, at the level SoundPlant sends to USB audio, and it goes on after the music until the reverb
+and the echoes fade out. Every voice sounds in the file, so a busy song can sound fuller than it does on the FM-1.
 
 ## Page by page
 
 | Button | Page | KNOB 1 | KNOB 2 | KNOB 3 | KNOB 4 | Keys |
 | --- | --- | --- | --- | --- | --- | --- |
-| HOME | Arrange | tempo | groove | amount | the track's pattern | white: scenes (OCT: 17 to 32), black: mutes (hold a kit's: white 1-11 are its sounds); SEL: load, save to, new project, randomize presets, the song, when scenes switch |
+| HOME | Arrange | tempo | groove | amount | the track's pattern | white: scenes (OCT: 17 to 32), black: the scene's note mutes (hold a kit's: white 1-11 are its sounds); SEL: copy, paste and clear scene, randomize presets, all notes off |
 | HOME, SELECT | Song | slot | scene | bars | at end | white: add a scene (OCT: 17 to 32) |
-| HOME, SELECT x2 | Garden | glitches | seed | | | SEL: the projects |
+| HOME, SELECT x2 | Garden | glitches | seed | | | SEL: randomize presets, all notes off |
 | SEQ | Steps | pattern | length | scale | groove | white: steps, black: sound (drums); SEQ held: a keyboard |
 | SEQ, a step held | Steps | velocity | length | chance | pitch | white: length or more steps, black: sounds; PRESETS: the step's sound shown (drums: velocity, chance and tricks are its) |
 | SEQ, a step held + ARP | Steps | trick 1 | its value | trick 2 | its value | PRESETS: the step's sound shown (drums) |
 | SEQ, SELECT | Bar | quant | note | groove | shape | black: scale; SEQ held, black 1-4: jump or loop bars |
+| SEQ (MOD) | Lanes | the scene's MOD pattern | length | scale | the value on the step held, or the step tapped last (REC held while playing: the knob itself, written as it moves) | white: steps (tap: a value or none; hold + KNOB 4: its value), OCT: bars; ALGO: the lane; PRESETS: the lane's shape; SEL: the lanes (SEL picks one), this lane (SHAPE, its target, LEARN TARGET, remove, clear), a new lane, LEARN |
 | EDIT | Engine | the engine's four | | | | play |
-| EDIT, SELECT | Play | mode | porta | bend | volume | play |
-| EDIT, SELECT twice | Play 2 | octave | | | | play |
-| EDIT, SELECT 3 times (knit) | Sub | osc 2 | level | sub | noise | play |
-| EDIT, SELECT 3 times (rayon) | Sub | fall | floor | keyscale | | play |
+| EDIT, SELECT | Play | mode | porta | bend | octave | play |
+| EDIT, SELECT twice | Play 2 | | | low cut | volume | play |
+| EDIT, SELECT (rayon) | Sub | fall | floor | keyscale | | play |
+| EDIT, SELECT twice (rayon) | Ops | ops | ratio | depth | feedback | play |
+| EDIT, SELECT (acid) | Sub | drive | type | shaper | | play |
+| EDIT, SELECT (knit) | Osc 2 | interval | fine | wave | shape | play |
+| EDIT, SELECT twice (knit) | Mod | sync | sweep | cross | sub | play |
+| EDIT, SELECT 3 times (knit) | Levels | osc 2 | sub | noise | analog | play |
+| EDIT, SELECT 4 times (knit) | Play | mode | porta | bend | octave | play |
+| EDIT, SELECT 5 times (knit) | Play 2 | | | low cut | volume | play |
 | EDIT, SELECT (sample, loop modes) | Loop | loop start | loop len | | | play |
+| EDIT, SELECT (tartan; tulle; lace; midi) | Voices, then Morph; Sub, then Grain; Exciter; Engine 2 | see the engine's section | | | | play |
 | EDIT, drum track | Engine, Key, Sends | the key's knobs; model, random, pan, volume; its fx I, fx II | | | | black: the key |
 | ENV | Envelope | attack | decay | sustain | release | play |
 | ENV, SELECT | Filter | cutoff | reso | env | keytrack | play; PRESETS: the type |
-| ENV, SELECT twice | Filter env | attack | decay | sustain | release | play |
+| ENV, SELECT twice | Filter env (not on acid) | attack | decay | sustain | release | play |
 | ENV, drum track | Envelope | the key's attack | hold | decay | lag | black: the key |
 | ENV, drum track, SELECT | Filter | the key's cutoff | reso | env | drive | black: the key; PRESETS: the type |
 | ENV, drum track, SELECT twice | Kit env | lag | attack | random | length | play |
 | ENV, drum track, SELECT 3 times | Kit filter | low cut | comp | drive | hi cut | play; PRESETS: on or off |
-| FX | Character | type | amount | tone | mix | play; PRESETS: the type |
-| FX, SELECT | Sends | fx I | fx II | pan | level | play |
-| FX, SELECT twice | FX I, FX II | the effect's four | | | | play; PRESETS: the effect (and the reverb's mode) |
-| FX, SELECT four times | Throws | latch | | | | low: drum throws, high: melodic throws |
+| FX | Insert 1 | the effect's first | second | third | mix | play; PRESETS: the effect; SEL: the effects, its extras |
+| FX, SELECT | Insert 2 | the effect's first | second | third | mix | play; PRESETS: the effect; SEL: the effects, its extras |
+| FX, SELECT twice | Sends | fx I | fx II | pan | level | play; SEL: FX I, FX II (their pages) |
+| FX, SELECT 3 times | Throws | latch | | | | low: drum throws, high: melodic throws |
 | LFO | LFO | type | the type's three | | | play |
 | LFO, SELECT | LFO 2 | the type's fourth and fifth | | | | play |
 | ARP | Players | player | its first | its second | its third | play, through the player (random: Players 2 has its randomization, Players 3 the octaves down and up) |
 | ARP, SELECT | Players 2, Hold | the arp's length, style, glide, stereo; hold | | | | play |
-| ARP, SELECT (last) | Weave | with | pattern | rule | plays | black: the track woven in, white: its pattern; SEL: KEEP AS PATTERN |
-| GLO | Mix | FX I | FX II | pan | level | black: tap to mute, hold to solo (several together) |
-| GLO, SELECT | Master EQ | low | mid | high | | |
-| GLO, SELECT | Master color | color | amount | tone | mix | |
+| ARP, SELECT (last) | Weave | from | pattern | rule | plays | black: the track woven in, white: its pattern; SEL: KEEP AS PATTERN |
+| GLO | Mix | FX I | FX II | pan | level | black: tap to mute the sound, SEL held + tap: wet only, hold to solo (several together), a kit's held: white 1-11 its sounds; SEL: the projects, save to, new project |
+| GLO, SELECT | FX I, FX II | the effect's first | second | third | return | play; PRESETS: the effect; SEL: the effects, its extras, high-pass, low-pass, to FX II |
+| GLO, SELECT | Master EQ | low | mid | high | push | SEL: polish |
+| GLO, SELECT | Master FX | the effect's first | second | third | mix | PRESETS: the effect; SEL: the effects, its extras |
+| GLO, SELECT | Master filter | drums | melodic | mix | res | |
 | GLO, SELECT | Master out | drums | melodic | comp | pump | SEL: pump by, release, accent, level |
 | GLO, SELECT | LFO | shape | rate | amount | dest | black: the tracks it moves; white 1-11: a kit's sound, 12 all |
-| GLO, SELECT | Setup | lights | clock | notes | theme | SEL: Bluetooth MIDI and audio, their devices, USB audio, USB port, loop throws, knob glide, autosave, CC out, scenes out |
+| GLO, SELECT | Setup | lights | clock | notes | theme | SEL: Bluetooth MIDI and audio, their devices, USB audio, loop throws, knob glide, autosave, CC out, scenes out |
 
 The aux tracks have their own **EDIT** pages:
 
@@ -1786,7 +2211,8 @@ The aux tracks have their own **EDIT** pages:
   off. Page 3 is Follow, where **KNOB 1** or a black key picks the track the chords come from.
 - THROW has latch.
 - WEAVE has latch.
-- FX I and FX II have the effect's four knobs. Page 2 has hp, lp and the send to FX II.
+- MOD has its Lanes page on **SEQ** and **EDIT** alike.
+- FX I and FX II have the effect's three knobs and the return. Page 2 has hp, lp and the send to FX II.
 
 ## Troubleshooting
 
@@ -1840,12 +2266,13 @@ words it uses are published with this site, so every version reads its own scree
 
 SoundPlant's way of working owes a great deal to teenage engineering's OP-XY. SoundPlant is not affiliated with teenage
 engineering. It is built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments), and it
-borrows Polly's menus and X0X's sequencer discipline.
+borrows Polly's menus and X0X's sequencer discipline. The idea for the export page came from Bsoundplanty, gfcalvi's
+fork of SoundPlant.
 
 Cane and voile are Mutable Instruments Braids by Émilie Gillet (MIT). Acid is X0X's 303, from Open303 by Robin
 Schmidt (MIT), with jc303's Devilfish ranges by midilab and dm-Rat's RAT drive by Dave Mollen (GPL-3.0). That
-makes SoundPlant GPL-3.0 as a whole. The plate reverb is after 9W9 by athousanddetails, and its PlayStation modes are
-PSXVerb's.
+makes SoundPlant GPL-3.0 as a whole. The plate reverb is after 9W9 by athousanddetails, its PlayStation modes are
+PSXVerb's, and lush and lush S follow Jon Dattorro's plate, the design Mutable Instruments' Clouds and Rings use.
 
 The factory breaks are free loops by u/FCTRYBEATS. The 909 kick, snare and clap are renders of 9W9 by
 athousanddetails, and the hat is ER-99's, by Matthew Cieplak. The recorded instruments come from the Versilian

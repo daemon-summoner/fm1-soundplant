@@ -6,6 +6,8 @@ Eb	E flat
 Ab	A flat
 Bb	B flat
 T#	track #
+PROJ	project
+LOAD PROJECT	load project
 P#	pattern #
 S#	scene #
 U#	user preset #
@@ -20,6 +22,9 @@ F1	effects 1
 F2	effects 2
 FX I	effects 1
 FX II	effects 2
+lofi	low fi
+univibe	uni vibe
+autowah	auto wah
 studio S	studio small
 studio M	studio medium
 studio L	studio large
@@ -34,11 +39,15 @@ FENV	envelope amount
 FREQ	frequency
 FDBK	feedback
 MOD	modulation
+MD	modulation
+PAT	pattern
 ENV AMT	envelope amount
 KTRK	key tracking
 keytrack	key tracking
 Master EQ	master equalizer
+POLISH	polish
 HP	high pass
+LP	low pass
 BP	band pass
 LFO	L F O
 LFO 2	L F O page 2
@@ -64,6 +73,7 @@ SEQ	sequencer
 REC	record
 ms	milliseconds
 Hz	hertz
+MHz	megahertz
 dB	decibels
 st	semitones
 ct	cents
@@ -71,6 +81,7 @@ ct	cents
 1/8T	eighth triplet
 1/16T	sixteenth triplet
 1/32T	thirty-second triplet
+1/4D	dotted quarter
 1/8D	dotted eighth
 1/16D	dotted sixteenth
 1/32D	dotted thirty-second
@@ -93,6 +104,7 @@ USB	U S B
 MIDI	midi
 hat	closed hat
 open	open hat
+OPEN)	open)
 ltom	low tom
 htom	high tom
 fm	F M
@@ -147,6 +159,8 @@ voile	voyl
 vosim	voh sim
 timbre	tamber
 oct	octave
+osc	oscillator
+Osc	oscillator
 maj7	major 7
 min7	minor 7
 sus4	sus 4

@@ -53,7 +53,7 @@ function records(img) {
   }
   return { recs, end: at + 4 };
 }
-function build(payloads, { magic = 0x42384D4C, version = 1, flags = 0 } = {}) {
+function build(payloads, { magic = 0x42384D4C, version = 2, flags = 0 } = {}) {
   const out = new Uint8Array(16 + payloads.reduce((a, p) => a + 8 + p.length, 4));
   put32(out, 0, magic); out[4] = version; out[6] = payloads.length; put32(out, 8, flags); put32(out, 12, P.crc32(out, 0, 12));
   let at = 16;
@@ -78,9 +78,9 @@ const withSections = (img, ...secs) => {
   return Uint8Array.from(parts.flatMap((a) => Array.from(a)));
 };
 
-// a slot's stored bytes: settings (a 58 byte head, the packed tracks' length, the packed tracks), then the patterns' stream:
+// a slot's stored bytes: settings (a 68 byte head, the packed tracks' length, the packed tracks), then the patterns' stream:
 // objects 2..7 hold its packed bytes (16 bytes of header in the first, 4 in each next)
-const SET_HEAD = 58, TRK_RAW = P.NALLTRK * (P.TP.N + P.NAME_LEN + 4), PATS_RAW = 71572;
+const SET_HEAD = 68, TRK_LEN = P.TP.N + P.NAME_LEN + 4, TRK_RAW = P.NALLTRK * TRK_LEN + P.NTRK * 3, PATS_RAW = 71764;
 function slotRaw(img, n) {
   const objs = records(img).recs.slice(1 + n * 7, 8 + n * 7).map((r) => r.payload);
   if (!objs[0].length) return null;
@@ -129,8 +129,8 @@ function makeImage(name, script) {
 const songsImage = (name, songs) => makeImage(name, ["master 4096", ...songs.flatMap((song, k) =>
   [...(k ? ["projnew"] : []), ...demoSetup(song), `projsave ${k + 1} ${song.slice(0, 11)}`, "wait 200"])]);
 
-// the slot n (0-based) loaded from HOME's list after the image's restore; then the simulator's own reading of the slot
-const loadSlot = (n) => ["tap HOME", "wait 300", "tap SEL", "wait 300", "turn SELECT 8", "wait 200", "said LOAD PROJECT",
+// the slot n (0-based) loaded from GLO's list after the image's restore; then the simulator's own reading of the slot
+const loadSlot = (n) => ["tap GLO", "wait 300", "tap SEL", "wait 300", "row LOAD PROJECT", "wait 200", "said LOAD PROJECT",
   ...(n ? [`turn ALGO ${n}`, "wait 200"] : []), "tap SEL", "wait 500", `said LOADED slot ${n + 1}`];
 const STEPS_LINE = /^ {2}track \d+ pattern \d+:|^ {4}[ \d]\d:/;
 const stepsText = (out) => out.split("\n").filter((l) => STEPS_LINE.test(l)).join("\n");
@@ -341,7 +341,7 @@ const GROUPS = { A: ["jungle", "garage", "hyperpop"], B: ["house", "pop", "hipho
 
 try {
   const images = Object.fromEntries(Object.entries(GROUPS).map(([g, songs]) => [g, songsImage(`group_${g}`, songs)]));
-  const presetsImg = makeImage("presets", ["master 4096", "wait 300", "preset 2 reese", "knob 2 x1 70", "usersave 2 3", "preset 3 reese", "usersave 3 5",
+  const presetsImg = makeImage("presets", ["master 4096", "wait 300", "preset 2 reese", "knob 2 x1 70", "usersave 2 3", "preset 3 reese", "usersave 3 5", "preset 4 reese", "usersave 4 40",
     "bpm 99", "projsave 1 presets", "wait 200"]);
   console.log("project codec: real backups from the simulator");
   {
@@ -350,8 +350,8 @@ try {
       const m = P.decode(img);
       const n = m.slots.filter(Boolean).length;
       check(`1. group ${g} (${img.length} bytes, ${n} slots): decode then encode is the image, byte for byte`, n === 3 && same(P.encode(m), img));
-      check(`   ... and the firmware tool's reading: 22 parts, ${records(img).recs.filter((r) => r.payload.length).length} with data, no sections`,
-            firmwareToolReads(img, `grp${g}`) === `22 ${records(img).recs.filter((r) => r.payload.length).length} 0`);
+      check(`   ... and the firmware tool's reading: 24 parts, ${records(img).recs.filter((r) => r.payload.length).length} with data, no sections`,
+            firmwareToolReads(img, `grp${g}`) === `24 ${records(img).recs.filter((r) => r.payload.length).length} 0`);
       slots.push(...m.slots.map((s, k) => [g, k, s]));
     }
     const m = P.decode(presetsImg);
@@ -409,7 +409,7 @@ try {
       "2 bits": [Uint8Array.from({ length: 30000 }, () => rnd() & 3), 4935, 0xd1944e4d],
       far: [(() => { for (let i = 0; i < far.length; i++) far[i] = i % 70001 < 400 ? i % 251 : rnd() & 255; return far; })(), 11084, 0xf823d1d6],
       periodic: [Uint8Array.from({ length: 150000 }, (_, i) => i * 7 + (i >> 9) & 255), 4644, 0x21221387],
-      sparse: [Uint8Array.from({ length: PATS_RAW }, (_, i) => i % 97 < 60 ? 0 : rnd() & 15), 14576, 0x9efe0f85],
+      sparse: [Uint8Array.from({ length: 71620 }, (_, i) => i % 97 < 60 ? 0 : rnd() & 15), 14594, 0x1fbc9a43],
     };
     for (const [what, [data, len, crc]] of Object.entries(inputs)) {
       const packed = P.lzCompress(data);
@@ -464,7 +464,7 @@ try {
     const edited = P.encode(m);
     const back = P.decode(edited);
     check("   the edited image decodes to the edited model (every field written is read)", plain(back.slots[1]) === plain(m.slots[1]));
-    check("   ... a valid backup to the firmware tool, the sample section after it", firmwareToolReads(edited, "edited") === "22 " + records(edited).recs.filter((r) => r.payload.length).length + " 1");
+    check("   ... a valid backup to the firmware tool, the sample section after it", firmwareToolReads(edited, "edited") === "24 " + records(edited).recs.filter((r) => r.payload.length).length + " 1");
     const r = agrees(edited.subarray(0, records(edited).end), 1, m.slots[1], "edited");
     check(`   restored in the simulator and loaded: it reads the edited slot (${r.asked} values and 64 pattern listings), no failure`,
           r.rc === 0 && r.fails.length === 0 && r.listing && r.oks >= r.asked);
@@ -473,7 +473,7 @@ try {
 
     const a = slotRaw(orig, 1), b = slotRaw(edited, 1);
     check("   only the edited head bytes changed: the tempo", only(diffs(a.head, b.head), [[20, 22]]));
-    const t1 = 334;
+    const t1 = TRK_LEN;
     check("   only the edited track bytes changed: the second track's level, pan and name", only(diffs(a.trk, b.trk), [[t1 + P.TP.LEVEL, t1 + P.TP.PAN + 1], [t1 + P.TP.N, t1 + P.TP.N + P.NAME_LEN]]));
     const spans = [stepSpan(mel, 0, iNote), stepSpan(kit, 0, iKitStep), stepSpan(clear.t, clear.p, clear.i), tailSpan(mel, 0), tailSpan(kit, 0),
       tailSpan(mel, 2), [SCENE0 + scene * 26, SCENE0 + scene * 26 + 1], [SONG0 + 4, SONG0 + 6]];
@@ -512,23 +512,41 @@ try {
   }
 
   {
-    // the user presets: names only; a rename is those bytes
+    // the user presets: names only; 64 of them, 32 in each of two objects after the projects' (records 22 and 23); the kits object
+    // is empty until a kit is saved; a rename is those bytes
+    const UP0 = 22, UP1 = 23, PRESET = 79, name = (b, at) => String.fromCharCode(...b.subarray(at, at + 5));
     const m = P.decode(presetsImg);
     const named = m.presets.presets.map((p, k) => p && `${k + 1}:${p.name}`).filter(Boolean);
-    check("   user presets: the two saved (3 and 5, named reese) are the only ones, and no user kit", named.join(" ") === "3:reese 5:reese" && m.presets.kits.every((k) => k === null));
+    check("   user presets: the three saved (3, 5 and 40, named reese) are the only ones, and no user kit", named.join(" ") === "3:reese 5:reese 40:reese" && m.presets.kits.every((k) => k === null));
+    check("   ... held as the firmware holds them: the kits object empty, 3 and 5 in the first preset object, 40 in the second", records(presetsImg).recs[0].payload.length === 0 &&
+          name(records(presetsImg).recs[UP0].payload, 4 + 2 * PRESET) === "reese" && name(records(presetsImg).recs[UP0].payload, 4 + 4 * PRESET) === "reese" &&
+          name(records(presetsImg).recs[UP1].payload, 4 + 7 * PRESET) === "reese");
     m.presets.presets[2].name = "Renamed 1";
+    m.presets.presets[39].name = "Renamed 2";
     const e = P.encode(m);
-    const [pa, pb] = [records(presetsImg).recs[0].payload, records(e).recs[0].payload];
-    check("   a preset renamed: that name's bytes alone differ, the image restores in the simulator", P.decode(e).presets.presets[2].name === "Renamed 1" &&
-          only(diffs(pa, pb), [[4 + 2 * 53, 4 + 2 * 53 + 12]]) && records(e).recs.slice(1).every((r, k) => same(r.payload, records(presetsImg).recs[k + 1].payload)));
+    const ra = records(presetsImg).recs, rb = records(e).recs;
+    check("   two presets renamed, one in each object: those names' bytes alone differ, and no other record", P.decode(e).presets.presets[2].name === "Renamed 1" && P.decode(e).presets.presets[39].name === "Renamed 2" &&
+          only(diffs(ra[UP0].payload, rb[UP0].payload), [[4 + 2 * PRESET, 4 + 2 * PRESET + 12]]) && only(diffs(ra[UP1].payload, rb[UP1].payload), [[4 + 7 * PRESET, 4 + 7 * PRESET + 12]]) &&
+          rb.every((r, k) => k === UP0 || k === UP1 || same(r.payload, ra[k].payload)));
     writeFileSync(join(work, "renamed.soundplant"), e);
     const r = hostRun(["master 4096", "restore out:renamed.soundplant", "expect restore_rc 0"], "renamed");
     check("   ... the simulator takes it (restore rc 0)", r.rc === 0 && r.fails.length === 0 && r.oks >= 1);
-    const other = rebuilt(presetsImg, (p) => { p[0] = p[0].slice(); put32(p[0], 0, 12); });
+    const other = rebuilt(presetsImg, (p) => { p[UP0] = p[UP0].slice(); put32(p[UP0], 0, 12); });
     const mo = P.decode(other);
     check("   presets of another format are kept as they are, not read", mo.presets.format === 12 && mo.presets.presets === null && same(P.encode(mo), other));
+    const otherKits = rebuilt(presetsImg, (p) => { p[0] = Uint8Array.from([12, 0, 0, 0, 1, 2, 3, 4]); });
+    const mk = P.decode(otherKits);
+    check("   a kits object of another format is kept as it is too, and the presets with it", mk.presets.format === 12 && mk.presets.presets === null && same(P.encode(mk), otherKits));
+    const short = rebuilt(presetsImg, (p) => { p[UP1] = p[UP1].slice(0, p[UP1].length - 1); });
+    check("   a preset object of a size that is not this format's is kept as it is, not read", P.decode(short).presets.presets === null && same(P.encode(P.decode(short)), short));
     refuses("   a preset named with a letter too many is refused", () => { const x = P.decode(presetsImg); x.presets.presets[2].name = "abcdefghijkl"; P.encode(x); }, /name/);
-    refuses("   a preset named with nothing is refused", () => { const x = P.decode(presetsImg); x.presets.presets[2].name = ""; P.encode(x); }, /name/);
+    refuses("   a preset named with nothing is refused", () => { const x = P.decode(presetsImg); x.presets.presets[39].name = ""; P.encode(x); }, /name/);
+    refuses("   a preset where the backup holds none of its object (33 to 64 were never saved): refused, not dropped", () => {
+      const x = P.decode(rebuilt(presetsImg, (p) => { p[UP1] = new Uint8Array(0); }));
+      x.presets.presets[40] = { name: "late", engine: 0 };
+      P.encode(x);
+    }, /none of presets 33 to 64/);
+    refuses("   a kit where the backup holds no kits: refused, not dropped", () => { const x = P.decode(presetsImg); x.presets.kits[0] = { name: "kit" }; P.encode(x); }, /holds no kits/);
   }
 
   console.log("project codec: slots that fill the flash");
@@ -538,7 +556,7 @@ try {
     const me = P.measure(m);
     check(`   a slot of noise to 7 flash sectors (the most one holds): ${me.slots[1].packed} bytes packed of ${me.slots[1].cap}`, me.slots[1].objects === 7 && me.slots[1].packed > SEVEN && me.slots[1].packed <= me.slots[1].cap);
     const big = P.encode(m);
-    check("   ... a valid backup to the firmware tool", firmwareToolReads(big, "big") === `22 ${records(big).recs.filter((r) => r.payload.length).length} 0`);
+    check("   ... a valid backup to the firmware tool", firmwareToolReads(big, "big") === `24 ${records(big).recs.filter((r) => r.payload.length).length} 0`);
     const r = agrees(big, 1, m.slots[1], "big");
     check(`   ... the simulator restores it, loads it, and lists its patterns as the model does (${r.asked} values, 64 listings of noise)`, r.rc === 0 && r.fails.length === 0 && r.listing && r.oks >= r.asked);
     check("   ... the image decodes to the same model", plain(P.decode(big).slots[1]) === plain(m.slots[1]));
@@ -562,8 +580,10 @@ try {
     refuses("   nothing", () => P.decode(new Uint8Array(0)), /too short/);
     refuses("   another file's bytes: not a backup (its first four are not LM8B)", () => P.decode(new TextEncoder().encode("RIFF....WAVEfmt this is not a backup at all, only a text of some length")), /not a SoundPlant backup/);
     refuses("   the magic changed (head, records and CRC-32s made again): not a backup", () => P.decode(build(recs.map((r) => r.payload), { magic: 0x4D384D4C })), /not a SoundPlant backup/);
-    refuses("   a container version it does not know (CRC-32s made again): refused, naming it", () => P.decode(build(recs.map((r) => r.payload), { version: 2 })), /version 2/);
-    refuses("   21 parts: refused", () => P.decode(build(recs.map((r) => r.payload).slice(0, 21))), /21 parts/);
+    refuses("   a container version it does not know (CRC-32s made again): refused, naming it", () => P.decode(build(recs.map((r) => r.payload), { version: 3 })), /version 3/);
+    refuses("   the version before (1: 22 parts, the user presets in the presets object): refused, with the way out", () => P.decode(build(recs.map((r) => r.payload).slice(0, 22), { version: 1 })), /version 1.*Restore it on the FM-1/);
+    refuses("   22 parts under this version: refused", () => P.decode(build(recs.map((r) => r.payload).slice(0, 22))), /22 parts/);
+    refuses("   25 parts: refused", () => P.decode(build([...recs.map((r) => r.payload), new Uint8Array(0)])), /25 parts/);
     refuses("   the head's CRC-32 flipped", () => P.decode(flip(12)), /damaged/);
     refuses("   a record's payload byte flipped", () => P.decode(flip(16 + 8 + recs[0].payload.length + 8 + 10)), /damaged/);
     refuses("   the file's CRC-32 flipped", () => P.decode(flip(end - 1)), /whole file/);
@@ -594,8 +614,9 @@ try {
     // damage the checks cannot see: the records are made again with their CRC-32s, the contents are wrong
     const slot = (n) => 1 + 7 * n;
     const wrongSettings = (what, edit, re) => refuses(`   ${what}`, () => P.decode(rebuilt(img, (p) => { p[slot(1)] = p[slot(1)].slice(); edit(p[slot(1)], p); })), re);
-    wrongSettings("project format 21 (the one before): refused with the way out, load it on the FM-1 and make the backup again", (s) => put32(s, 4, 21), /format 21.*load that slot.*backup again/i);
-    wrongSettings("project format 23 (a newer SoundPlant's): refused, naming it", (s) => put32(s, 4, 23), /format 23/);
+    wrongSettings("project format 35 (the one before): refused with the way out, load it on the FM-1 and make the backup again", (s) => put32(s, 4, 35), /format 35.*load that slot.*backup again/i);
+    wrongSettings("project format 22 (an older SoundPlant's polish layout): refused with the way out too", (s) => put32(s, 4, 22), /format 22.*load that slot.*backup again/i);
+    wrongSettings("project format 38 (a newer SoundPlant's): refused, naming it", (s) => put32(s, 4, 38), /format 38/);
     wrongSettings("a slot whose settings are not a project's (its magic)", (s) => { s[0] ^= 0xFF; }, /not a SoundPlant project/);
     wrongSettings("a tempo of 10 BPM (the FM-1 plays 40 to 300): refused", (s) => { s[20] = 100; s[21] = 0; }, /tempo/);
     wrongSettings("a start scene past the 32", (s) => { s[30] = 32; }, /start scene/);
@@ -629,7 +650,8 @@ try {
     refuses("   a track name with a letter outside ASCII", edit((s) => { s.tracks[0].name = "caf\u00e9"; }), /name/);
     refuses("   a level of 128", edit((s) => { s.tracks[0].par[P.TP.LEVEL] = 128; }), /level/);
     refuses("   a pan of 200", edit((s) => { s.tracks[0].par[P.TP.PAN] = 200; }), /pan/);
-    refuses("   an engine that does not exist", edit((s) => { s.tracks[0].par[P.TP.ENGINE] = 11; }), /engine 11/);
+    check("   the last engine, midi (2), is one that does", thrown(edit((s) => { s.tracks[0].par[P.TP.ENGINE] = 2; })) === null);
+    refuses("   an engine that does not exist", edit((s) => { s.tracks[0].par[P.TP.ENGINE] = 3; }), /engine 3/);
     refuses("   a velocity of 128", edit((s) => { s.patterns[0][0].steps[0].vel = 128; }), /velocity/);
     refuses("   a note of 128 on a melodic track", edit((s) => { const t = s.tracks.findIndex((x, k) => k < 8 && !P.isKitTrack(s, k)); s.patterns[t][0].steps[0].notes[0] = 128; }), /notes/);
     refuses("   a kit step with a sound past the eleven", edit((s) => { const t = s.tracks.findIndex((x, k) => k < 8 && P.isKitTrack(s, k)); s.patterns[t][0].steps[0].notes[1] = 8; }), /kit step/);
@@ -1270,19 +1292,19 @@ try {
     const sameSlot = (a, b) => a.length === b.length && a.every((p, k) => same(p, b[k]));
     const empty = () => new Uint8Array(0);
     const none = () => Array.from({ length: 7 }, empty);
-    const settings = (format = 22) => { const s = new Uint8Array(64); put32(s, 0, 0x384D4F4C); put32(s, 4, format); return s; };
+    const settings = (format = 37) => { const s = new Uint8Array(SET_HEAD + 4); put32(s, 0, 0x384D4F4C); put32(s, 4, format); return s; };
     const stream = (k) => Uint8Array.from([2, 0, 0, 0, k, 1, 2, 3]);
     const placeholder = () => Uint8Array.from([2, 0, 0, 0]);
     // a slot with n objects holding data (the settings, then streams): n flash sectors; the rest empty
-    const sectors = (n, format = 22) => Array.from({ length: 7 }, (_, k) => k >= n ? empty() : k === 0 ? settings(format) : stream(k));
+    const sectors = (n, format = 37) => Array.from({ length: 7 }, (_, k) => k >= n ? empty() : k === 0 ? settings(format) : stream(k));
     // two objects with data and five stream objects that are a placeholder: two sectors
     const sparse = () => [settings(), stream(1), ...Array.from({ length: 5 }, placeholder)];
     const alone = (k, bytes) => Array.from({ length: 7 }, (_, i) => i === k ? bytes : empty());
-    const image = (slots, flags = 0, presets = Uint8Array.from([1, 2, 3, 4, 5])) => build([presets, ...slots.flat()], { flags });
+    const image = (slots, flags = 0, presets = Uint8Array.from([1, 2, 3, 4, 5]), up = [empty(), empty()]) => build([presets, ...slots.flat(), ...up], { flags });
     const sectorsOf = (img) => rec(img).slice(1).filter((p) => p.length).length;
     // where record k's payload starts in the file
     const payloadAt = (img, k) => records(img).recs.slice(0, k).reduce((a, r) => a + 8 + r.payload.length, 16 + 8);
-    const song = (name, n = 7, format = 22) => ({ name, bytes: image([sectors(n, format), none(), none()]) });
+    const song = (name, n = 7, format = 37) => ({ name, bytes: image([sectors(n, format), none(), none()]) });
 
     // the pool: 20 sectors, counted by the objects with data, a placeholder not one
     const user6 = image([sectors(6), none(), none()]), user7 = image([sectors(7), none(), none()]);
@@ -1290,6 +1312,12 @@ try {
     check("14. the pool's 20 sectors are allowed: slots of 6, 7 and 7 sectors are put together", at20.placed.length === 2 && sectorsOf(at20.bytes) === 20);
     refuses("   21 sectors (7 + 7 + 7) are MEMORY FULL, refused before anything is sent: a restore that ran out half way would leave the FM-1 half restored",
             () => P.addDemoSlots(user7, [song("a"), song("b")]), /MEMORY FULL.*21 flash sectors.*20.*Choose fewer songs/);
+    const upObj = Uint8Array.from([19, 0, 0, 0, 7, 7]);   // (a user preset object: that it holds data is what the pool counts)
+    const upOne = image([sectors(5), none(), none()], 0, undefined, [upObj, empty()]), upTwo = image([sectors(5), none(), none()], 0, undefined, [upObj, upObj]);
+    check("   the user presets' objects are in the pool: a project of 5 sectors, one preset object and two songs of 7 are 20, which fits",
+          P.addDemoSlots(upOne, [song("a"), song("b")]).placed.length === 2 && sectorsOf(P.addDemoSlots(upOne, [song("a"), song("b")]).bytes) === 20);
+    refuses("   ... and a second preset object makes 21: MEMORY FULL, the presets named, nothing sent", () => P.addDemoSlots(upTwo, [song("a"), song("b")]),
+            /MEMORY FULL.*the three slots and the user presets.*21 flash sectors.*20.*Choose fewer songs/);
     const sparseSong = { name: "sparse", bytes: image([sparse(), none(), none()]) };
     check("   a demo's placeholders (a stream object that is its format word alone) take no sector: 7 + 2 + 7 fits, which 7 + 7 + 7 would not",
           P.addDemoSlots(user7, [sparseSong, song("b")]).placed.length === 2);
@@ -1313,7 +1341,7 @@ try {
     // a slot of an older format is somebody's project: not decoded, not changed
     const old = image([sectors(3, 15), none(), none()], 0, rec(presetsImg)[0]);
     const withOld = P.addDemoSlots(old, [song("a")]);
-    check("   a slot of format 15 (the editor reads only 22) is kept byte for byte and the song goes in the next empty slot",
+    check("   a slot of format 15 (the editor reads only 36) is kept byte for byte and the song goes in the next empty slot",
           sameSlot(slotOf(withOld.bytes, 0), slotOf(old, 0)) && sameSlot(slotOf(withOld.bytes, 1), slotOf(song("a").bytes, 0)) && withOld.placed[0].slot === 1);
     refuses("   (decode would have refused that file: it is why the songs are put in on the raw objects)", () => P.decode(withOld.bytes), /format 15/);
 
@@ -1323,8 +1351,8 @@ try {
     const mm = P.decode(merged.bytes), pm = P.decode(presetsImg);
     check(`   two real songs go into the two empty slots, in order (placed: ${JSON.stringify(merged.placed)})`,
           same(merged.placed.map((p) => p.slot), [1, 2]) && merged.placed.map((p) => p.name).join() === "jungle,house");
-    check("   slot 1 (the user's project) and the presets are the same bytes as before, decoded the same",
-          sameSlot(slotOf(merged.bytes, 0), slotOf(presetsImg, 0)) && same(rec(merged.bytes)[0], rec(presetsImg)[0]) && plain(mm.slots[0]) === plain(pm.slots[0]));
+    check("   slot 1 (the user's project) and the presets (the kits and both preset objects) are the same bytes as before, decoded the same",
+          sameSlot(slotOf(merged.bytes, 0), slotOf(presetsImg, 0)) && [0, 22, 23].every((k) => same(rec(merged.bytes)[k], rec(presetsImg)[k])) && plain(mm.slots[0]) === plain(pm.slots[0]));
     check("   slots 2 and 3 are the songs' first slots whole, not their other slots",
           plain(mm.slots[1]) === plain(P.decode(images.A).slots[0]) && plain(mm.slots[2]) === plain(P.decode(images.B).slots[0]) &&
           plain(mm.slots[1]) !== plain(P.decode(images.A).slots[1]));
@@ -1349,7 +1377,7 @@ try {
     refuses("   ... and one changed in its third slot, which is not the one taken (the whole file is checked)", () => P.addDemoSlots(presetsImg, [{ name: "jungle", bytes: flippedEnd }]), /The demo song jungle cannot be used\. This backup is damaged/);
     refuses("   a song file cut short by a byte is refused", () => P.addDemoSlots(presetsImg, [{ name: "jungle", bytes: images.A.subarray(0, images.A.length - 1) }]), /The demo song jungle cannot be used/);
     refuses("   a page that is not a backup (a server's error page in its place) is refused", () => P.addDemoSlots(presetsImg, [{ name: "jungle", bytes: new TextEncoder().encode("<!doctype html><html><body>404 Not Found</body></html>") }]), /The demo song jungle cannot be used\. This file is not a SoundPlant backup/);
-    refuses("   a song of format 15 is refused: this page puts format 22 on the FM-1",
+    refuses("   a song of format 15 is refused: this page puts format 36 on the FM-1",
             () => P.addDemoSlots(presetsImg, [{ name: "jungle", bytes: rebuilt(images.A, (p) => { const s = Uint8Array.from(p[1]); put32(s, 4, 15); p[1] = s; }) }]), /The demo song jungle cannot be used: .*format 15/);
     refuses("   a song file with no project in its first slot is refused",
             () => P.addDemoSlots(presetsImg, [{ name: "jungle", bytes: rebuilt(images.A, (p) => { for (let k = 1; k <= 7; k++) p[k] = empty(); }) }]), /holds no project in its first slot/);

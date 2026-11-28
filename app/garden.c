@@ -13,11 +13,21 @@
 
 _Static_assert(GD_N == NTRK, "a plant for each instrument track");
 
-enum { GS_FLOWER, GS_BELL, GS_REED, GS_FERN, GS_POM };
-static const uint8_t GX_SPECIES[NENGINE] = {
-    [EG_KNIT] = GS_FLOWER,   [EG_RAYON] = GS_BELL,    [EG_JACQUARD] = GS_FERN, [EG_BELLOWS] = GS_REED,
-    [EG_CANE] = GS_REED,     [EG_VOILE] = GS_FERN,    [EG_SAMPLE] = GS_POM,    [EG_SLICE] = GS_POM,
-    [EG_DRUMLINE] = GS_POM,  [EG_MIDI] = GS_BELL,     [EG_ACID] = GS_FLOWER};
+enum { GS_FLOWER, GS_ACID, GS_FERN, GS_BELL, GS_CHORD, GS_REED, GS_SPORE, GS_POM };
+static const uint8_t GX_FLORA_SP[NFL_SRC] = {
+    [FL_ANALOG] = GS_FLOWER, [FL_WT] = GS_FERN,    [FL_FM] = GS_BELL,
+    [FL_CHORD]  = GS_CHORD,  [FL_MODAL] = GS_REED, [FL_SAMPLE] = GS_SPORE};
+static uint8_t gx_species(const uint8_t *par)
+{
+    int eg = par[TP_ENGINE] % NENGINE;
+    if (eg == EG_DRUMLINE)
+        return GS_POM;
+    if (eg == EG_MIDI)
+        return GS_BELL;
+    if (par[TP_E1] == FL_ANALOG && par[TP_FTYPE] == FT_ACID)
+        return GS_ACID;
+    return GX_FLORA_SP[par[TP_E1] % NFL_SRC];
+}
 static const uint8_t GX_FOG[3] = {9, 5, 0};          /* a row's share of the horizon's glow over its inks, of 16 */
 
 static gd_t gdn;
@@ -28,9 +38,13 @@ static uint8_t gdn_rr;                               /* the track whose patterns
 static void garden_knob(int k, int32_t e)
 {
     if (k == 0)
-        garden_glitch = (uint8_t)clampi((int)garden_glitch + (e > 0 ? 1 : -1), 0, GG_N - 1);
+        pats.gen.energy = (uint8_t)clampi((int)pats.gen.energy + (int)e * 2, 0, 127);
     else if (k == 1)
-        garden_seed = (uint8_t)clampi((int)garden_seed + (int)e, 0, 99);
+        pats.gen.evolve = (uint8_t)clampi((int)pats.gen.evolve + (int)e * 2, 0, 127);
+    else if (k == 2)
+        pats.gen.prog = (uint8_t)clampi((int)pats.gen.prog + (e > 0 ? 1 : -1), 0, NPROG - 1);
+    else if (k == 3)
+        pats.gen.bloom = (uint8_t)clampi((int)pats.gen.bloom + (int)e * 2, 0, 127);
 }
 
 /* ------------------------------------------------------------------ canvas --- */
@@ -46,7 +60,7 @@ static inline void gx_blend(uint16_t *px, uint32_t cs, unsigned a)   /* a of 32 
 }
 static inline void gx_light(uint16_t *px, uint32_t cs, unsigned a)   /* adds a/32 of cs, to white at most */
 {
-    uint32_t o = gx_sp(swap16(*px)) + ((cs * a >> 5) & GX_MASK), c = o & 0x00010020u, d = o & 0x08000000u;
+    uint32_t o = gx_sp(swap16(*px)) + ((cs * a >> 5) & GX_MASK), c = o & ((1u << 16) | (1u << 5)), d = o & 0x08000000u;
     o |= c - (c >> 5);                               /* a carry out of red or blue fills its field; out of green, its */
     o |= d - (d >> 6);
     *px = swap16(gx_un(o & GX_MASK));
@@ -329,20 +343,120 @@ static void gx_ground(const gp_t *p)                 /* specks of light and tuft
         }
     }
 }
-static void gx_water(const gp_t *p)                  /* a bank, glitter on the moon's side, and a shimmer of the aurora */
+static void gx_water(const gp_t *p)                  /* a bank, glitter on the moon's side, plant reflections, and aurora shimmer */
 {
     int ya = p->wy > gx_lo() ? p->wy : gx_lo(), yb = gx_hi();
     uint32_t cm = gx_sp(p->moon), cg = gx_sp(p->glow);
+    unsigned bloom_a = (unsigned)pats.gen.bloom * 6u / 127u;
     if (ya >= yb)
         return;
     if (p->wy >= gx_lo() && p->wy < yb)
-        gx_span(p->wy, 0, 240 * 16, cg, 8, 0);
+        gx_span(p->wy, 0, 240 * 16, cg, 9u + (bloom_a >> 1), 0);
     for (int y = ya; y < yb; y++) {
         uint32_t h = gd_hash(gdn.wseed + (uint32_t)y, p->deco >> 8);
         int d = y - p->wy, mw = (10 - d / 2) * 16, cx = p->mx + ((int)(h & 15u) - 8) * 16;
         gx_span(y, cx - mw, cx + mw, cm, 7u + (h >> 4 & 7u), 0);
         gx_span(y, (int)(h >> 8) % 224 * 16, ((int)(h >> 8) % 224 + 4 + (int)(h >> 20 & 7u)) * 16, cg, 8, 0);
-        gx_span(y, (int)(h >> 12) % 224 * 16, ((int)(h >> 12) % 224 + 3 + (int)(h >> 24 & 7u)) * 16, p->a1, 2u + (unsigned)gdn.aur / 40u, 1);
+        gx_span(y, (int)(h >> 12) % 224 * 16, ((int)(h >> 12) % 224 + 3 + (int)(h >> 24 & 7u)) * 16, p->a1,
+                2u + (unsigned)gdn.aur / 36u + (bloom_a >> 1), 1);
+        /* Soft bioluminescent plant reflections shimmering in the water */
+        for (int i = 0; i < GD_N; i++) {
+            const gd_plant_t *pl = &gdn.pl[i];
+            if (pl->wilt > 200u || ((gdn.alive >> i & 1u) == 0u && pats.gen.trk[i].mode == GEN_OFF))
+                continue;
+            gd_geo_t o;
+            gd_geom(&gdn, i, &o);
+            unsigned act = gd_act(&gdn, i);
+            int rw = (5 + (int)(act >> 5) + (int)(GD_ROW[i] == 2 ? 4 : 1) - d / 3) * 16;
+            if (rw <= 16)
+                continue;
+            int rx = o.hx + (gd_sin((p->deco >> 5) + (unsigned)d * 22u + (unsigned)i * 37u) * 32) / 127;
+            unsigned ra = (3u + (act >> 5) + (bloom_a >> 1)) * (unsigned)(16 - (d > 14 ? 14 : d)) / 16u;
+            if (ra > 14u)
+                ra = 14u;
+            if (ra)
+                gx_span(y, rx - rw, rx + rw, gx_sp(gx_hue(trk_ink(i), p->hue)), ra, 1);
+        }
+    }
+}
+
+/* Subterranean bioluminescent mycelium network: roots under each plant + glowing filaments & energy pulses between tracks */
+static void gx_roots(const gp_t *p)
+{
+    int ya = gx_lo(), yb = gx_hi();
+    int bx[GD_N], by[GD_N], active[GD_N];
+    uint32_t col[GD_N];
+    if (p->wy <= ya || p->hz >= yb)
+        return;
+    for (int i = 0; i < GD_N; i++) {
+        gd_geo_t o;
+        gd_geom(&gdn, i, &o);
+        bx[i] = o.bx;
+        by[i] = GY(o.by);
+        active[i] = gdn.pl[i].wilt < 200u && ((gdn.alive >> i & 1u) || pats.gen.trk[i].mode != GEN_OFF || gd_act(&gdn, i) > 16u);
+        col[i] = gx_sp(gx_hue(col_mix(trk_ink(i), p->glow, GX_FOG[o.row]), p->hue));
+    }
+    /* Luminous subterranean mycelium filaments connecting adjacent active tracks */
+    for (int i = 0; i < GD_N - 1; i++) {
+        if (!active[i])
+            continue;
+        int j = i + 1;
+        while (j < GD_N && !active[j])
+            j++;
+        if (j >= GD_N)
+            continue;
+        int x0 = bx[i], y0 = by[i] + 16, x1 = bx[j], y1 = by[j] + 16;
+        int xm = (x0 + x1) >> 1, ym = ((y0 + y1) >> 1) + 72 + (int)((gd_hash(gdn.wseed, (uint32_t)(i * 11 + j)) & 31u) * 3u);
+        if (ym > p->wy * 16 - 16)
+            ym = p->wy * 16 - 16;
+        unsigned ai = gd_act(&gdn, i), aj = gd_act(&gdn, j), flow = ai > aj ? ai : aj;
+        unsigned base_a = 9u + (unsigned)(pats.gen.energy >> 4) + (flow >> 4);
+        if (base_a > 24u)
+            base_a = 24u;
+        uint32_t mc = gx_lerp(col[i], col[j], 16u);
+        for (int k = 1; k < 24; k++) {
+            int u = k * 11, v = 256 - u;
+            int px = (v * v * x0 + 2 * u * v * xm + u * u * x1) >> 16;
+            int py = (v * v * y0 + 2 * u * v * ym + u * u * x1 * 0 + u * u * y1) >> 16;
+            if ((py >> 4) >= ya - 1 && (py >> 4) <= yb) {
+                gx_splat(px, py, mc, base_a, 1);
+                if ((k & 3) == 0)
+                    gx_splat(px, py + 12, mc, base_a >> 1, 1);
+            }
+        }
+        /* Nutrient/sound energy pulse traveling along the mycelium thread when either plant fires */
+        if (!an.still && (gdn.pl[i].ripple > 16u || gdn.pl[j].ripple > 16u)) {
+            int from_i = gdn.pl[i].ripple >= gdn.pl[j].ripple;
+            unsigned rip = from_i ? gdn.pl[i].ripple : gdn.pl[j].ripple;
+            int u = from_i ? (int)(255u - rip) : (int)rip;
+            int v = 256 - u;
+            int px = (v * v * x0 + 2 * u * v * xm + u * u * x1) >> 16;
+            int py = (v * v * y0 + 2 * u * v * ym + u * u * y1) >> 16;
+            uint32_t pc = from_i ? col[i] : col[j];
+            gx_halo(px, py, 84, pc, (rip * 20u) >> 8);
+            gx_disc(px, py, 16, p->txt, (rip * 28u) >> 8, 1);
+        }
+    }
+    /* Per-plant taproots + generative seed crystal & anchor indicator at root crown */
+    for (int i = 0; i < GD_N; i++) {
+        if (!active[i])
+            continue;
+        int rx = bx[i], ry = by[i] + 12;
+        int gen_on = pats.gen.trk[i].mode != GEN_OFF;
+        int anchored = gen_on && seq.gen[i].snap_valid;
+        for (int b = -1; b <= 1; b += 2) {
+            for (int k = 1; k <= 6; k++) {
+                int px = rx + b * k * 14 + (gd_sin((unsigned)(i * 41 + k * 23)) >> 4);
+                int py = ry + k * 14;
+                if ((py >> 4) < p->wy && (py >> 4) >= ya - 1 && (py >> 4) <= yb)
+                    gx_splat(px, py, col[i], (unsigned)(18 - k * 2), 1);
+            }
+        }
+        if (gen_on) {
+            unsigned pulse = (unsigned)(18 + (gd_sin((p->deco >> 4) + (unsigned)i * 33u) >> 4));
+            gx_halo(rx, ry, 72, col[i], pulse >> 1);
+            gx_disc(rx, ry, anchored ? 24 : 18, anchored ? p->txt : col[i], 28, 1);
+        }
     }
 }
 
@@ -396,61 +510,123 @@ static void gx_leaf(const gx_stem_t *s, int t, int side, int lx, int ly, int r, 
     }
 }
 
-static void gx_flower(const gx_hd_t *h)
+static void gx_flower(const gx_hd_t *h)              /* Analog: dual-ring bioluminescent lotus */
 {
-    int pc = 5 + (int)(h->g0 * 4u >> 8), k = 256 + (int)(h->act >> 1), rot = (int)(h->g1 >> 2) + h->lean / 24,
-        dist = GU(19 + (int)(h->open * 58u >> 8)) * k >> 8, rad = GU(32 + (int)(h->open * 30u >> 8)) * k >> 8;
+    int pc = 5 + (int)(h->g0 * 3u >> 8), k = 256 + (int)(h->act >> 1), rot = (int)(h->g1 >> 2) + h->lean / 24,
+        dist = GU(22 + (int)(h->open * 58u >> 8)) * k >> 8, rad = GU(30 + (int)(h->open * 28u >> 8)) * k >> 8;
     for (int i = 0; i < pc; i++) {
         unsigned a = (unsigned)(i * 256 / pc + rot);
         gx_disc(h->x + dist * gd_cos(a) / 127, h->y + dist * gd_sin(a) * 7 / 1016, rad, i & 1 ? h->col2 : h->col, 32, 0);
     }
+    for (int i = 0; i < pc; i++) {                   /* inner luminous crown rotated half a petal */
+        unsigned a = (unsigned)(i * 256 / pc + rot + 128 / pc);
+        int id = (dist * 5) >> 3;
+        gx_disc(h->x + id * gd_cos(a) / 127, h->y + id * gd_sin(a) * 7 / 1016, (rad * 5) >> 3, h->col2, 26, 1);
+    }
+    gx_disc(h->x, h->y, GU(32 + (int)(h->act >> 4)), h->core, 32, 0);
+}
+static void gx_acid(const gx_hd_t *h)                /* Acid 303: serrated bioluminescent crystal agave */
+{
+    int spk = 7, k = 256 + (int)((h->act * 3u) >> 2), rot = (int)(h->g1 >> 3) + h->lean / 20;
+    int reach = GU(42 + (int)(h->open * 54u >> 8)) * k >> 8;
+    for (int i = 0; i < spk; i++) {
+        unsigned a = (unsigned)(i * 256 / spk + rot);
+        int dx = gd_cos(a), dy = gd_sin(a);
+        for (int s = 1; s <= 4; s++) {
+            int d = reach * s / 4;
+            int r = GU(24 - s * 4);
+            gx_disc(h->x + d * dx / 127, h->y + d * dy * 7 / 1016, r > 10 ? r : 10, s == 4 ? h->core : (s & 1 ? h->col : h->col2), 32, s == 4);
+        }
+    }
     gx_disc(h->x, h->y, GU(34), h->core, 32, 0);
 }
-static void gx_bell(const gx_hd_t *h)                /* a cup hanging from the stem's end, its lip flaring with the cutoff */
+static void gx_chord(const gx_hd_t *h)               /* Chord: 4-bud harmonic cluster bouquet */
 {
-    int hgt = GU(160), top = h->y - hgt / 3, lip = GU(72 + (int)(h->open * 48u >> 8)), w0 = GU(26);
+    static const int8_t OX[4] = {-56, -20, 20, 56};
+    static const int8_t OY[4] = {10, -24, -20, 14};
+    int sp = 180 + (int)(h->open * 110u >> 8), k = 256 + (int)(h->act >> 2);
+    for (int i = 0; i < 4; i++) {
+        int bx = h->x + (GU((int)OX[i] * sp >> 8) * k >> 8) + (h->lean >> 6);
+        int by = h->y + (GU((int)OY[i] * sp >> 8) * k >> 8);
+        int r = GU(34 + (i == 1 || i == 2 ? 6 : 0));
+        gx_disc(bx, by, r, (i & 1) ? h->col2 : h->col, 32, 0);
+        gx_disc(bx, by - GU(4), r >> 1, h->core, 28, 1);
+    }
+    gx_disc(h->x, h->y + GU(14), GU(26), h->col, 32, 0);
+}
+static void gx_bell(const gx_hd_t *h)                /* FM 2-OP: suspended glass lantern-orchid + metallic shimmer */
+{
+    int hgt = GU(156), top = h->y - hgt / 3, lip = GU(74 + (int)(h->open * 48u >> 8)), w0 = GU(26);
     for (int y = top >> 4; y <= (top + hgt) >> 4; y++) {
         int f = (y * 16 + 8 - top) * 256 / hgt, w, sh;
         if (f < 0 || f > 256)
             continue;
         w = w0 + (lip - w0) * (f * f >> 8) / 256;
         sh = h->lean * f >> 11;
-        gx_span(y, h->x + sh - w, h->x + sh + w, f > 232 ? h->col2 : h->col, 32, 0);
+        gx_span(y, h->x + sh - w, h->x + sh + w, f > 224 ? h->col2 : h->col, 30, 0);
+        if (f > 180 && f < 230)
+            gx_span(y, h->x + sh - (w >> 1), h->x + sh + (w >> 1), h->core, 10, 1);
     }
-    gx_disc(h->x + (h->lean >> 6) + 8, top + hgt + GU(24), GU(24), h->core, 32, 0);
+    gx_disc(h->x + (h->lean >> 5) + 6, top + hgt + GU(22), GU(26 + (int)(h->act >> 5)), h->core, 32, 1);
 }
-static void gx_reed(const gx_hd_t *h)                /* a cattail: a thick head and a spike */
+static void gx_reed(const gx_hd_t *h)                /* Modal: segmented singing acoustic reed with harmonic rings */
 {
-    int r = GU(28 + (int)(h->open * 8u >> 8)), st = GU(40);
-    for (int j = 0; j < 4; j++)
-        gx_disc(h->x + (h->lean * j >> 10), h->y - j * st, r, j == 3 ? h->col2 : h->col, 32, 0);
-    for (int k = 0; k < 5; k++)
-        gx_span(((h->y - 3 * st - r) >> 4) - k, h->x - 8, h->x + 8, h->col2, 32u - (unsigned)k * 5u, 0);
+    int r = GU(24 + (int)(h->open * 10u >> 8)), st = GU(38);
+    for (int j = 0; j < 4; j++) {
+        int nx = h->x + (h->lean * j >> 10), ny = h->y - j * st;
+        gx_disc(nx, ny, r - j * GU(2), j == 3 ? h->col2 : h->col, 32, 0);
+        gx_span(ny >> 4, nx - r - GU(10), nx + r + GU(10), h->core, 18u + (h->act >> 4), 1);
+    }
+    for (int k = 0; k < 6; k++)
+        gx_span(((h->y - 3 * st - r) >> 4) - k, h->x - 10, h->x + 10, h->core, 30u - (unsigned)k * 4u, 1);
 }
-static void gx_fern(const gx_hd_t *h)                /* three fronds, curled tight and unrolling with the cutoff */
+static void gx_fern(const gx_hd_t *h)                /* Wavetable: 3 spiral fronds with glowing spore nodes */
 {
     int o = (int)h->open;
     for (int f = 0; f < 3; f++) {
-        int dir = f - 1, ang = 192 + dir * 40, step = GU(18 + (int)(h->open * 8u >> 8)),
+        int dir = f - 1, ang = 192 + dir * 40, step = GU(19 + (int)(h->open * 8u >> 8)),
             mag = (12 + (int)(h->g1 >> 4)) * (300 - o) / 300, curl = dir ? -dir * mag : (h->g1 & 1u ? mag : -mag) / 2, x = h->x,
             y = h->y;
         for (int k = 0; k < 6; k++) {
-            gx_disc(x, y, GU(30 - 2 * k), k & 1 ? h->col2 : h->col, 32, 0);
+            gx_disc(x, y, GU(28 - 2 * k), k & 1 ? h->col2 : h->col, 32, 0);
+            if (k == 5 || (k == 3 && h->act > 24u))
+                gx_disc(x, y, GU(14), h->core, 26, 1);
             x += step * gd_cos((unsigned)ang) / 127;
             y += step * gd_sin((unsigned)ang) / 127;
             ang += curl;
         }
     }
 }
-static void gx_pom(const gx_hd_t *h)                 /* a sunflower head: dots at the golden angle */
+static void gx_spore(const gx_hd_t *h, uint32_t deco) /* Sample/Slice/Grain: luminous dandelion grain cloud */
 {
-    static const uint8_t SQ[13] = {0, 16, 23, 28, 32, 36, 39, 42, 45, 48, 51, 53, 55};
-    int k = 256 + (int)(h->act >> 2), sp = (170 + (int)(h->open >> 1)) * k >> 8;
-    for (int i = 12; i >= 0; i--) {
-        unsigned a = (unsigned)(i * 98 + (int)h->g1);
-        int d = GU(SQ[i] * sp >> 8);
-        gx_disc(h->x + d * gd_cos(a) / 127, h->y + d * gd_sin(a) / 127, GU(26), i ? (i % 3 ? h->col : h->col2) : h->core, 32, 0);
+    int k = 256 + (int)(h->act >> 1), rad = GU(46 + (int)(h->open * 34u >> 8)) * k >> 8;
+    gx_halo(h->x, h->y, rad + GU(36), h->col, 14u + (h->act >> 4));
+    gx_disc(h->x, h->y, GU(30), h->core, 30, 0);
+    for (int i = 0; i < 8; i++) {
+        unsigned a = (unsigned)(i * 32 + (int)(deco >> 5) + (int)(h->g1 >> 2));
+        int d = rad + (i & 1 ? GU(16) : -GU(8));
+        int sx = h->x + d * gd_cos(a) / 127, sy = h->y + d * gd_sin(a) * 7 / 1016;
+        gx_disc(sx, sy, GU(16), (i & 1) ? h->core : h->col2, 30, 1);
     }
+}
+static void gx_pom(const gx_hd_t *h)                 /* Drums/Kit: bioluminescent terrarium mushroom cap + spots */
+{
+    int k = 256 + (int)(h->act >> 2);
+    int cap_w = GU(72 + (int)(h->open * 24u >> 8)) * k >> 8;
+    int cap_h = GU(74) * (256 - (int)(h->act >> 4)) >> 8;  /* subtle squash-and-stretch on kick/snare hit */
+    int top = h->y - cap_h;
+    for (int y = top >> 4; y <= h->y >> 4; y++) {
+        int f = cap_h > 0 ? (y * 16 + 8 - top) * 256 / cap_h : 256;
+        if (f < 0 || f > 256)
+            continue;
+        /* Dome silhouette: sqrt-like curve via sin(f/4) */
+        int w = cap_w * gd_sin((unsigned)(f >> 2)) / 127;
+        gx_span(y, h->x - w, h->x + w, f > 220 ? h->core : h->col, 32, f > 220);
+    }
+    /* Glowing bioluminescent spots across the cap */
+    gx_disc(h->x - (cap_w >> 1), h->y - (cap_h >> 1), GU(18), h->core, 30, 1);
+    gx_disc(h->x + (cap_w * 3) / 8, h->y - (cap_h * 5) / 8, GU(16), h->col2, 30, 1);
+    gx_disc(h->x, h->y - (cap_h * 3) / 4, GU(14), h->core, 28, 1);
 }
 
 #define SU(v) ((v) * sc >> 8)                        /* a length of a plant (1/16 px at the nearest row's size) at its row's */
@@ -477,7 +653,7 @@ static void gx_plant(const gp_t *p, int i)
     stem = col_mix(ic, K_BG, 6);
     head = col_mix(ic, K_TEXT, act * 5u / 255u);
     cs = gx_sp(stem);
-    species = GX_SPECIES[proj.trk[i].par[TP_ENGINE] % NENGINE];
+    species = gx_species(proj.trk[i].par);
 
     {                                                /* the shadow and, after a hit, a ring running out over the ground */
         static const uint8_t W[4] = {40, 56, 44, 24};
@@ -520,14 +696,21 @@ static void gx_plant(const gp_t *p, int i)
     hd.col2 = gx_sp(col_mix(head, K_TEXT, 4));
     hd.core = gx_sp(col_mix(head, K_TEXT, 8));
     switch (species) {
-    case GS_BELL: gx_bell(&hd); break;
-    case GS_REED: gx_reed(&hd); break;
-    case GS_FERN: gx_fern(&hd); break;
-    case GS_POM: gx_pom(&hd); break;
-    default: gx_flower(&hd); break;
+    case GS_ACID:  gx_acid(&hd); break;
+    case GS_CHORD: gx_chord(&hd); break;
+    case GS_BELL:  gx_bell(&hd); break;
+    case GS_REED:  gx_reed(&hd); break;
+    case GS_FERN:  gx_fern(&hd); break;
+    case GS_SPORE: gx_spore(&hd, p->deco); break;
+    case GS_POM:   gx_pom(&hd); break;
+    default:       gx_flower(&hd); break;
     }
-    if (act > 14u)
-        gx_halo(hx, hy, (11 + (int)(act * 9u / 255u)) * hd.sc >> 4, gx_sp(head), act * 11u / 255u);
+    if (act > 14u || pats.gen.bloom > 32u) {
+        unsigned ha = act * 11u / 255u + (unsigned)pats.gen.bloom / 32u;
+        if (ha > 16u)
+            ha = 16u;
+        gx_halo(hx, hy, (11 + (int)(act * 9u / 255u) + (int)(pats.gen.bloom >> 5)) * hd.sc >> 4, gx_sp(head), ha);
+    }
 }
 static void gx_parts(const gp_t *p)                  /* petals and pollen, from the plant that threw them */
 {
@@ -596,13 +779,16 @@ static void gx_glitch(int kind, unsigned amt, uint32_t ks)
 }
 
 /* ---------------------------------------------------------------- the page --- */
-static void garden_feed(int t)                       /* one track's patterns into the seed */
+static void garden_feed(int t)                       /* one track's patterns + generative state into the seed */
 {
     const tpat_t *tp = tpat(t);
-    int alive = 0;
+    int alive = pats.gen.trk[t].mode != GEN_OFF;
+    uint32_t ph = hash_pat(2166136261u, tp);
+    if (pats.gen.trk[t].mode != GEN_OFF)
+        ph ^= (uint32_t)pats.gen.trk[t].mode * 2654435761u ^ pats.gen.trk[t].seed;
     for (int s = 0; s < NSTEP && !alive; s++)
         alive = cell_on(tp, t, s);
-    gd_seed_feed(&gdn, t, hash_pat(2166136261u, tp), alive, garden_seed);
+    gd_seed_feed(&gdn, t, ph, alive, garden_seed);
 }
 static void garden_gather(gd_in_t *in, uint32_t now, uint32_t deco)
 {
@@ -615,7 +801,7 @@ static void garden_gather(gd_in_t *in, uint32_t now, uint32_t deco)
         in->hit[t] = eng_hit[t];
         in->vel[t] = eng_hit_vel[t];
         in->lvl[t] = (uint8_t)lv;
-        in->cut[t] = (uint8_t)(cut >= 0 ? cut : proj.trk[t].par[TP_CUT]);
+        in->cut[t] = (uint8_t)clampi((cut >= 0 ? cut : proj.trk[t].par[TP_CUT]) + ((pats.gen.bloom * 48) >> 7), 0, 127);
         in->pan[t] = (int8_t)((pan >= 0 ? pan : proj.trk[t].par[TP_PAN]) - 64);
         top = (unsigned)lv > top ? (unsigned)lv : top;
     }
@@ -625,7 +811,7 @@ static void garden_gather(gd_in_t *in, uint32_t now, uint32_t deco)
     in->still = an.still;
     in->live = deco != gdn_deco;
     in->level = garden_glitch;
-    in->master = (uint8_t)top;
+    in->master = (uint8_t)clampi((int)top + (pats.gen.bloom >> 1) + (pats.gen.energy >> 2), 0, 255);
     in->now = now;
     in->step = seq.step_tick;
 }
@@ -654,9 +840,12 @@ static void draw_garden(void)
         gdn_deco = deco;
         memset(gdn_pk, 0, sizeof gdn_pk);
     }
-    h = hash_u(h, (uint32_t)an.still | (uint32_t)LARGE << 1);
+    h = hash_u(h, (uint32_t)an.still | (uint32_t)LARGE << 1 | (uint32_t)pats.gen.prog << 8 |
+                  (uint32_t)(pats.gen.prog ? seq.brain_chord : 0u));
+    h = hash_u(h, (uint32_t)pats.gen.energy | (uint32_t)pats.gen.bloom << 8);
     for (int t = 0; t < GD_N; t++)
-        h = hash_u(h, GX_SPECIES[proj.trk[t].par[TP_ENGINE] % NENGINE]);
+        h = hash_u(h, (uint32_t)gx_species(proj.trk[t].par) | (uint32_t)(pats.gen.trk[t].mode != GEN_OFF) << 4 |
+                          (uint32_t)seq.gen[t].snap_valid << 5);
     h = gd_sig(&gdn, h, deco);
     if (!begin_main(h))
         return;
@@ -668,6 +857,7 @@ static void draw_garden(void)
         gx_aurora(&pal);
         gx_hills(&pal);
         gx_ground(&pal);
+        gx_roots(&pal);
         gx_water(&pal);
         for (int row = 0; row < 3; row++)
             for (int i = 0; i < GD_N; i++)
@@ -677,5 +867,15 @@ static void draw_garden(void)
         gx_flies(&pal);
         if (gdn.g_kind)
             gx_glitch(gdn.g_kind, gdn.g_amt, gd_hash(gdn.wseed, gdn.g_t0 + (deco >> 7)));
+        if (pats.gen.prog != HP_MANUAL && cv_y0 == 0) {
+            char ch[16];
+            seq_gen_chord_name(&seq, ch);
+            if (ch[0]) {
+                int32_t cw = text_w(&FONT_XS, ch) + 10;
+                for (int y = 3; y < 17; y++)
+                    gx_span(y, 6 * 16, (6 + cw) * 16, gx_sp(pal.sky0), 22, 0);
+                cv_text(11, 3, &FONT_XS, ch, K_TEXT);
+            }
+        }
     }
 }

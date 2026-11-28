@@ -5,6 +5,7 @@
 #define RES_MAGIC_LRS 0x3153524Cu                    /* "LRS1" */
 #define RES_TAG(a, b, c, d) ((uint32_t)(a) | (uint32_t)(b) << 8 | (uint32_t)(c) << 16 | (uint32_t)(d) << 24)
 
+static uint16_t res_rd16(const uint8_t *p) { return (uint16_t)(p[0] | (uint16_t)p[1] << 8); }
 static uint32_t res_rd32(const uint8_t *p) { return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
 
 /* the section tagged t and its length, 0 when absent (no region, or not in it) */
@@ -15,7 +16,7 @@ static const uint8_t *res_section(uint32_t t, uint32_t *len)
     *len = 0;
     if (!p || n < 8u || res_rd32(p) != RES_MAGIC_LRS)
         return 0;
-    cnt = (uint32_t)(p[4] | p[5] << 8);
+    cnt = res_rd16(p + 4);
     if (n < 8u + 12u * cnt)
         return 0;
     for (i = 0; i < cnt; i++) {
@@ -32,3 +33,11 @@ static const uint8_t *res_section(uint32_t t, uint32_t *len)
 static const uint8_t *res_samples(uint32_t *len) { return res_section(RES_TAG('N', '9', 'S', '1'), len); }
 /* the wavetable engine's nine tables (dsp/synth.c wt_res_get) */
 static const uint8_t *res_wavetables(uint32_t *len) { return res_section(RES_TAG('W', 'T', 'B', '1'), len); }
+/* the built-in demo songs (app/project.c) */
+static const uint8_t *res_demos(uint32_t *len) { return res_section(RES_TAG('D', 'M', 'S', '1'), len); }
+/* the factory drum kits (app/pages.c, app/ui.c) */
+static const uint8_t *res_kits(uint32_t *len) { return res_section(RES_TAG('K', 'I', 'T', '1'), len); }
+/* the button help cards (app/pages.c, app/ui.c) */
+static const uint8_t *res_cards(uint32_t *len) { return res_section(RES_TAG('H', 'L', 'P', '1'), len); }
+/* the factory presets (dsp/synth.c presets_res_get) */
+static const uint8_t *res_presets(uint32_t *len) { return res_section(RES_TAG('P', 'R', 'S', '1'), len); }

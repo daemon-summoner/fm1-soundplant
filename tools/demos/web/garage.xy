@@ -39,7 +39,7 @@ knob 1 d4.k4 44
 knob 1 d4.volume 62
 knob 1 level 94
 # T2 knit round sub: mono, gliding between notes (the porta knob, the porta trick on the long slides), ducked by the kick
-preset 2 round_sub knit
+preset 2 sub flora
 param 2 oct 2
 knob 2 brain no
 knob 2 porta 22
@@ -48,7 +48,7 @@ knob 2 lspeed track_1
 knob 2 lamt 38
 knob 2 level 88
 # T3 bellows organ stab: the skank on the offbeats, a little behind the beat
-preset 3 organ_stab bellows
+preset 3 organ flora
 param 3 oct 2
 knob 3 brain no
 knob 3 level 98
@@ -56,7 +56,7 @@ knob 3 pan 42
 knob 3 send1 24
 knob 3 send2 18
 # T4 voile soprano as the vocal chop: short sung syllables, the vowel moved by a lock on every note
-preset 4 soprano voile
+preset 4 choir flora
 param 4 oct 2
 knob 4 brain no
 knob 4 vmode poly
@@ -71,26 +71,26 @@ knob 4 pan 60
 knob 4 send1 42
 knob 4 send2 32
 # T5 knit reese: the heavy mid bass of the speed-garage switch, a stab bass in the last chorus; its filter moved by locks
-preset 5 reese knit
+preset 5 reese flora
 param 5 oct 2
 knob 5 brain no
-knob 5 e3 2
+knob 5 e4 2
 knob 5 ltype pump
 knob 5 lspeed track_1
 knob 5 lamt 40
 knob 5 level 80
 knob 5 pan 50
 # T6 knit dusty pad: guide tones held under everything, its filter opened slowly by locks
-preset 6 dusty_pad knit
+preset 6 warm_pad flora
 param 6 oct 2
 knob 6 brain no
-knob 6 e3 2
+knob 6 e4 2
 knob 6 r 84
 knob 6 level 70
 knob 6 pan 70
 knob 6 send2 46
 # T7 rayon glass bell: ear candy in the echo and the hall
-preset 7 glass_bell rayon
+preset 7 fm_bell flora
 param 7 oct 2
 knob 7 brain no
 knob 7 level 80

@@ -24,7 +24,7 @@ rm -f "$OUT"/*.wav "$OUT"/*.xy "$OUT"/dry/*.wav
 mkdir -p build/host build/gen
 [ -f build/gen/wavetables.bin ] || "$PY" tools/gen_wavetables.py build/gen/wavetables.bin >/dev/null
 $CC -O2 -std=c99 -DPLAT_HOST -Iapp/dsp -Iapp -Ibase/include -Iapp/build/gen -Itests/host -o build/host/preset_scripts \
-	tools/preset_scripts.c app/dsp/synth.c app/dsp/drumline.c app/dsp/d909.c app/dsp/digisophie.c app/dsp/sample.c app/dsp/bass303.c -lm
+	tools/preset_scripts.c app/dsp/synth.c app/dsp/efx.c app/dsp/drumline.c app/dsp/d909.c app/dsp/digisophie.c app/dsp/sample.c app/dsp/bass303.c -lm
 names=$(build/host/preset_scripts "$OUT" $ROLES)
 for n in $names; do
 	app/build/host/soundplant_host "$OUT/$n.xy" "$OUT" >/dev/null || {

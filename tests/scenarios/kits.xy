@@ -20,7 +20,7 @@ expect par1.d1.k1 36
 expect par1.d5.k1 97
 expect par1.d6.model 15
 expect par1.level 90
-expect par1.engine 8
+expect par1.engine 1
 # into K1 (empty: no question)
 tap SEL
 row SAVE KIT

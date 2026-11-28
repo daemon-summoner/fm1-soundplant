@@ -37,7 +37,7 @@ knob 1 d7.volume 64
 knob 1 d7.send2 78
 knob 1 level 94
 # T2 a knit round sub through the arp player: eighth pulses, rolling octaves in the choruses
-preset 2 round_sub knit
+preset 2 sub flora
 param 2 oct 2
 knob 2 brain 2
 knob 2 cut 64
@@ -49,7 +49,8 @@ knob 2 p3 1
 knob 2 ap1 medium
 knob 2 level 94
 # T3 a knit ribbon: the string-machine chords
-preset 3 ribbon knit
+preset 3 supersaw flora
+knob 3 e4 2
 param 3 oct 2
 knob 3 brain 2
 knob 3 level 70
@@ -57,7 +58,7 @@ knob 3 pan 72
 knob 3 send1 12
 knob 3 send2 36
 # T4 a knit soft lead: the voice of the song, in the echo and the hall
-preset 4 soft_lead knit
+preset 4 west_lead flora
 param 4 oct 2
 knob 4 brain 2
 knob 4 level 90
@@ -65,7 +66,7 @@ knob 4 pan 56
 knob 4 send1 42
 knob 4 send2 38
 # T5 rayon toy keys through the arp player: sixteenth arpeggios up the chord, wide
-preset 5 toy_keys rayon
+preset 5 wurli flora
 param 5 oct 2
 knob 5 brain 2
 knob 5 player arp
@@ -79,7 +80,8 @@ knob 5 pan 34
 knob 5 send1 44
 knob 5 send2 30
 # T6 a knit dusty pad: a drone that breathes on filter locks, pumped by the kit
-preset 6 dusty_pad knit
+preset 6 warm_pad flora
+knob 6 e4 1
 param 6 oct 2
 knob 6 brain 2
 knob 6 ltype pump
@@ -89,7 +91,7 @@ knob 6 level 58
 knob 6 pan 68
 knob 6 send2 48
 # T7 rayon glass bell: glints and risers in the echo and the hall
-preset 7 glass_bell rayon
+preset 7 fm_bell flora
 param 7 oct 2
 knob 7 brain 2
 knob 7 level 62
@@ -97,7 +99,8 @@ knob 7 pan 96
 knob 7 send1 52
 knob 7 send2 56
 # T8 voile ooh choir: the sidechain-style pulse in the verses, the answer to the lead in the choruses
-preset 8 ooh_choir voile
+preset 8 strings flora
+knob 8 e4 2
 param 8 oct 2
 knob 8 brain 2
 knob 8 ltype pump

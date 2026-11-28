@@ -6,14 +6,15 @@
 //
 // What the model holds: the user presets' and kits' names, and for each slot its settings (tempo, groove, start scene
 // ...), its 13 tracks' parameters and names, the 8 instrument tracks' 8 patterns of 64 steps, the 32 scenes and the
-// song. Everything else (the conductor's and the throws' patterns, the weave, the parameter lock lanes, the kit hits'
-// settings, a preset's sound, the sample sections after the backup) is carried as it was, byte for byte: encode() of a
-// model nothing changed in gives the same file, and a slot whose patterns are unchanged keeps its packed bytes whether
-// or not another part of it changed. tests/host/project_web.mjs checks all of this against images the firmware's
-// simulator made and the simulator's restore of an edited one.
+// song. Everything else (the conductor's and the throws' patterns, the weave, the MOD track, the parameter lock lanes,
+// the kit hits' settings, the Mix page's mutes, a preset's sound, the sample sections after the backup) is carried as it
+// was, byte for byte: encode() of a model nothing changed in gives the same file, and a slot whose patterns are
+// unchanged keeps its packed bytes whether or not another part of it changed. tests/host/project_web.mjs checks all of
+// this against images the firmware's simulator made and the simulator's restore of an edited one.
 //
-// Only the format the firmware writes now (PROJ_FORMAT 22) is read: decode() throws on an older slot (the FM-1 migrates it
-// when it loads it; load and save it there, then back up again). A slot's project name (settings_t.name) is not read by
+// Only the format the firmware writes now (PROJ_FORMAT 36) is read: decode() throws on an older slot (the FM-1 migrates it
+// when it loads it; load and save it there, then back up again), and on a backup of another container version (2: the
+// user presets in their own two objects, after the projects'). A slot's project name (settings_t.name) is not read by
 // the firmware since projects lost their names, so it is not in the model.
 //
 // addDemoSlots() (the Backup page's demo songs, app/web/backup/demos.js) works on the container's raw records and never decodes
@@ -28,29 +29,36 @@ export class ProjectError extends Error {
 
 // ---- constants, from app/app.h, app/project.c, app/seq/pattern.h and app/dsp/synth.h
 export const NTRK = 8, NALLTRK = 13, NSEQT = 10, NPATT = 8, NSTEP = 64, SN = 4, NSCENE = 32, NSONG = 64, NHIT = 48;
-export const NPROJ = 3, NDRUM = 11, NAME_LEN = 12, NENGINE = 11, NTS = 9, NBS = 10, SONG_BARS = 64;
+export const NPROJ = 3, NDRUM = 11, NAME_LEN = 12, NENGINE = 3, NTS = 9, NBS = 10, SONG_BARS = 64;
 export const COND_AB = 100, COND_NAB = 35, LEN_MAX = NSTEP + 48, NSC = 16;
 export const TEMPO_MIN = 400, TEMPO_MAX = 3000;     // tempo x10
-export const EG_DRUMLINE = 8;                       // the kit engine: a step's notes are its sounds as bits
+export const EG_DRUMLINE = 1;                       // the kit engine: a step's notes are its sounds as bits
 // parameter indices in a track's par[] (synth.h TP_*)
-export const TP = { ENGINE: 0, VOLUME: 8, LEVEL: 48, PAN: 49, BRAIN: 50, CHAN: 51, N: 318 };
-export const ENGINE_NAMES = ["knit", "rayon", "jacquard", "bellows", "cane", "voile", "sample", "slice", "kit", "midi", "acid"];
+export const TP = { ENGINE: 0, VOLUME: 8, LEVEL: 48, PAN: 49, BRAIN: 50, CHAN: 51, N: 344 };
+export const ENGINE_NAMES = ["flora", "kit", "midi"];
 export const DRUM_SOUND_NAMES = ["kick", "snare", "hat", "open", "clap", "ltom", "htom", "conga", "shaker", "string", "fm"];
 const NOTE_NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 export const SCALE_SIXTEENTHS = [0.5, 1, 2, 3, 4, 5, 6, 8, 16];   // a pattern's step in sixteenths (TS_*)
 
-const BACKUP_MAGIC = 0x42384D4C, BACKUP_VERSION = 1, BACKUP_OBJS = 22, BACKUP_HEAD = 16, BACKUP_REC = 8;
+const BACKUP_MAGIC = 0x42384D4C, BACKUP_VERSION = 2, BACKUP_OBJS = 24, BACKUP_HEAD = 16, BACKUP_REC = 8;
 const STORE_MAX = 3840, OBJ_PRESETS = 1, PROJ_NOBJ = 7, NSTREAM = 6, POOL_SECTORS = 20;
-const PROJ_MAGIC = 0x384D4F4C, PROJ_FORMAT = 22, PROJ_STREAM = 2, PRESETS_FORMAT = 11;
+const UP0_AT = 1 + NPROJ * PROJ_NOBJ, NUP = 2;       // the records of the two user preset objects (OBJ_UP0, OBJ_UP1), after the projects'
+const PROJ_MAGIC = 0x384D4F4C, PROJ_FORMAT = 37, PROJ_STREAM = 2, PRESETS_FORMAT = 19;
+const GEN_BYTES = 144;
 const STREAM_HDR = 16, STREAM_CAP = NSTREAM * (STORE_MAX - 4) - (STREAM_HDR - 4);   // project.c: more is MEMORY FULL
-const SET_HDR = 58;                                  // settings_t before trk[]
-const TRK_LEN = TP.N + NAME_LEN + 4, TRK_RAW = NALLTRK * TRK_LEN;
+const AUX_MOD = NALLTRK, MUTE_BITS = NSEQT + 1;      // the MOD track: its number in trkSel, and its bit in a scene's mute mask (MOD_BIT)
+const SET_RSV = 32, NRSV = 10, SET_MASTER = SET_RSV + NRSV, NMS = 26, SET_HDR = SET_MASTER + NMS;   // settings_t before trk[]: 68
+const TRK_LEN = TP.N + NAME_LEN + 4, NMIX = NTRK * 3;   // a track: par[], name, rsv[4]; after the 13: the Mix page's mutes (mixm[8], mixk[8][2])
+const TRK_RAW = NALLTRK * TRK_LEN + NMIX;
 const STEP_LEN = 12, TPAT_LEN = NSTEP * STEP_LEN + 8, WVPAT_LEN = 4 + NSTEP * 3, LANE_LEN = 70, SCENE_LEN = 26;
 const SONG_LEN = 4 + NSONG * 2, HIT_LEN = 5, NLANE = 96;
 const WEAVE0 = NSEQT * NPATT * TPAT_LEN, LANE0 = WEAVE0 + NPATT * WVPAT_LEN, SCENE0 = LANE0 + NLANE * LANE_LEN;
-const SONG0 = SCENE0 + NSCENE * SCENE_LEN, HIT0 = SONG0 + SONG_LEN, RAW_LEN = HIT0 + NHIT * HIT_LEN;   // 71572
-const PRESET_LEN = NAME_LEN + 2 + 39, KIT_LEN = NAME_LEN + 39 + 264, NUSER_PRESETS = 16, NUSER_KITS = 8;
-const PRESETS_KITS = 4 + NUSER_PRESETS * PRESET_LEN, PRESETS_LEN = PRESETS_KITS + NUSER_KITS * KIT_LEN;
+const SONG0 = SCENE0 + NSCENE * SCENE_LEN, HIT0 = SONG0 + SONG_LEN, MOD0 = HIT0 + NHIT * HIT_LEN;
+const GEN0 = MOD0 + NPATT * 2 + NSCENE;
+const RAW_LEN = GEN0 + GEN_BYTES;                    // 71764: MOD track + gen_store_t (144 B) follow the hits
+const NTP_SOUND = 39, KIT_KEYS = 264, KIT_NSLOT = 6, UP_PER = 32, NUSER_PRESETS = NUP * UP_PER, NUSER_KITS = 8;
+const PRESET_LEN = NAME_LEN + 1 + NTP_SOUND + 27, KIT_LEN = NAME_LEN + NTP_SOUND + KIT_KEYS + KIT_NSLOT;   // user_preset_t (79), a kit's image
+const PRESETS_KITS = 4, PRESETS_LEN = PRESETS_KITS + NUSER_KITS * KIT_LEN, UP_LEN = 4 + UP_PER * PRESET_LEN;
 
 const u16 = (b, o) => b[o] | b[o + 1] << 8;
 const u32 = (b, o) => (b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24) >>> 0;
@@ -242,7 +250,9 @@ function readContainer(file) {
   if (u32(file, 0) !== BACKUP_MAGIC) throw new ProjectError("This file is not a SoundPlant backup (it does not start with LM8B).");
   if (u32(file, 12) !== crc32(file, 0, 12)) throw new ProjectError("This backup is damaged (its head).");
   const version = u16(file, 4), count = u16(file, 6), flags = u32(file, 8);
-  if (version !== BACKUP_VERSION) throw new ProjectError(`This is a backup of version ${version}; this editor reads version ${BACKUP_VERSION}.`);
+  if (version !== BACKUP_VERSION) {
+    throw new ProjectError(`This is a backup of version ${version}; this editor reads version ${BACKUP_VERSION}. Restore it on the FM-1, load and save its projects there, and make the backup again.`);
+  }
   if (count !== BACKUP_OBJS) throw new ProjectError(`This backup holds ${count} parts; a SoundPlant backup holds ${BACKUP_OBJS}.`);
   const records = [];
   let pos = BACKUP_HEAD;
@@ -290,7 +300,8 @@ function buildContainer(version, flags, payloads, sections) {
   return out;
 }
 
-// ---- the user presets (app/project.c presets_load): format 11, 16 presets then 8 kits. Only their names are the model's.
+// ---- the user presets (app/project.c): presets format 19. The presets object holds the 8 kits; the 64 presets are 32 each in
+// the two objects after the projects' (OBJ_UP0, OBJ_UP1), each a format word and 32 user_preset_t. Only their names are the model's.
 const nameAt = (b, o) => {
   let s = "";
   for (let i = 0; i < NAME_LEN - 1 && b[o + i]; i++) s += String.fromCharCode(b[o + i]);
@@ -298,25 +309,39 @@ const nameAt = (b, o) => {
 };
 const putName = (b, o, s) => { b.fill(0, o, o + NAME_LEN); for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
 const nameOk = (s) => typeof s === "string" && s.length >= 1 && s.length < NAME_LEN && /^[\x20-\x7e]*$/.test(s);
+const upAt = (k) => 4 + k % UP_PER * PRESET_LEN;
 
-function decodePresets(raw) {
-  if (!raw.length) return null;
-  const format = raw.length >= 4 ? u32(raw, 0) : null;
-  if (format !== PRESETS_FORMAT || raw.length !== PRESETS_LEN) return { format, presets: null, kits: null, _raw: raw };
-  const presets = [], kits = [];
+// kits: the presets object (empty until a kit is saved); up: the two user preset objects (each empty until one of its
+// presets is saved). All empty: null. Another format, or a size that is not this format's: presets and kits null, the
+// three objects kept as they are
+function decodePresets(kits, up) {
+  if (!kits.length && up.every((r) => !r.length)) return null;
+  const head = [kits, ...up].find((r) => r.length >= 4);
+  const format = head ? u32(head, 0) : null;
+  const upOk = (r) => !r.length || r.length === UP_LEN && u32(r, 0) === PRESETS_FORMAT;
+  const kitsOk = !kits.length || kits.length === PRESETS_LEN && u32(kits, 0) === PRESETS_FORMAT;
+  if (!kitsOk || !up.every(upOk)) return { format, presets: null, kits: null, _raw: kits, _up: up };
+  const presets = [], kitList = [];
   for (let k = 0; k < NUSER_PRESETS; k++) {
-    const o = 4 + k * PRESET_LEN;
-    presets.push(raw[o] && raw[o + NAME_LEN] < NENGINE ? { name: nameAt(raw, o), engine: raw[o + NAME_LEN] } : null);
+    const r = up[Math.floor(k / UP_PER)], o = upAt(k);
+    presets.push(r.length && r[o] && r[o + NAME_LEN] < NENGINE ? { name: nameAt(r, o), engine: r[o + NAME_LEN] } : null);
   }
   for (let k = 0; k < NUSER_KITS; k++) {
     const o = PRESETS_KITS + k * KIT_LEN;
-    kits.push(raw[o] && raw[o + NAME_LEN] === EG_DRUMLINE ? { name: nameAt(raw, o) } : null);
+    kitList.push(kits[o] && kits[o + NAME_LEN] === EG_DRUMLINE ? { name: nameAt(kits, o) } : null);
   }
-  return { format, presets, kits, _raw: raw };
+  return { format, presets, kits: kitList, _raw: kits, _up: up };
+}
+
+function presetsShape(p) {
+  const sized = (a, len) => Array.isArray(a) && a.length === len;
+  return sized(p.presets, NUSER_PRESETS) && sized(p.kits, NUSER_KITS) ? "" : `it has ${NUSER_PRESETS} user presets and ${NUSER_KITS} user kits`;
 }
 
 function presetsProblems(p, bad) {
   if (!p || !p.presets) return;
+  const shape = presetsShape(p);
+  if (shape) { bad.push(`Presets: ${shape}`); return; }
   const check = (what, e, k) => {
     if (e && !nameOk(e.name)) bad.push(`${what} ${k + 1}: its name is 1 to ${NAME_LEN - 1} letters, digits or signs`);
   };
@@ -324,14 +349,24 @@ function presetsProblems(p, bad) {
   p.kits.forEach((e, k) => check("User kit", e, k));
 }
 
+// -> [the presets object, OBJ_UP0, OBJ_UP1]
 function encodePresets(p) {
-  if (!p) return new Uint8Array(0);
-  if (!p.presets) return p._raw;
-  const out = p._raw.slice();
-  const put = (e, o) => { if (e && e.name !== nameAt(out, o)) putName(out, o, e.name); };
-  p.presets.forEach((e, k) => put(e, 4 + k * PRESET_LEN));
-  p.kits.forEach((e, k) => put(e, PRESETS_KITS + k * KIT_LEN));
-  return same(out, p._raw) ? p._raw : out;
+  if (!p) return Array.from({ length: 1 + NUP }, () => new Uint8Array(0));
+  if (!p.presets) return [p._raw, ...p._up];
+  const shape = presetsShape(p);
+  if (shape) throw new ProjectError(`Presets: ${shape}`);
+  const kits = p._raw.slice(), up = p._up.map((r) => r.slice());
+  const put = (b, e, o) => { if (e && e.name !== nameAt(b, o)) putName(b, o, e.name); };
+  p.presets.forEach((e, k) => {
+    const r = up[Math.floor(k / UP_PER)];
+    if (e && !r.length) throw new ProjectError(`User preset ${k + 1}: this backup holds none of presets ${k - k % UP_PER + 1} to ${k - k % UP_PER + UP_PER}.`);
+    if (r.length) put(r, e, upAt(k));
+  });
+  p.kits.forEach((e, k) => {
+    if (e && !kits.length) throw new ProjectError(`User kit ${k + 1}: this backup holds no kits.`);
+    if (kits.length) put(kits, e, PRESETS_KITS + k * KIT_LEN);
+  });
+  return [kits, ...up].map((r, i) => same(r, i ? p._up[i - 1] : p._raw) ? (i ? p._up[i - 1] : p._raw) : r);
 }
 
 // ---- a project slot
@@ -386,7 +421,7 @@ function decodeSlot(n, objs) {
   let trk;
   try { trk = lzDecompress(s, SET_HDR + 4, tlen, TRK_RAW); } catch (e) { throw new ProjectError(`${where} is damaged (its tracks: ${e.message}).`); }
   const tempoX10 = u16(s, 20);
-  if (tempoX10 < TEMPO_MIN || tempoX10 > TEMPO_MAX || s[30] >= NSCENE || s[31] >= NALLTRK) {
+  if (tempoX10 < TEMPO_MIN || tempoX10 > TEMPO_MAX || s[30] >= NSCENE || s[31] > AUX_MOD) {
     throw new ProjectError(`${where} is damaged (its tempo, start scene or selected track is out of range).`);
   }
 
@@ -412,7 +447,7 @@ function decodeSlot(n, objs) {
   const patterns = Array.from({ length: NTRK }, (_, t) => Array.from({ length: NPATT }, (_, p) => decodePattern(pats, (t * NPATT + p) * TPAT_LEN)));
   return {
     tempoX10, swing: s[22], groove: s[23], metronome: s[24], lights: s[25], clock: s[26], sendNotes: s[27], oneCore: s[28], usbFull: s[29],
-    scene: s[30], trkSel: s[31], rsv: s.slice(32, 42), master: s.slice(42, 58),
+    scene: s[30], trkSel: s[31], rsv: s.slice(SET_RSV, SET_MASTER), master: s.slice(SET_MASTER, SET_HDR),
     tracks: decodeTracks(trk),
     patterns,
     scenes: Array.from({ length: NSCENE }, (_, k) => decodeScene(pats, SCENE0 + k * SCENE_LEN)),
@@ -430,8 +465,8 @@ function patchHead(slot) {
   put16(h, 20, slot.tempoX10);
   h[22] = slot.swing; h[23] = slot.groove; h[24] = slot.metronome; h[25] = slot.lights; h[26] = slot.clock;
   h[27] = slot.sendNotes; h[28] = slot.oneCore; h[29] = slot.usbFull; h[30] = slot.scene; h[31] = slot.trkSel;
-  h.set(slot.rsv, 32);
-  h.set(slot.master, 42);
+  h.set(slot.rsv, SET_RSV);
+  h.set(slot.master, SET_MASTER);
   return h;
 }
 
@@ -476,7 +511,7 @@ function patchPatterns(slot) {
 // the arrays a slot is made of, each with the size the patches below index: '' when they all have it
 function slotShape(slot) {
   const sized = (a, len) => Array.isArray(a) || ArrayBuffer.isView(a) ? a.length === len : false;
-  if (!sized(slot.rsv, 10) || !sized(slot.master, 16)) return "the reserved bytes and the master settings have a fixed size";
+  if (!sized(slot.rsv, NRSV) || !sized(slot.master, NMS)) return "the reserved bytes and the master settings have a fixed size";
   if (!sized(slot.tracks, NALLTRK) || !slot.tracks.every((t) => sized(t.par, TP.N) && sized(t.rsv, 4))) return `it has ${NALLTRK} tracks of ${TP.N} parameters`;
   if (!sized(slot.patterns, NTRK) || !slot.patterns.every((row) => sized(row, NPATT) && row.every((p) => sized(p.steps, NSTEP) && p.steps.every((s) => sized(s.notes, SN))))) {
     return `it has ${NTRK} tracks of ${NPATT} patterns of ${NSTEP} steps of ${SN} notes`;
@@ -494,7 +529,7 @@ function slotProblems(slot, n, bad) {
   const need = (ok, what) => { if (!ok && bad.length < 200) bad.push(`${at}: ${what}`); };
   need(isInt(slot.tempoX10, TEMPO_MIN, TEMPO_MAX), `the tempo is ${slot.tempoX10 / 10} BPM; it runs from ${TEMPO_MIN / 10} to ${TEMPO_MAX / 10}`);
   need(isInt(slot.scene, 0, NSCENE - 1), `the start scene is ${slot.scene + 1}; there are ${NSCENE}`);
-  need(isInt(slot.trkSel, 0, NALLTRK - 1), `the selected track is ${slot.trkSel}`);
+  need(isInt(slot.trkSel, 0, AUX_MOD), `the selected track is ${slot.trkSel}`);
   for (const f of ["swing", "groove", "metronome", "lights", "clock", "sendNotes", "oneCore", "usbFull"]) need(isInt(slot[f], 0, 255), `${f} is a byte`);
   slot.tracks.forEach((t, k) => {
     const tt = `track ${k + 1}`;
@@ -526,7 +561,7 @@ function slotProblems(slot, n, bad) {
     const sc = `scene ${k + 1}`;
     need(s.pat.every((v) => isInt(v, 0, NPATT - 1)), `${sc}: each track's pattern is 1 to ${NPATT}`);
     need(isInt(s.used, 0, 1), `${sc}: used is 0 or 1`);
-    need(isInt(s.mute, 0, (1 << NSEQT) - 1), `${sc}: the mute mask has ${NSEQT} bits`);
+    need(isInt(s.mute, 0, (1 << MUTE_BITS) - 1), `${sc}: the mute mask has ${MUTE_BITS} bits (the MOD track's too)`);
     need(isInt(s.brainKey, 0, 11) && isInt(s.brainScale, 0, NBS - 1), `${sc}: the conductor's key is 0 to 11 and its scale 0 to ${NBS - 1}`);
     need(isInt(s.brainDeg, -128, 127), `${sc}: the conductor's degree is -128 to 127`);
     need(isInt(s.weave, 0, NPATT - 1), `${sc}: its weave pattern is 1 to ${NPATT}`);
@@ -590,20 +625,21 @@ function slotObjects(slot, n) {
 
 // ---- the model
 // decode(bytes) -> {container: {version, flags}, presets, slots: [slot | null] x 3, sections: [{tag, data}]}
-// presets: null (none saved) or {format, presets: [{name, engine} | null] x 16, kits: [{name} | null] x 8} (format 11; another
+// presets: null (none saved) or {format, presets: [{name, engine} | null] x 64, kits: [{name} | null] x 8} (format 19; another
 // format: presets and kits null, kept as they are)
 // slot: {tempoX10, swing, groove, metronome, lights, clock, sendNotes, oneCore, usbFull, scene (the start scene, 0-based),
 //   trkSel, rsv, master, tracks: [{name, par (TP.*: engine, level, pan ...), rsv}] x 13 (T1..T8, conductor, throws, FX I,
 //   FX II, weave), patterns[track 0..7][pattern 0..7]: {len, scale, groove, quant, nlen, shape, lstart, lend, steps: [{notes,
 //   vel, len, nudge, comp, cval, cond, comp2, cval2}] x 64}, scenes: [{pat: [track patterns x 10], used, mute (a bit a
-//   sequenced track), brainKey, brainScale, brainDeg, weave, kmute}] x 32, song: {len, loop, slots: [{scene, rep}] x 64}}
+//   sequenced track, and the MOD track's last), brainKey, brainScale, brainDeg, weave, kmute}] x 32, song: {len, loop,
+//   slots: [{scene, rep}] x 64}}; trkSel is 0..13 (13 the MOD track)
 // A track's mute is the scene's: a scene mutes the tracks in its mask.
 export function decode(bytes) {
   const file = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const { version, flags, records, sections } = readContainer(file);
   const slots = [];
   for (let n = 0; n < NPROJ; n++) slots.push(decodeSlot(n, records.slice(1 + n * PROJ_NOBJ, 1 + (n + 1) * PROJ_NOBJ).map((r) => r.payload)));
-  return { container: { version, flags }, presets: decodePresets(records[0].payload), slots, sections };
+  return { container: { version, flags }, presets: decodePresets(records[0].payload, records.slice(UP0_AT, UP0_AT + NUP).map((r) => r.payload)), slots, sections };
 }
 
 // the problems a model has: what the FM-1 would clamp or not hold ([] = none)
@@ -614,7 +650,8 @@ export function validate(model) {
   return bad;
 }
 
-// the flash a model's slots take: [{objects, packed (the patterns' packed bytes), cap}] and the sectors of the pool's 20
+// the flash a model's slots take: [{objects, packed (the patterns' packed bytes), cap}] and the sectors of the pool's 20,
+// the user presets' objects among them (the kits' object is not in the pool)
 export function measure(model) {
   let sectors = 0;
   const slots = model.slots.map((s, n) => {
@@ -624,6 +661,7 @@ export function measure(model) {
     sectors += used;
     return { objects: used, packed: u32(objects[1], 12), cap: STREAM_CAP };
   });
+  sectors += encodePresets(model.presets).slice(1).filter((o) => o.length).length;
   return { slots, sectors, pool: POOL_SECTORS };
 }
 
@@ -633,14 +671,16 @@ export function encode(model) {
   const bad = [];
   presetsProblems(model.presets, bad);
   if (bad.length) throw new ProjectError(bad[0]);
-  const payloads = [encodePresets(model.presets)];
-  let sectors = 0;
+  const [kits, ...up] = encodePresets(model.presets);
+  const payloads = [kits];
+  let sectors = up.filter((o) => o.length).length;
   model.slots.forEach((s, n) => {
     const objs = s ? slotObjects(s, n).objects : Array.from({ length: PROJ_NOBJ }, () => new Uint8Array(0));
     sectors += objs.filter((o) => o.length).length;
     payloads.push(...objs);
   });
-  if (sectors > POOL_SECTORS) throw new ProjectError(`MEMORY FULL: the three slots take ${sectors} flash sectors and the FM-1 has ${POOL_SECTORS} for them.`);
+  payloads.push(...up);
+  if (sectors > POOL_SECTORS) throw new ProjectError(`MEMORY FULL: the three slots and the user presets take ${sectors} flash sectors and the FM-1 has ${POOL_SECTORS} for them.`);
   return buildContainer(model.container.version, model.container.flags, payloads, model.sections);
 }
 
@@ -649,7 +689,7 @@ export function encode(model) {
 // takes no flash sector, and a slot of nothing else is empty.
 const isEmptyStream = (k, p) => k >= 2 && p.length === 4 && u32(p, 0) === PROJ_STREAM;
 const slotRecords = (payloads, n) => payloads.slice(1 + n * PROJ_NOBJ, 1 + (n + 1) * PROJ_NOBJ);
-const poolSectors = (payloads) => payloads.slice(1).filter((p, i) => p.length && !isEmptyStream(i % PROJ_NOBJ, p)).length;
+const poolSectors = (payloads) => payloads.slice(1).filter((p, i) => p.length && !(i < NPROJ * PROJ_NOBJ && isEmptyStream(i % PROJ_NOBJ, p))).length;
 // Empty is stricter than the firmware's own idea: a slot with any other byte in it is somebody's project and is kept.
 const emptyIn = (payloads) => Array.from({ length: NPROJ }, (_, n) => n)
   .filter((n) => slotRecords(payloads, n).every((p, k) => !p.length || isEmptyStream(k, p)));
@@ -680,7 +720,8 @@ function demoRecords(name, file) {
 // the next empty slot, in order. Everything else, the presets, the other slots and the sections after the backup, is the
 // bytes it was. Throws a ProjectError when nothing can be added: no empty slot, more songs than empty slots, a song that is
 // damaged or of another format, or more flash sectors than the FM-1's pool holds (a restore rewrites every pooled object, so
-// one that does not fit would leave the FM-1 half restored: it is refused here, before anything is sent).
+// one that does not fit would leave the FM-1 half restored: it is refused here, before anything is sent). The user
+// presets' two objects are in that pool too.
 export function addDemoSlots(bytes, demos) {
   const base = readContainer(bytes);
   const payloads = base.records.map((r) => r.payload);
@@ -697,7 +738,7 @@ export function addDemoSlots(bytes, demos) {
   });
   const sectors = poolSectors(out);
   if (sectors > POOL_SECTORS) {
-    throw new ProjectError(`MEMORY FULL: the three slots would take ${sectors} flash sectors and the FM-1 has ${POOL_SECTORS} for them. Choose fewer songs.`);
+    throw new ProjectError(`MEMORY FULL: the three slots and the user presets would take ${sectors} flash sectors and the FM-1 has ${POOL_SECTORS} for them. Choose fewer songs.`);
   }
   return { bytes: buildContainer(base.version, base.flags, out, base.sections), placed };
 }

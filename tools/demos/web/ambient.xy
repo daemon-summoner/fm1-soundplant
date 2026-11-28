@@ -22,45 +22,48 @@ knob 1 d9.send1 18
 knob 1 d6.volume 44
 knob 1 level 88
 # T2 a knit round sub: the slow bass
-preset 2 round_sub knit
+preset 2 sub flora
 param 2 oct 2
 knob 2 level 56
 # T3 a bellows rotor pad: three-note voicings that move by step
-preset 3 rotor_pad bellows
+preset 3 strings flora
+knob 3 e4 2
 param 3 oct 2
 knob 3 level 80
 knob 3 pan 64
 knob 3 send2 50
 # T4 a rayon glass bell: the motif
-preset 4 glass_bell rayon
+preset 4 fm_bell flora
 param 4 oct 2
 knob 4 level 108
 knob 4 pan 56
 knob 4 send1 24
 knob 4 send2 48
 # T5 a cane koto: the water
-preset 5 koto cane
+preset 5 nylon flora
 param 5 oct 2
 knob 5 level 127
 knob 5 pan 78
 knob 5 send1 30
 knob 5 send2 40
 # T6 a voile whisper pad: the drone
-preset 6 whisper_pad voile
+preset 6 warm_pad flora
+knob 6 e4 1
 param 6 oct 2
 knob 6 r 66
 knob 6 level 76
 knob 6 pan 30
 knob 6 send2 60
 # T7 a rayon glass pad: slow swells
-preset 7 glass_pad rayon
+preset 7 warm_pad flora
+knob 7 e4 1
 param 7 oct 2
 knob 7 r 70
 knob 7 level 84
 knob 7 pan 100
 knob 7 send2 60
 # T8 a voile soprano: air
-preset 8 soprano voile
+preset 8 choir flora
 param 8 oct 2
 knob 8 r 72
 knob 8 level 80

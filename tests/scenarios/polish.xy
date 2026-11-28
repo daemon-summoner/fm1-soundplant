@@ -1,24 +1,26 @@
-# the master's polish, the EQ page's fourth knob (KNOB 4): on in a new project (POLISH_DEF, 40), turned by hand it moves a step
-# a click, reaches 0 (off) and 127, goes out as CC 19 on the master's channel, a CC 19 sets it; saved with the project
+# the master's polish, the POLISH row of the Master EQ page's SEL list: on in a new project (POLISH_DEF, 40), turned by hand it
+# moves a step a click, reaches 0 (off) and 127, goes out as CC 14 on the master's channel, a CC 14 sets it; saved with the project
 wait 300
 expect mst.polish 40
 tap GLO
 expect page Mix
-turn SELECT 1
+turn SELECT 3
 expect page Master_EQ
 wait 40
+tap SEL
+row POLISH
 shot master_polish.png
 ccreset
-turn K4 1
+turn ALGO 1
 wait 20
 expect mst.polish 41
 expect ccst 186
-expect ccd1 19
-spin K4 -200
+expect ccd1 14
+spin ALGO -200
 expect mst.polish 0
-spin K4 300
+spin ALGO 300
 expect mst.polish 127
-midi BA 13 20
+midi BA 0E 20
 wait 20
 expect mst.polish 32
 # saved with the project, back from its slot
@@ -29,7 +31,7 @@ reboot
 wait 400
 expect mst.polish 77
 # a new project starts with it on
-tap HOME
+tap GLO
 tap SEL
 row NEW PROJECT
 tap SEL

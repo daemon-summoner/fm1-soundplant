@@ -84,7 +84,10 @@ step 3 1 15 64 110
 wait 400
 turn SELECT 2
 expect page Garden
-turn K1 2
+tap SEL
+row GLITCH
+turn ALGO 2
+tap SEL
 tap PLAY
 expect playing 1
 wait 2300
@@ -100,7 +103,10 @@ changes 800 10 100000
 tap PLAY
 expect playing 0
 wait 2500
-turn K1 -3
+tap SEL
+row GLITCH
+turn ALGO -3
+tap SEL
 tap PLAY
 wait 2300
 expect gglitch 0
@@ -112,7 +118,10 @@ wait 1600
 expect gglitch 0
 tap PLAY
 wait 2500
-turn K1 3
+tap SEL
+row GLITCH
+turn ALGO 3
+tap SEL
 tap PLAY
 wait 2300
 expect gglitch >0
@@ -124,7 +133,7 @@ changes 800 0 0
 
 # MOTION still: nothing moves on the screen (no draw at all) and a hit does not ring the plant; a note, a playing song
 tap GLO
-turn SELECT 5
+turn SELECT 8
 expect page Setup
 tap SEL
 row MOTION
@@ -152,9 +161,11 @@ changes 1000 0 0
 tap PLAY
 settle
 
-# MOTION back on: the same hit moves the state (so the still run's gsame above is not vacuous)
+# MOTION back on: the same hit moves the state (so the still run's gsame above is not vacuous); GLO opens on Setup, the
+# page last visited: tapped again it goes to Mix
 tap GLO
-turn SELECT 5
+tap GLO
+turn SELECT 8
 expect page Setup
 tap SEL
 row MOTION

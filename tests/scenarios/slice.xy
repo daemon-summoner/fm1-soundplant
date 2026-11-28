@@ -1,20 +1,19 @@
-# the slice engine on track 3: picked from SEL's list (ENGINE: slice, its first preset "breaks", the track
-# off the conductor), the classic break cut in eight. Written on the steps a slice every two steps (F3 = slice 1
-# .. C4 = slice 8) it plays the break straight; then re-sequenced; the same at 90 BPM (the slices follow the
-# tempo); "jungle" (16 slices, mono) on a sixteenth pattern; the keys by hand; the picture with the slice playing.
-# WAVs of each (tools/slice_renders.sh copies them into build/slice_renders/ with an index).
+# Flora's sample slice engine on track 3: classic break cut in 8 and 16 slices
 wait 300
 spin ALGO 2
 expect trk 3
 tap EDIT
 expect page Engine
-tap SEL
-row ENGINE
-turn ALGO 6 30
-tap SEL
-expect par3.0 7
-expect par3.1 12
-expect par3.2 1
+knob 3 engine flora
+knob 3 e1 sample
+knob 3 e2 classic
+knob 3 e3 64
+knob 3 e4 3
+knob 3 brain 0
+expect par3.0 0
+expect par3.1 5
+expect par3.2 12
+expect par3.4 3
 expect par3.brain 0
 wait 60
 shot slice_engine.png
@@ -63,9 +62,9 @@ tap PLAY
 wait 400
 wavstop
 bpm 120
-# jungle: sixteen slices, mono (each note cuts the last), on every sixteenth
-turn PRESET 4
-expect par3.2 2
+# break 16: sixteen slices, mono (each note cuts the last), on every sixteenth
+preset 3 break_16 flora
+expect par3.4 4
 expect par3.5 1
 wait 60
 shot slice_chop.png
@@ -91,9 +90,9 @@ wait 4000
 tap PLAY
 wait 400
 wavstop
-# the keys by hand: the white keys from F3 play slices 1, 3, 5 ... of eight (breaks again)
-turn PRESET -1
-expect par3.2 1
+# the keys by hand: switch back to 8 slices
+knob 3 e4 3
+expect par3.4 3
 wav slice_keys.wav
 tapkey w0
 wait 250
@@ -111,11 +110,10 @@ wait 250
 tapkey b1
 wait 500
 wavstop
-# the knobs: 32 slices, a short gate, pitch down; then an empty user slot
-spin K2 3
-spin K4 -80
+# the knobs: 16 slices, pitch down; then an empty user slot
+spin K4 1
 spin K3 -12
-expect par3.2 3
+expect par3.4 4
 expect par3.3 52
 wait 40
 shot slice_knobs.png
@@ -123,7 +121,7 @@ tap SEL
 wait 40
 shot slice_list.png
 tap HOME
-param 3 1 9
+param 3 2 18
 wait 40
 shot slice_empty.png
 listen

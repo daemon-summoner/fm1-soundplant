@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "seq.h"
+#include "fx.h"                      /* (MS_DFILT: a MOD lane on the master's drums filter) */
 
 enum { E_ON, E_OFF, E_DRUM, E_LOCK, E_BEND, E_PUNCH, E_MIDI, E_STEP, E_SCENE, E_METRO, E_PAN, E_DOFF, E_GHOST };
 typedef struct {
@@ -74,7 +75,7 @@ static void reset(void)
     patterns_init(&P);
     memset(par, 0, sizeof par);
     for (t = 0; t < NTRK; t++)
-        par[t][TP_ENGINE] = EG_KNIT;
+        par[t][TP_ENGINE] = EG_FLORA;
     seq_init(&S, &P, par);
     S.clock = SEQ_CLK_INTERNAL;
     nev = 0;
@@ -91,6 +92,7 @@ static void run(uint32_t n)
     }
 }
 static void run_to(uint32_t t) { run(t > now ? t - now : 0); }
+static void mrun(uint32_t n);
 static void run_blocks(uint32_t n)    /* as engine_render: a block (256) at a time, each split at its events */
 {
     while (n) {
@@ -1002,11 +1004,11 @@ static void t_locks(void)
           near(nth(E_LOCK, 0, 2)->t, 5 * L16 + 1, 1));
     stop();
     memset(&P.pat[0][0].st[5], 0, sizeof P.pat[0][0].st[5]);
-    /* shape: the value walks from 10 to 50 across the two steps */
+    /* shape: the value walks from 10 to 50 across the two steps (once a block, at its start: as the engine calls) */
     P.pat[0][0].shape = 100;
     nev = 0;
     start();
-    run(2 * L16);
+    mrun(2 * L16);
     prev = 10;
     for (i = 0; i < nev; i++)
         if (ev[i].kind == E_LOCK) {
@@ -1142,6 +1144,32 @@ static void t_song_bars(void)
     CHECK(near(on_n(1)->t, 32 * L16 + 16, 1) && near(on_n(2)->t, 48 * L16 + 24, 1));
     CHECK(count(E_ON, 1) == 3 && nth(E_ON, 1, 2)->a == 42 && near(nth(E_ON, 1, 2)->t, 32 * L16 + 16, 1));
     /* (track 2, the same pattern in both scenes, runs on through the slots: its bar 3 in slot 2) */
+    printf("ok %s\n", cur);
+}
+
+/* a song with its loop off ends at its last bar line: the next bar's downbeat doesn't sound, and the clock out
+ * stops there (a bar's 96 ticks, no 97th at the line, then the stop) */
+static void t_song_end(void)
+{
+    int i, clocks = 0;
+    cur = "song-end";
+    reset();
+    S.clock = SEQ_CLK_SEND;
+    note(0, 0, 60, 100);
+    note(0, 8, 62, 100);
+    P.song.len = 1;
+    P.song.loop = 0;
+    P.song.slot[0].scene = 0;
+    P.song.slot[0].rep = 1;
+    S.song_on = 1;
+    start();
+    run_blocks(3 * 16 * L16);         /* (as engine_render: the clock goes at a stretch's end) */
+    CHECK(!S.playing && count(E_ON, 0) == 2 && on_n(0)->a == 60 && on_n(1)->a == 62);
+    for (i = 0; i < nev; i++)
+        clocks += ev[i].kind == E_MIDI && ev[i].a == 0xF8;
+    CHECK(clocks == 96 && midi_n(0xFC) == 1);
+    /* (the stop after the start and the 96, at the bar line) */
+    CHECK(nth(E_MIDI, -1, 97)->a == 0xFC && near(nth(E_MIDI, -1, 97)->t, 16 * L16 + 8, 1));
     printf("ok %s\n", cur);
 }
 
@@ -1358,7 +1386,7 @@ static void t_arp(void)
     cur = "arp";
     reset();
     par[0][TP_PLAYER] = PL_ARP;
-    par[0][TP_P1] = 6;                /* 1/16 */
+    par[0][TP_P1] = 7;                /* 1/16 */
     par[0][TP_P2] = 0;                /* up */
     par[0][TP_P3] = 1;
     seq_key(&S, 0, 60, 1, 100);
@@ -1375,7 +1403,7 @@ static void t_arp(void)
     CHECK(count(E_ON, 0) == 4 && count(E_OFF, 0) == 4);
     /* down, two octaves, 1/8 */
     nev = 0;
-    par[0][TP_P1] = 3;
+    par[0][TP_P1] = 4;
     par[0][TP_P2] = 1;
     par[0][TP_P3] = 2;
     seq_key(&S, 0, 60, 1, 100);
@@ -1394,7 +1422,7 @@ static void t_arp(void)
     par[0][TP_P4] = 0;
     par[0][TP_P2] = 2;
     par[0][TP_P3] = 1;
-    par[0][TP_P1] = 6;
+    par[0][TP_P1] = 7;
     seq_key_all_off(&S, 0);
     seq_key(&S, 0, 60, 1, 100);
     seq_key(&S, 0, 64, 1, 100);
@@ -1414,7 +1442,7 @@ static void t_arp(void)
           on_n(5)->a == 60 && on_n(6)->a == 60 && on_n(7)->a == 64);
     /* 1/64: four notes a sixteenth, the key's velocity */
     nev = 0;
-    par[0][TP_P1] = 10;
+    par[0][TP_P1] = 11;
     par[0][TP_P2] = 0;
     seq_key_all_off(&S, 0);
     seq_key(&S, 0, 60, 1, 77);
@@ -1422,21 +1450,28 @@ static void t_arp(void)
     CHECK(count(E_ON, 0) == 5 && near(on_n(1)->t - on_n(0)->t, L16 / 4, 2) && on_n(0)->b == 77);
     /* 1/4T: three notes a quarter */
     nev = 0;
-    par[0][TP_P1] = 2;
+    par[0][TP_P1] = 3;
     seq_key_all_off(&S, 0);
     seq_key(&S, 0, 60, 1, 100);
     run(8 * L16 + 10);
     CHECK(count(E_ON, 0) == 4 && near(on_n(1)->t - on_n(0)->t, 8 * L16 / 3, 3));
     /* 1/8D: a note every three sixteenths */
     nev = 0;
-    par[0][TP_P1] = 1;
+    par[0][TP_P1] = 2;
     seq_key_all_off(&S, 0);
     seq_key(&S, 0, 60, 1, 100);
     run(9 * L16 + 10);
     CHECK(count(E_ON, 0) == 4 && near(on_n(1)->t - on_n(0)->t, 3 * L16, 2) && near(on_n(3)->t - on_n(0)->t, 9 * L16, 6));   /* (L16 rounded down) */
+    /* 1/4D, the slowest: a note every six sixteenths */
+    nev = 0;
+    par[0][TP_P1] = 0;
+    seq_key_all_off(&S, 0);
+    seq_key(&S, 0, 60, 1, 100);
+    run(18 * L16 + 10);
+    CHECK(count(E_ON, 0) == 4 && near(on_n(1)->t - on_n(0)->t, 6 * L16, 4) && near(on_n(3)->t - on_n(0)->t, 18 * L16, 12));   /* (L16 rounded down) */
     /* the styles over an up arp of 60 64 67 71: A 1 2 1 3 1 4, B 1 3 2 4 3 1, C 1 1 2 2, D 1 3 2 4, E 2 1 4 3 */
     nev = 0;
-    par[0][TP_P1] = 6;
+    par[0][TP_P1] = 7;
     par[0][TP_AP2] = 1;
     seq_key_all_off(&S, 0);
     seq_key(&S, 0, 60, 1, 100);
@@ -1501,7 +1536,7 @@ static void t_arp(void)
     /* while playing, the first note waits for the grid */
     reset();
     par[0][TP_PLAYER] = PL_ARP;
-    par[0][TP_P1] = 6;
+    par[0][TP_P1] = 7;
     par[0][TP_P3] = 1;
     start();
     run(L16 / 2);
@@ -1655,7 +1690,7 @@ static void t_player_switch(void)     /* the player changed while its notes soun
     run(10);
     /* a latched arp, latch turned off with no key down: it stops */
     nev = 0;
-    par[0][TP_P1] = 6;
+    par[0][TP_P1] = 7;
     par[0][TP_P4] = 1;
     seq_key(&S, 0, 64, 1, 90);
     seq_key(&S, 0, 64, 0, 0);
@@ -1675,7 +1710,7 @@ static void t_step_players(void)      /* the arp and the strum play the steps' n
     cur = "step_players";
     reset();
     par[0][TP_PLAYER] = PL_ARP;
-    par[0][TP_P1] = 6;                /* 1/16 */
+    par[0][TP_P1] = 7;                /* 1/16 */
     par[0][TP_P3] = 1;
     st(0, 0)->note[0] = 60;
     st(0, 0)->note[1] = 64;
@@ -2202,8 +2237,12 @@ static void t_slice_throws(void)
     int i, k = 0, sn = 0, h = 0;
     cur = "slice-throws";
     reset();
-    par[0][TP_ENGINE] = EG_SLICE;
-    par[1][TP_ENGINE] = EG_SAMPLE;
+    par[0][TP_ENGINE] = EG_FLORA;
+    par[0][TP_E1] = FL_SAMPLE;
+    par[0][TP_E4] = FSM_SLICE8;
+    par[1][TP_ENGINE] = EG_FLORA;
+    par[1][TP_E1] = FL_SAMPLE;
+    par[1][TP_E4] = FSM_ONESHOT;
     for (i = 0; i < 8; i++)
         note(0, 2 * i, 60 + i, 100);  /* a break's eight slices in eighths */
     note(1, 0, 60, 100);
@@ -2262,7 +2301,9 @@ static void t_slice_throws(void)
     /* an empty slice pattern's fills are silent */
     stop();
     reset();
-    par[0][TP_ENGINE] = EG_SLICE;
+    par[0][TP_ENGINE] = EG_FLORA;
+    par[0][TP_E1] = FL_SAMPLE;
+    par[0][TP_E4] = FSM_SLICE8;
     seq_punch_key(&S, PX_FLOOR, 1, -1);
     start();
     run(16 * L16);
@@ -2380,6 +2421,19 @@ static void t_kit11(void)            /* a kit step holds all eleven sounds, and 
         CHECK(nth(E_DRUM, 0, 1)->a == 1 && nth(E_DRUM, 0, 1)->b == 50 && nth(E_DRUM, 0, 2)->a == 3);
         stop();
         S.kmute[0] = 0;
+    }
+    {                                             /* a sound's own pitch (LANE_TUNE0 + k): the snare 5 down, the rest
+                                                   * the step's 3 up (fm1-soundplant#43) */
+        int ln = lane_alloc(P.lane, 0, 0, (int)LANE_TUNE), lo = lane_alloc(P.lane, 0, 0, (int)(LANE_TUNE0 + 1u));
+        P.lane[ln].val[0] = TUNE_0 + 3;
+        P.lane[lo].val[0] = TUNE_0 - 5;
+        nev = 0;
+        start();
+        run(10);
+        CHECK(nth(E_DRUM, 0, 0)->a == 0 && nth(E_DRUM, 0, 0)->c == 3);
+        CHECK(nth(E_DRUM, 0, 1)->a == 1 && nth(E_DRUM, 0, 1)->c == -5);
+        CHECK(nth(E_DRUM, 0, 2)->a == 2 && nth(E_DRUM, 0, 2)->c == 3);
+        stop();
     }
     printf("ok %s\n", cur);
 }
@@ -2834,7 +2888,7 @@ static void t_midi_out(void)
         S.send_notes = 1;
         par[0][TP_CHAN] = 1;
         par[0][TP_PLAYER] = PL_ARP;
-        par[0][TP_P1] = 4;
+        par[0][TP_P1] = 5;
         par[0][TP_P3] = 1;
         seq_key_midi(&S, 0, 60, 1, 100);
         seq_key_midi(&S, 0, 64, 1, 100);
@@ -3673,8 +3727,359 @@ static void t_hit_rec(void)                       /* a sound recorded back onto 
     printf("ok %s\n", cur);
 }
 
+
+/* ------------------------------------------------------- the MOD track --- */
+#define BAR (16u * L16)
+static int lock_val(int trk, int param, uint32_t t)   /* the last lock sent to (trk, param) by time t, -1 none */
+{
+    int v = -1;
+    for (int i = 0; i < nev && ev[i].t <= t; i++)
+        if (ev[i].kind == E_LOCK && ev[i].trk == trk && ev[i].a == param)
+            v = ev[i].b;
+    return v;
+}
+static int locks_in(int trk, int param, uint32_t from, uint32_t to)   /* locks sent to (trk, param) in [from, to) */
+{
+    int n = 0;
+    for (int i = 0; i < nev; i++)
+        n += ev[i].kind == E_LOCK && ev[i].trk == trk && ev[i].a == param && ev[i].t >= from && ev[i].t < to;
+    return n;
+}
+/* as engine_render: each block's first call (k 0: the MOD glides' values are sent there), then its stretches */
+static void mrun(uint32_t n)
+{
+    while (n) {
+        uint32_t b = n < 256u ? n : 256u;
+        seq_advance(&S, 0, &sink);
+        run(b);
+        n -= b;
+    }
+}
+static void mrun_to(uint32_t t) { mrun(t > now ? t - now : 0); }
+/* MOD pattern pat: len steps of scale; scene sc plays it */
+static int mod_lane(int pat, int len, int scale, int sc, int tgt, int param, int glide)
+{
+    int k;
+    P.mod[pat].len = (uint8_t)len;
+    P.mod[pat].scale = (uint8_t)scale;
+    P.scene_mod[sc] = (uint8_t)(pat + 1);
+    k = mod_lane_add(P.lane, pat, tgt, param, glide);
+    if (k < 0)
+        fail("mod_lane_add");
+    return k;
+}
+static void t_mod_glide(void)
+{
+    int k;
+    cur = "mod glide";
+    reset();
+    par[0][TP_CUT] = 64;
+    /* four steps of a bar each: 20 on the first, 100 on the third, a glide */
+    k = mod_lane(0, 4, TS_16, 0, 0, TP_CUT, 1);
+    P.lane[k].val[0] = 20;
+    P.lane[k].val[2] = 100;
+    start();
+    mrun(5 * BAR + 100);
+    CHECK(lock_val(0, TP_CUT, 0) == 20);
+    CHECK(abs(lock_val(0, TP_CUT, BAR / 2) - 40) <= 1);   /* a quarter of the way: 20 + 80 / 4 */
+    CHECK(abs(lock_val(0, TP_CUT, BAR) - 60) <= 1);       /* the bar between: half way */
+    CHECK(abs(lock_val(0, TP_CUT, 3 * BAR / 2) - 80) <= 1);
+    CHECK(lock_val(0, TP_CUT, 2 * BAR + 100) == 100);
+    CHECK(locks_in(0, TP_CUT, 2 * BAR + 100, 4 * BAR) == 0);   /* past the last value: it holds */
+    CHECK(lock_val(0, TP_CUT, 4 * BAR + 100) == 20);       /* the next pass */
+    /* every value of the ramp on the way, one at a time (a glide, not a jump) */
+    {
+        int last = 20, ok = 1;
+        for (int i = 0; i < nev && ev[i].t < 2 * BAR + 10; i++)
+            if (ev[i].kind == E_LOCK && ev[i].trk == 0 && ev[i].a == TP_CUT) {
+                ok &= ev[i].b >= last && ev[i].b <= last + 1;
+                last = ev[i].b;
+            }
+        CHECK(ok && last == 100);
+    }
+    printf("ok %s\n", cur);
+}
+static void t_mod_step(void)
+{
+    int k;
+    cur = "mod step";
+    reset();
+    k = mod_lane(0, 4, TS_4, 0, 0, TP_RES, 0);
+    P.lane[k].val[1] = 90;
+    P.lane[k].val[3] = 30;
+    start();
+    mrun(16 * L16 + 100);
+    CHECK(locks_in(0, TP_RES, 0, 4 * L16) == 0);          /* before the first value: nothing */
+    CHECK(lock_val(0, TP_RES, 4 * L16 + 100) == 90);
+    CHECK(locks_in(0, TP_RES, 4 * L16 + 100, 12 * L16) == 0);   /* a step lane jumps, then holds */
+    CHECK(lock_val(0, TP_RES, 12 * L16 + 100) == 30);
+    CHECK(locks_in(0, TP_RES, 12 * L16 + 100, 16 * L16 + 100) == 0);   /* the next pass: held till step 2 */
+    printf("ok %s\n", cur);
+}
+static void t_mod_before_first(void)
+{
+    int k;
+    cur = "mod before first";
+    reset();
+    par[0][TP_CUT] = 40;
+    k = mod_lane(0, 4, TS_16, 0, 0, TP_CUT, 1);           /* a glide whose first value is on step 3: from the knob */
+    P.lane[k].val[2] = 100;
+    start();
+    mrun(3 * BAR);
+    CHECK(lock_val(0, TP_CUT, 10) == 40);
+    CHECK(abs(lock_val(0, TP_CUT, BAR) - 70) <= 1);
+    CHECK(lock_val(0, TP_CUT, 2 * BAR + 100) == 100);
+    printf("ok %s\n", cur);
+}
+static void t_mod_hand(void)
+{
+    int k;
+    cur = "mod hand";
+    reset();
+    k = mod_lane(0, 4, TS_16, 0, 0, TP_CUT, 1);
+    P.lane[k].val[0] = 20;
+    P.lane[k].val[2] = 100;
+    start();
+    mrun(BAR / 2);
+    seq_mod_hand(&S, 0, TP_CUT);                          /* the knob turned: the knob's value, at once */
+    mrun(10);
+    CHECK(lock_val(0, TP_CUT, BAR / 2 + 100) == LOCK_NONE);
+    CHECK(locks_in(0, TP_CUT, BAR / 2 + 100, 2 * BAR) == 0);   /* the hand has it until the next value */
+    mrun(2 * BAR);
+    CHECK(lock_val(0, TP_CUT, 2 * BAR + 100) == 100);
+    printf("ok %s\n", cur);
+}
+static void t_mod_over_lock(void)
+{
+    int k, l;
+    cur = "mod over lock";
+    reset();
+    for (int i = 0; i < 16; i++)
+        note(0, i, 60, 100);
+    l = lane_alloc(P.lane, 0, 0, TP_CUT);                  /* the pattern's own lock on every step: 10 */
+    for (int i = 0; i < 16; i++)
+        P.lane[l].val[i] = 10;
+    k = mod_lane(0, 4, TS_4, 0, 0, TP_CUT, 0);
+    P.lane[k].val[0] = 70;
+    start();
+    mrun(8 * L16);
+    CHECK(lock_val(0, TP_CUT, 8 * L16) == 70);            /* the MOD lane wins over the lock */
+    CHECK(locks_in(0, TP_CUT, 10, 8 * L16) == 0);
+    S.mute |= 1u << MOD_BIT;                               /* muted: the pattern's lock plays again */
+    mrun(8 * L16);
+    CHECK(lock_val(0, TP_CUT, 16 * L16) == 10);
+    CHECK(P.lane[l].val[3] == 10);                         /* (the pattern's lane is as it was) */
+    printf("ok %s\n", cur);
+}
+static void t_mod_scene(void)
+{
+    int k, k2;
+    cur = "mod scene";
+    reset();
+    k = mod_lane(0, 4, TS_16, 0, 0, TP_CUT, 0);           /* 10 20 30 40, a bar each, in scenes 1 and 2 */
+    for (int i = 0; i < 4; i++)
+        P.lane[k].val[i] = (uint8_t)(10 * (i + 1));
+    P.scene[1] = P.scene[0];
+    P.scene_mod[1] = 1;
+    k2 = mod_lane(1, 4, TS_16, 2, 1, TP_RES, 0);          /* scene 3: another pattern, another target */
+    P.lane[k2].val[0] = 77;
+    P.scene[2] = P.scene[0];
+    P.song.len = 3;
+    P.song.slot[0].scene = 0, P.song.slot[0].rep = 2;
+    P.song.slot[1].scene = 1, P.song.slot[1].rep = 2;
+    P.song.slot[2].scene = 2, P.song.slot[2].rep = 2;
+    S.song_on = 1;
+    start();
+    mrun(6 * BAR + 100);
+    CHECK(lock_val(0, TP_CUT, BAR + 100) == 20);
+    CHECK(lock_val(0, TP_CUT, 2 * BAR + 100) == 30);       /* the next slot, the same MOD pattern: it carries on */
+    CHECK(lock_val(0, TP_CUT, 3 * BAR + 100) == 40);
+    CHECK(lock_val(1, TP_RES, 4 * BAR + 100) == 77);       /* scene 3's pattern, from its step 1 */
+    CHECK(lock_val(0, TP_CUT, 4 * BAR + 300) == LOCK_NONE);   /* what it doesn't target: the knob's again */
+    CHECK(locks_in(0, TP_CUT, 4 * BAR + 300, 6 * BAR - 100) == 0);
+    CHECK(lock_val(1, TP_RES, 6 * BAR + 300) == LOCK_NONE);   /* the song round again: scene 1's from its step 1 */
+    CHECK(lock_val(0, TP_CUT, 6 * BAR + 100) == 10);
+    /* a scene cued with the same MOD pattern: no restart; with another (the same target): carries on from the value */
+    reset();
+    k = mod_lane(0, 8, TS_16, 0, 0, TP_CUT, 1);           /* P1: 0 .. 80 over 8 bars */
+    P.lane[k].val[0] = 0;
+    P.lane[k].val[7] = 70;
+    P.scene[1] = P.scene[0];
+    P.scene_mod[1] = 1;
+    k2 = mod_lane(1, 4, TS_16, 2, 0, TP_CUT, 1);          /* P2 on the same target: its first value on step 3 */
+    P.lane[k2].val[2] = 120;
+    P.scene[2] = P.scene[0];
+    start();
+    mrun(2 * BAR + 100);
+    seq_cue_scene(&S, 1, 0);
+    mrun_to(4 * BAR + 100);
+    CHECK(abs(lock_val(0, TP_CUT, 4 * BAR + 100) - 40) <= 1);   /* scene 2 at bar 3: P1 went on (4 bars of 7) */
+    seq_cue_scene(&S, 2, 0);
+    mrun_to(5 * BAR + 300);
+    CHECK(abs(lock_val(0, TP_CUT, 5 * BAR + 300) - 50) <= 2);   /* P2: from P1's value (50), no jump */
+    CHECK(locks_in(0, TP_CUT, 5 * BAR - 300, 5 * BAR + 300) <= 2);
+    mrun_to(7 * BAR + 100);
+    CHECK(lock_val(0, TP_CUT, 7 * BAR + 100) == 120);      /* to P2's first value */
+    printf("ok %s\n", cur);
+}
+static void t_mod_mute_none(void)
+{
+    int k, v;
+    cur = "mod mute none";
+    reset();
+    par[0][TP_CUT] = 50;
+    k = mod_lane(0, 4, TS_16, 0, 0, TP_CUT, 1);
+    P.lane[k].val[0] = 20;
+    P.lane[k].val[2] = 100;
+    start();
+    mrun(BAR);
+    v = seq_mod_value(&S, 0, TP_CUT);                      /* (the value playing: the UI's) */
+    CHECK(v >= 58 && v <= 62 && v == lock_val(0, TP_CUT, now));
+    S.mute |= 1u << MOD_BIT;                               /* muted half way up: the knob's value again */
+    mrun(300);
+    CHECK(lock_val(0, TP_CUT, now) == LOCK_NONE && seq_mod_value(&S, 0, TP_CUT) == -1);
+    mrun_to(BAR + BAR / 2);
+    CHECK(locks_in(0, TP_CUT, BAR + 300, BAR + BAR / 2) == 0);
+    S.mute &= ~(1u << MOD_BIT);                            /* unmuted: from the knob's value on to the next value */
+    mrun(300);
+    CHECK(abs(lock_val(0, TP_CUT, now) - 50) <= 1);
+    mrun_to(BAR + 3 * BAR / 4);
+    CHECK(abs(lock_val(0, TP_CUT, now) - 75) <= 2);        /* half way from 50 to 100 */
+    mrun_to(2 * BAR + 300);
+    CHECK(lock_val(0, TP_CUT, now) == 100);
+    /* "-": a scene with no MOD pattern; the knob's value again */
+    reset();
+    k = mod_lane(0, 4, TS_16, 0, 0, TP_CUT, 0);
+    P.lane[k].val[0] = 33;
+    P.scene[1] = P.scene[0];
+    P.scene_mod[1] = 0;
+    start();
+    mrun(BAR);
+    CHECK(lock_val(0, TP_CUT, BAR) == 33);
+    seq_cue_scene(&S, 1, 0);
+    mrun(3 * BAR);
+    CHECK(lock_val(0, TP_CUT, 2 * BAR + 300) == LOCK_NONE);
+    CHECK(locks_in(0, TP_CUT, 2 * BAR + 300, 4 * BAR) == 0);
+    stop();
+    /* a lane removed while it plays: the knob's value again */
+    reset();
+    k = mod_lane(0, 4, TS_16, 0, 0, TP_CUT, 0);
+    P.lane[k].val[0] = 33;
+    start();
+    mrun(BAR);
+    lane_clear(P.lane, k);
+    mrun(300);
+    CHECK(lock_val(0, TP_CUT, now) == LOCK_NONE);
+    stop();                                                /* stopped: the knob's own again */
+    CHECK(lock_val(0, TP_CUT, now) == LOCK_NONE);
+    printf("ok %s\n", cur);
+}
+/* an edit while it plays: the glide planned again at once, from the value now to the new next value; a glide never
+ * cuts the blocks (its value once a block, at the block's start) */
+static void t_mod_edit(void)
+{
+    int k, v;
+    uint32_t cuts = 0;
+    cur = "mod edit";
+    reset();
+    k = mod_lane(0, 4, TS_16, 0, 0, TP_CUT, 1);
+    P.lane[k].val[0] = 20;
+    P.lane[k].val[2] = 100;
+    start();
+    while (now < BAR / 2) {                                /* (no notes: a block is one stretch but at a sixteenth) */
+        uint32_t k2 = seq_until_event(&S, 256u);
+        cuts += k2 < 256u && S.six_to_next >> 8 > k2 + 2u;
+        mrun(256);
+    }
+    CHECK(cuts == 0);
+    v = lock_val(0, TP_CUT, now);
+    CHECK(abs(v - 40) <= 1);
+    P.lane[k].val[2] = 30;                                 /* the next value now 30 */
+    S.mod_edit = 1;
+    mrun(300);
+    CHECK(abs(lock_val(0, TP_CUT, now) - v) <= 1);         /* from where it was */
+    mrun_to(BAR + BAR / 4);
+    CHECK(abs(lock_val(0, TP_CUT, now) - (v + (30 - v) / 2)) <= 2);   /* half way to 30 */
+    mrun_to(2 * BAR + 300);
+    CHECK(lock_val(0, TP_CUT, now) == 30);
+    P.lane[k].val[3] = 90;                                 /* a value added past it, on a step lane now */
+    P.lane[k].pat &= (uint8_t)~LANE_GLIDE;
+    S.mod_edit = 1;
+    mrun(300);
+    CHECK(lock_val(0, TP_CUT, now) == 30);
+    mrun_to(3 * BAR + 300);
+    CHECK(lock_val(0, TP_CUT, now) == 90);
+    P.lane[k].val[0] = P.lane[k].val[2] = P.lane[k].val[3] = LOCK_NONE;   /* every value off: the knob's */
+    S.mod_edit = 1;
+    mrun(300);
+    CHECK(lock_val(0, TP_CUT, now) == LOCK_NONE);
+    printf("ok %s\n", cur);
+}
+/* a scene whose MOD pattern has no lane on a target, or none ("-"): the target back to its knob, and it stays there
+ * (the user heard the drums' filter move in a scene whose pattern does not move it) */
+static void t_mod_leave(void)
+{
+    int k, k2;
+    cur = "mod leave";
+    reset();
+    k = mod_lane(0, 4, TS_16, 0, MODT_MST, MS_DFILT, 1);  /* scene 1: the drums' filter 61 -> 20 over 2 bars */
+    P.lane[k].val[0] = 61;
+    P.lane[k].val[2] = 20;
+    P.scene[1] = P.scene[0];
+    k2 = mod_lane(1, 4, TS_16, 1, 0, TP_CUT, 1);           /* scene 2: another pattern, on T1's cutoff only */
+    P.lane[k2].val[0] = 30;
+    P.lane[k2].val[3] = 90;
+    P.scene[2] = P.scene[0];
+    P.scene_mod[2] = 0;                                    /* scene 3: none */
+    start();
+    mrun(BAR);
+    CHECK(abs(lock_val(MODT_MST, MS_DFILT, now) - 40) <= 2);
+    seq_cue_scene(&S, 1, 0);
+    mrun_to(2 * BAR + 300);
+    CHECK(lock_val(MODT_MST, MS_DFILT, now) == LOCK_NONE);   /* the knob's at the switch */
+    mrun_to(6 * BAR);
+    CHECK(locks_in(MODT_MST, MS_DFILT, 2 * BAR + 300, 6 * BAR) == 0);   /* and it stays */
+    CHECK(lock_val(0, TP_CUT, 6 * BAR) >= 30);
+    mrun_to(6 * BAR + 300);
+    seq_cue_scene(&S, 0, 0);                               /* scene 1 again (at bar 8): its glide from its step 1 */
+    mrun_to(7 * BAR + 300);
+    CHECK(lock_val(MODT_MST, MS_DFILT, now) == 61 && lock_val(0, TP_CUT, now) == LOCK_NONE);
+    seq_cue_scene(&S, 2, 0);                               /* "-" (at bar 9): both the knobs' */
+    mrun_to(8 * BAR + 300);
+    CHECK(lock_val(MODT_MST, MS_DFILT, now) == LOCK_NONE);
+    mrun_to(12 * BAR);
+    CHECK(locks_in(MODT_MST, MS_DFILT, 8 * BAR + 300, 12 * BAR) == 0 && locks_in(0, TP_CUT, 8 * BAR + 300, 12 * BAR) == 0);
+    printf("ok %s\n", cur);
+}
+static void t_mod_master(void)
+{
+    int k;
+    cur = "mod master";
+    reset();
+    k = mod_lane(0, 4, TS_1, 0, MODT_MST, 5, 0);
+    P.lane[k].val[1] = 99;
+    start();
+    mrun(3 * L16);
+    CHECK(lock_val(MODT_MST, 5, 2 * L16) == 99);
+    CHECK(mod_lane_add(P.lane, 0, MODT_MST, 5, 1) == k);   /* the same target again: the same lane */
+    for (int i = 0; i < NMODL - 1; i++)
+        CHECK(mod_lane_add(P.lane, 0, 1, TP_CUT + i, 0) >= 0);
+    CHECK(mod_lane_add(P.lane, 0, 2, TP_CUT, 0) == -2);   /* eight a pattern */
+    printf("ok %s\n", cur);
+}
+
 int main(void)
 {
+    t_mod_glide();
+    t_mod_step();
+    t_mod_before_first();
+    t_mod_hand();
+    t_mod_over_lock();
+    t_mod_scene();
+    t_mod_mute_none();
+    t_mod_edit();
+    t_mod_leave();
+    t_mod_master();
     t_pattern_helpers();
     t_euclid();
     t_phase();
@@ -3720,6 +4125,7 @@ int main(void)
     t_ghost();
     t_song();
     t_song_bars();
+    t_song_end();
     t_brain();
     t_arp();
     t_maestro();

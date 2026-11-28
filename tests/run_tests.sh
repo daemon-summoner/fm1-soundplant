@@ -1,6 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: MPL-2.0
-# SoundPlant's tests: the units' own (the synth, the Braids engines, the drumline, the FX, the sequencer: tests/host/*_test.sh; the DSP's
+# SoundPlant's tests: the units' own (the synth, the Braids engines, the drumline, the FX, the sequencer, the effects' knobs
+# turned while they play: tests/host/*_test.sh; the DSP's
 # fingerprints when a reference was saved: tests/host/dsp_hash.sh save), the user sample bank's tool, the update path
 # against SoundPlant's package (./build.sh first), the whole app in fm1-base's simulator (tests/scenarios/*.xy: UI,
 # patterns, persistence, backup and restore; screenshots and audio in app/build/scenarios/, the layout audit), and
@@ -22,6 +23,7 @@ run() {
         echo "  ok   $name"
     else
         echo "  FAIL $name (see $OUT/$name.log)"
+        grep -E '^(LAYOUT [A-Z]|FAIL )' "$OUT/$name.log" | head -10 | sed 's/^/       /'   # (the findings themselves: CI keeps no logs)
         tail -15 "$OUT/$name.log" | sed 's/^/       /'
         FAIL=1
     fi
@@ -43,11 +45,13 @@ run project-name "$PY" tests/host/name_test.py
 # the README's art against tools/make_readme_art.py, and its links and credit
 run readme "$PY" tests/host/readme_test.py
 # the units' own tests, written beside them (their WAVs in build/host/)
-for t in synth braids drumline fx seq factory gfx garden; do
+for t in synth drumline fx seq gen factory slew mixmute gfx garden; do
     run "$t" sh "tests/host/${t}_test.sh"
 done
 if command -v node >/dev/null 2>&1; then           # the samples page's bank against soundplant_samples.py's
     run samples-web $NODE tests/host/samples_web.mjs "$PY"
+    run presets-web $NODE tests/host/presets_web.mjs "$PY"
+    run convert-web $NODE tests/host/convert_web.mjs "$PY"
     # the backup page's sample section (app/web/backup/extras.js) against a simulated FM-1 and the command line
     run backup-web $NODE tests/host/backup_web.mjs "$PY"
     # the installer's steps (app/web/install_app.js: SoundPlant's sounds into the bank) against a simulated FM-1
@@ -73,6 +77,7 @@ run host-build sh build.sh --host
 run lookahead sh tests/host/lookahead_test.sh    # (needs the simulator just built)
 # the emulator page's demo songs: factory sounds alone, audible all the way, no clipping; --check refuses a user sample
 run demos sh tests/host/demos_test.sh    # (needs the simulator just built)
+run live-mirror env PYTHON="$PY" sh tests/host/live_test.sh   # (the live mirror: the page's copy takes the FM-1's project and state)
 # a bank image larger than the bank's windows is refused by the simulator's loader (as the tool and the FM-1 refuse it)
 run bank-too-big sh -c "mkdir -p $OUT/big && head -c 221185 /dev/zero > $OUT/big.bin && \
     printf 'samples $OUT/big.bin\n' > $OUT/big.xy && ! $B/host/soundplant_host $OUT/big.xy $OUT/big > $OUT/big.out 2>&1 && \
@@ -101,6 +106,15 @@ for s in tests/scenarios/*.xy; do
     rm -rf "$B/scenarios/$n" && mkdir -p "$B/scenarios/$n"
     run "scenario-$n" $B/host/soundplant_host "$s" "$B/scenarios/$n"
 done
+# the WAV export page's render in the browser build: the fixture's backup (export_fixture.xy) restored, its song and a
+# scene played to their ends
+if command -v emcc >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then
+    run export-wasm node tests/host/export_wasm.mjs $B/emu/app.wasm $B/scenarios/export_fixture/export.bkp
+    # the page's worker code: the song to a WAV at the host's level; a backup with build/gen/user_bank.bin as its samples
+    run export-web node tests/host/export_web.mjs $B/emu/app.wasm $B/scenarios/export_fixture build/gen/user_bank.bin "$PY"
+else
+    echo "  skip export-wasm, export-web (no emcc or node)"
+fi
 # the USB audio input's ten channels as usbtracks.xy recorded them: the tracks in their own, at their level, before their pan
 run usb-channels "$PY" tests/usbtracks_check.py "$B/scenarios/usbtracks"
 # struck steps as hop.xy filmed them: a played cell hops and rings back, an empty cell and a still screen do not move
@@ -117,8 +131,9 @@ run layout-sweep $B/host/soundplant_host build/gen/layout_sweep.xy "$B/scenarios
     build/gen/layout_sweep.xy build/gen/layout_sweep_large.xy
 rm -rf "$B/scenarios/layout_sweep_large" && mkdir -p "$B/scenarios/layout_sweep_large"
 run layout-sweep-large $B/host/soundplant_host build/gen/layout_sweep_large.xy "$B/scenarios/layout_sweep_large"
-# the weave pages with weaves set (the sweep sees them empty), in large type: ARP's Weave, the WEAVE track's own
-for sc in weavepage weavetrack garden glide scenemorph homeload euclid strip demos; do
+# the weave pages with weaves set (the sweep sees them empty), in large type: ARP's Weave, the WEAVE track's own; the
+# MOD track's Lanes page with lanes; SoundPlant's own pages
+for sc in weavepage weavetrack modtrack garden glide scenemorph homeload euclid strip demos; do
     "$PY" -c "import sys; s = open(sys.argv[1]).read(); open(sys.argv[2], 'w').write(s.replace('wait 300\\n', 'wait 300\\nlarge 1\\n', 1))" \
         tests/scenarios/$sc.xy build/gen/${sc}_large.xy
     rm -rf "$B/scenarios/${sc}_large" && mkdir -p "$B/scenarios/${sc}_large"

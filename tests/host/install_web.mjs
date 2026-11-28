@@ -8,14 +8,17 @@
 //   3. no room even at 11 kHz: asked, "Install without them": nothing sent
 //   4. no SoundPlant answering before (another firmware, or an old one): looked at after, from the one installed
 //   5. the factory set already there: nothing asked, nothing sent; "Cancel" before: the install stops (false)
+//   6. a bank from 0.18 (made for 180 KB) too full for 0.19's 164 KB, the set in it: asked; "Make room": the 32 kHz
+//      sample at 22 kHz, the set kept; "Install without my samples": the set alone
 //   node tests/host/install_web.mjs [PYTHON]
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 const PY = process.argv[2] || process.env.PYTHON || "python3";
 const strip = (src) => src.replace(/^export\s+/gm, "").replace(/^import .*?;\n/gm, "");
+const PORTS = strip(readFileSync("base/web/fm1ports.js", "utf8"));   // (inlined before them in the page: make_pages.py /*LIB*/)
 const LIB = strip(readFileSync("app/web/samples/soundplant_samples.js", "utf8"));
-const APP = new Function(LIB + "\n" + readFileSync("app/web/install_app.js", "utf8") + "\nreturn { before, after };")();
+const APP = new Function(PORTS + "\n" + LIB + "\n" + readFileSync("app/web/install_app.js", "utf8") + "\nreturn { before, after };")();
 const L = new Function(LIB + "\nreturn { BANK_HDR, BANK_SIZE, BLK, BLK_V2, HDR_USED, NFENT, E_FACTORY, userBank, " +
   "pack7, unpack7, crc32, parseHeader, keptOf, isFactory, sampleBytes };")();
 
@@ -32,18 +35,24 @@ const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 // a simulated FM-1 behind a Web MIDI port pair: the bank (virtual offsets), samples.c's answers; quiet: not SoundPlant
 class Fake {
   constructor(img) {
-    this.bank = new Uint8Array(L.BANK_SIZE).fill(0xFF);
+    this.bank = new Uint8Array(Math.max(L.BANK_SIZE, img ? img.length : 0)).fill(0xFF);   // (0.18's bank: 180 KB)
     if (img) this.bank.set(img);
     this.quiet = false; this.sent = 0; this.open = false; this.hdr = null;
     const self = this;
-    this.input = { name: "SoundPlant FM-1", state: "connected", open: async () => {}, onmidimessage: null };
-    this.output = { name: "SoundPlant FM-1", open: async () => {}, send(d) { self.recv(d); } };
+    this.ears = new Set();
+    this.input = { name: "SoundPlant FM-1", state: "connected", open: async () => {}, onmidimessage: null,
+      addEventListener: (t, f) => this.ears.add(f), removeEventListener: (t, f) => this.ears.delete(f) };
+    this.output = { name: "SoundPlant FM-1", state: "connected", open: async () => {}, send(d) { self.recv(d); } };
     this.midi = { inputs: new Map([["i", this.input]]), outputs: new Map([["o", this.output]]) };
   }
   count() { const h = L.parseHeader(this.bank.subarray(0, L.BANK_HDR)); return h ? h.count : 0; }
   image() { const h = L.parseHeader(this.bank.subarray(0, L.BANK_HDR)); return this.bank.slice(0, L.BANK_HDR + h.dataLen); }
   recv(d) {
     if (this.quiet) return;
+    if (d[1] === 0x7D && d[2] === 0x53 && d[3] === 0x52) {          // the screen reader's HELLO: answered with its name
+      if (d[4] === 1) setTimeout(() => { for (const f of this.ears) f({ data: Uint8Array.from([0xF0, 0x7D, 0x53, 0x52, 1, 1, ..."SoundPlant 0.14\0".split("").map((c) => c.charCodeAt(0)), 0xF7]) }); }, 0);
+      return;
+    }
     const cmd = d[4], a = d.slice(5, -1), r = this.answer(cmd, a);
     if (r && this.input.onmidimessage)
       setTimeout(() => this.input.onmidimessage({ data: Uint8Array.from([0xF0, 0x7D, 0x46, 0x4C, cmd, ...r, 0xF7]) }), 0);
@@ -106,18 +115,18 @@ console.log("installer: SoundPlant's sounds into the sample bank");
     same(now[2].adpcm, L.keptOf(FACTORY)[0].adpcm) && u.said.at(-1) === "SoundPlant is installed, with its sounds.");
 }
 {
-  const img = oldBank([["big", 200000, 32000], ["small", 20000, 16000]]);   // 110 + 11 KB: + 86 does not fit in the 178 KB bank
+  const img = oldBank([["big", 130000, 32000], ["small", 20000, 16000]]);   // 71 + 11 KB: + the set's 100 does not fit in the 162 KB bank
   const dev = new Fake(img), was = L.keptOf(img);
   const { u } = await run(dev, "room");
   const now = L.keptOf(dev.image());
   check("2. no room: asked, \"Make room\" offered, naming the sample", u.asked.length === 1 &&
     u.asked[0].choices.join() === "room,skip,cancel" && /<b>big<\/b>/.test(u.asked[0].body) && !/<b>small<\/b>/.test(u.asked[0].body));
   check("   made room: big at 22 kHz, small kept byte for byte, the factory set after them",
-    now[0].name === "big" && now[0].rate === 22050 && Math.abs(now[0].n - 200000 * 22050 / 32000) < 4 &&
+    now[0].name === "big" && now[0].rate === 22050 && Math.abs(now[0].n - 130000 * 22050 / 32000) < 4 &&
     now[1].name === "small" && same(now[1].adpcm, was[1].adpcm) && now.slice(2).length === L.NFENT);
 }
 {
-  const img = oldBank([["huge", 252000, 11025]]);                         // 131 KB at 11 kHz already: + 86 does not fit
+  const img = oldBank([["huge", 252000, 11025]]);                         // 131 KB at 11 kHz already: + the set's 100 does not fit
   const dev = new Fake(img);
   const { u, st } = await run(dev, "skip");
   check("3. no room at all: asked (install without them, or cancel), nothing sent",
@@ -141,6 +150,30 @@ console.log("installer: SoundPlant's sounds into the sample bank");
   const full = new Fake(oldBank([["big", 200000, 32000], ["small", 20000, 16000]]));
   const { st } = await run(full, "cancel");
   check("   \"Cancel\": before returns false (the install stops), nothing sent", st === false && full.sent === 0);
+}
+{
+  // 0.18's bank: three windows (180 KB), its header made for them; the user's sample and the set, 172 KB in all
+  const src = LIB.replace("const REGIONS = [[0xCA000, 0x12000], [0xE5000, 0x17000]];",
+                          "const REGIONS = [[0xCA000, 0x12000], [0xE5000, 0x17000], [0x93000, 0x4000]];");
+  if (src === LIB) throw new Error("0.18's bank: the library's REGIONS line moved");
+  const L18 = new Function(src + "\nreturn { userBank };")();
+  const img = L18.userBank([{ name: "wide", s: Int16Array.from({ length: 135000 }, rnd), root: 60, loop: null, bars: 0,
+    rate: 32000 }, ...L.keptOf(FACTORY)]);
+  const dev = new Fake(img);
+  const { u } = await run(dev, "room");
+  const now = L.keptOf(dev.image()), h = L.parseHeader(dev.bank.subarray(0, L.BANK_HDR));
+  check(`6. 0.18's bank too full for 0.19's (${Math.round(img.length / 1024)} KB): asked, "Make room" offered, naming it`,
+    img.length > L.BANK_SIZE && u.asked.length === 1 && u.asked[0].choices.join() === "room,skip,cancel" &&
+    /0\.19/.test(u.asked[0].body) && /<b>wide<\/b>/.test(u.asked[0].body));
+  check("   made room: wide at 22 kHz, the set after it, the bank made for 164 KB",
+    dev.sent === 1 && now[0].name === "wide" && now[0].rate === 22050 && now.slice(1).length === L.NFENT &&
+    now.slice(1).every(L.isFactory) && new DataView(dev.bank.buffer).getUint32(16, true) === L.BANK_SIZE &&
+    h.dataLen <= L.BANK_SIZE - L.BANK_HDR);
+  const dev2 = new Fake(img);
+  const r2 = await run(dev2, "skip");
+  const now2 = L.keptOf(dev2.image());
+  check("   \"Install without my samples\": the set alone, sent", r2.u.asked.length === 1 && dev2.sent === 1 &&
+    now2.length === L.NFENT && now2.every(L.isFactory));
 }
 console.log(bad ? "INSTALL WEB FAILED" : "install web: the factory set added as the installer adds it");
 process.exit(bad ? 1 : 0);

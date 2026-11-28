@@ -54,7 +54,7 @@ knob 1 ctone 90
 knob 1 cmix 100
 knob 1 level 92
 # T2 a knit finger bass, soft and round: the fundamental is what a walking line needs, a little tape on top
-preset 2 finger_bass knit
+preset 2 sub flora
 param 2 oct 2
 knob 2 brain 2
 knob 2 cut 66
@@ -62,7 +62,7 @@ knob 2 ctype tape
 knob 2 camt 40
 knob 2 level 90
 # T3 a rayon mellow electric piano: the Rhodes loop, in the room
-preset 3 mellow_ep rayon
+preset 3 epiano flora
 param 3 oct 2
 knob 3 brain 2
 knob 3 level 100
@@ -70,7 +70,7 @@ knob 3 pan 50
 knob 3 send1 8
 knob 3 send2 26
 # T4 the horn stab: a sampled brass section, a notch of drive, a short echo
-preset 4 horn_stab sample
+preset 4 brass_stab flora
 param 4 oct 2
 knob 4 brain 2
 knob 4 ctype drive
@@ -80,20 +80,20 @@ knob 4 pan 78
 knob 4 send1 26
 knob 4 send2 14
 # T5 sampled strings: the bridge's held chords, the final hook's swell
-preset 5 strings sample
+preset 5 strings flora
 param 5 oct 2
 knob 5 brain 2
 knob 5 level 80
 knob 5 pan 64
 knob 5 send2 44
 # T6 the vinyl run-out groove under everything, low
-preset 6 vinyl sample
+preset 6 wind flora
 param 6 oct 2
 knob 6 brain 2
 knob 6 bend octave
 knob 6 level 84
 # T7 a rayon glass bell: the glint in the gaps, into the echo
-preset 7 glass_bell rayon
+preset 7 fm_bell flora
 param 7 oct 2
 knob 7 brain 2
 knob 7 level 88
@@ -101,7 +101,7 @@ knob 7 pan 92
 knob 7 send1 40
 knob 7 send2 30
 # T8 a voile vocal chop played as a scratch: mono, a nasal band-pass, crushed, bends an octave either way
-preset 8 vocal_chop voile
+preset 8 vocal_pad flora
 param 8 oct 2
 knob 8 brain 2
 knob 8 vmode mono

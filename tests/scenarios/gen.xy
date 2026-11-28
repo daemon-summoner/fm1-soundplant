@@ -1,0 +1,134 @@
+# Per-track multi-mode Generative Suite (P_GEN, P_GEN2) and Garden Perform Desk (P_GARDEN):
+# exercises all 4 modes (Seed, Turing, Euclid, Contour), Timbre Gen, Freeze/Bake to editable pattern,
+# and Garden's live ENERGY / EVOLVE / CHORDS / BLOOM + PLANT ALL / ANCHOR ALL / SNAP BACK ALL actions.
+wait 300
+projnew
+bpm 120
+# Track 2: navigate ARP -> SELECT -> Gen (after Players, Weave)
+turn ALGO 1
+expect trk 2
+tap ARP
+turn SELECT 2
+expect page Gen
+# Enable Seed mode via K1, tweak density/phrase/seed, switch to Gen timbre
+spin K1 1
+spin K2 10
+spin K3 1
+spin K4 5
+wait 40
+shot gen_seed.png
+# Switch through Turing, Euclid, Contour modes
+spin K1 1
+wait 40
+shot gen_turing.png
+spin K1 1
+wait 40
+shot gen_euclid.png
+spin K1 1
+wait 40
+shot gen_contour.png
+# Back to Seed mode and enable Timbre Gen on Gen timbre page
+spin K1 -3
+turn SELECT 1
+expect page Gen_timbre
+spin K2 1
+spin K3 40
+wait 40
+shot gen_timbre.png
+# Play for 1 bar so generative notes fire, then Freeze/Bake to pattern via SEL
+tap PLAY
+bars 1
+tap PLAY
+turn SELECT -1
+expect page Gen
+tap SEL
+row FREEZE TO PATTERN
+tap SEL
+wait 100
+# Garden Perform Desk: HOME -> SELECT 2 -> Garden
+tap HOME
+turn SELECT 2
+expect page Garden
+# PLANT ALL via SEL: seeds a full groove across tracks
+tap SEL
+row PLANT ALL
+tap SEL
+wait 100
+# Adjust ENERGY, EVOLVE, CHORDS, BLOOM knobs while playing
+spin K1 16
+spin K2 20
+spin K3 2
+spin K4 24
+tap PLAY
+bars 2
+wait 40
+shot garden_perform.png
+# ANCHOR ALL and SNAP BACK ALL via SEL
+tap SEL
+row ANCHOR ALL
+tap SEL
+wait 60
+tap SEL
+row SNAP BACK ALL
+tap SEL
+wait 60
+tap PLAY
+wait 100
+# Per-track Flora specialized synth personalities via EDIT -> SEL -> SYNTH TYPE + source-aware LFO
+# Track 2 starts on Flora (wtable = type 2); cycle through fm 2-op, chord, modal, grain, analog, acid 303, wtable
+expect trk 2
+tap EDIT
+expect page Engine
+tap SEL
+row SYNTH TYPE
+turn ALGO 1 30
+tap SEL
+expect par2.1 2
+wait 60
+shot flora_fm2op.png
+tap SEL
+row SYNTH TYPE
+turn ALGO 1 30
+tap SEL
+expect par2.1 3
+wait 60
+shot flora_chord.png
+tap SEL
+row SYNTH TYPE
+turn ALGO 1 30
+tap SEL
+expect par2.1 4
+wait 60
+shot flora_modal.png
+tap SEL
+row SYNTH TYPE
+turn ALGO 3 30
+tap SEL
+expect par2.1 5
+wait 60
+shot flora_grain.png
+tap SEL
+row SYNTH TYPE
+turn ALGO 2 30
+tap SEL
+expect par2.1 0
+wait 60
+shot flora_acid303.png
+tap SEL
+row SYNTH TYPE
+turn ALGO 1 30
+tap SEL
+expect par2.1 1
+wait 60
+shot flora_wtable.png
+# Verify independent per-track LFO opens cleanly with Flora synth-type badge and continuous target
+tap LFO
+expect page LFO
+spin K4 1
+wait 60
+shot flora_lfo_wtable.png
+# Check Arrange screen synth-type badges across tracks
+tap HOME
+expect page Arrange
+wait 60
+shot flora_arrange_badges.png

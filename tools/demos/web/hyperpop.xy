@@ -60,7 +60,7 @@ knob 1 ctone 90
 knob 1 cmix 0
 knob 1 level 76
 # T2 a knit round sub: mono, driven, ducked by the kick
-preset 2 round_sub knit
+preset 2 sub flora
 param 2 oct 2
 knob 2 brain 2
 knob 2 cut 66
@@ -73,7 +73,8 @@ knob 2 lspeed track_1
 knob 2 lamt 50
 knob 2 level 92
 # T3 a rayon fm brass: short chord stabs on the offbeats
-preset 3 fm_brass rayon
+preset 3 fm_lead flora
+knob 3 vmode poly
 param 3 oct 2
 knob 3 brain 2
 knob 3 level 100
@@ -81,7 +82,8 @@ knob 3 pan 32
 knob 3 send1 16
 knob 3 send2 22
 # T4 a jacquard nasal lead, polyphonic so the hook plays in thirds
-preset 4 nasal_lead jacquard
+preset 4 wt_lead flora
+knob 4 o2wave off
 param 4 oct 2
 knob 4 vmode poly
 knob 4 brain 2
@@ -90,7 +92,8 @@ knob 4 pan 64
 knob 4 send1 26
 knob 4 send2 22
 # T5 a jacquard digi pluck through the arp player: sixteenth plucks
-preset 5 digi_pluck jacquard
+preset 5 arp_pluck flora
+knob 5 e4 1
 param 5 oct 2
 knob 5 brain 2
 knob 5 player arp
@@ -104,14 +107,16 @@ knob 5 pan 116
 knob 5 send1 36
 knob 5 send2 20
 # T6 a jacquard vowel pad: the texture, high and shimmering in the drops, the bed under the break and the vocal pad of the outro
-preset 6 vowel_pad jacquard
+preset 6 vocal_pad flora
+knob 6 r 56
+knob 6 ctype off
 param 6 oct 2
 knob 6 brain 2
 knob 6 level 84
 knob 6 pan 12
 knob 6 send2 52
 # T7 a rayon toy keys: the music box
-preset 7 toy_keys rayon
+preset 7 wurli flora
 param 7 oct 2
 knob 7 brain 2
 knob 7 level 104
@@ -119,7 +124,10 @@ knob 7 pan 116
 knob 7 send1 34
 knob 7 send2 56
 # T8 a voile vocal chop
-preset 8 vocal_chop voile
+preset 8 vocal_pad flora
+knob 8 a 4
+knob 8 r 28
+knob 8 ctype off
 param 8 oct 2
 knob 8 brain 2
 knob 8 level 100

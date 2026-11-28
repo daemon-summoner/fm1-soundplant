@@ -70,7 +70,7 @@ static int knob_par(int s, int k) { return k < 4 ? TP_DRUM(s, DP_K1 + k) : TP_DR
 static int knob_def(int m, int k) { return k < 4 ? DM_DEFAULT[m][k] : DM_DEFAULT2[m][k - 4]; }
 static const char *knob_name(int m, int k)
 {
-    const char *n = k < 4 ? DM_KNOB[m][k] : DM_KNOB2[m][k - 4];
+    const char *n = dm_knob_name(m, k);
     return n ? n : "-";
 }
 
@@ -969,7 +969,9 @@ int main(void)
                         par[TP_DRUM(0, DP_K2)] = (uint8_t)pt;
                         nan_seen = 0;
                         h = one_hit(0, 127, 0, 0, 0, 0);
-                        if (nan_seen || h.peak > 1.0f || h.peak < 0.01f || h.tend < 0.0f) {
+                        int long_one = smp_get(sm) && (float)smp_get(sm)->n / (float)smp_get(sm)->rate * (pt < 64 ? 4.0f : 1.0f)
+                                       > 15.0f;   /* (the bowl, 4 s, two octaves down: past the 16 s window) */
+                        if (nan_seen || h.peak > 1.0f || h.peak < 0.01f || (h.tend < 0.0f && !long_one)) {
                             printf("  sample %s reverse %d pitch %d: peak %.2f ends %.2f nan %d\n", smp_name(sm), rv, pt,
                                    (double)h.peak, (double)h.tend, nan_seen);
                             ok = 0;
@@ -1197,9 +1199,11 @@ int main(void)
             }
             printf("  8 voices%s:  %5.0f mean, %5.0f worst block\n", k ? " + dynamic filter" : "",
                    (double)total / (55.0 * 256.0), (double)worst / 256.0);
-            check(k ? "eight voices with the dynamic filter under 780 instructions a sample (the filter ~120)"
+            /* (the filter: ~100 on the pair, ~85 more on the two sends since 92c640e (their cuts, gain and drive as
+             * the pair's: 701 without them, 785 with), ~2 the mixer's kit-key mutes' check a chunk (0945ed3)) */
+            check(k ? "eight voices with the dynamic filter under 800 instructions a sample (the filter ~185, sends too)"
                     : "eight voices under 660 instructions a sample (80 a voice, the key stages neutral)",
-                  total / (55 * 256) < (k ? 780u : 660u));
+                  total / (55 * 256) < (k ? 800u : 660u));
         }
         /* the key stages: every key through its filter (resonant, on the envelope), its drive, its decay; then
          * eight sample voices (the kick at its rate, and two octaves up) */

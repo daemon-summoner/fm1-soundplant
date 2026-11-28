@@ -202,34 +202,83 @@ img = Path("${join(dir, "web.bin")}").read_bytes()
 print(json.dumps([[c, a] for c, a, _, _ in ls.frames(img)]))`));
   check(`the upload's frames: as soundplant_samples.py sends them (${fr.length})`, JSON.stringify(fr) === JSON.stringify(pyFr));
 }
-// findLink: the FM-1's ports as each system names them (a fake FM-1 answers PING; other gear never probed)
+// findLink: the FM-1's ports as each system names them, found as fm1-base's web/fm1ports.js finds FM-1s: every port
+// asked the screen reader's HELLO (F0 7D 53 52 01 01 F7), and only the one that answers as SoundPlant sent SoundPlant's own
+// SysEx (F0 7D 46 4C ..., PING 25). fw: what the port answers HELLO with (null: other gear, which answers nothing)
 {
   const fm1 = (names, opts = {}) => {
-    const probed = [];
+    const sent = [];                                  // [port name, the SysEx's bytes 1..4]
     const ins = [], outs = [];
-    for (const [inName, outName, isFm1] of names) {
-      const input = { name: inName, state: "connected", onmidimessage: null, open: async () => { if (opts.busy) throw new Error("busy"); } };
+    for (const [inName, outName, fw = null, ping = true] of names) {
+      const ears = new Set();
+      const input = { name: inName, state: "connected", onmidimessage: null,
+        open: async () => { if (opts.busy) throw new Error("busy"); },
+        addEventListener: (t, f) => ears.add(f), removeEventListener: (t, f) => ears.delete(f) };
+      const reply = (data) => setTimeout(() => {
+        if (opts.busy) return;                         // (a port another app holds: nothing reaches the page)
+        for (const f of ears) f({ data });
+        if (input.onmidimessage) input.onmidimessage({ data });
+      }, 1);
       const output = { name: outName, state: "connected", open: async () => {},
-        send: (d) => { probed.push(outName); if (isFm1 && d[4] === 25) setTimeout(() => input.onmidimessage({ data: [0xF0, 0x7D, 0x46, 0x4C, 25, 0, 0xF7] }), 1); } };
+        send: (d) => {
+          sent.push([outName, d.slice(1, 5).join(" ")]);
+          if (!fw) return;
+          if (d[1] === 0x7D && d[2] === 0x53 && d[3] === 0x52 && d[4] === 1)
+            reply([0xF0, 0x7D, 0x53, 0x52, 1, 1, ...[...`${fw}\0https://x/words/1.json`].map((c) => c.charCodeAt(0)), 0xF7]);
+          if (ping && /^SoundPlant/.test(fw) && d[1] === 0x7D && d[2] === 0x46 && d[3] === 0x4C && d[4] === 25)
+            reply([0xF0, 0x7D, 0x46, 0x4C, 25, 0, 0xF7]);
+        } };
       ins.push(input); outs.push(output);
     }
-    return { midi: { inputs: new Map(ins.map((p, i) => [i, p])), outputs: new Map(outs.map((p, i) => [i, p])) }, probed };
+    return { midi: { inputs: new Map(ins.map((p, i) => [i, p])), outputs: new Map(outs.map((p, i) => [i, p])) }, sent };
   };
+  const L8 = "SoundPlant 0.14";
+  // only the HELLO for gear that isn't SoundPlant: never SoundPlant's SysEx (7D 46 4C)
+  const onlyHello = (sent, other) => sent.filter(([n]) => other.test(n)).every(([, h]) => h === "125 83 82 1");
   const cases = [
-    ["macOS: an earlier firmware's name", [["IAC Driver Bus 1", "IAC Driver Bus 1"], ["X0X FM-1", "X0X FM-1", 1]], true],
-    ["Windows: the ends named apart", [["SoundPlant FM-1", "MIDIOUT2 (SoundPlant FM-1)", 1], ["loopMIDI", "loopMIDI"]], true],
-    ["Windows: numbered", [["SoundPlant FM-1 0", "SoundPlant FM-1 1", 1], ["Digital Piano", "Digital Piano"]], true],
-    ["Windows: USB-MIDI", [["USB-MIDI", "USB-MIDI", 1]], true],
+    ["macOS: an earlier firmware's name", [["IAC Driver Bus 1", "IAC Driver Bus 1"], ["X0X FM-1", "X0X FM-1", L8]], true],
+    ["Windows: the ends named apart", [["SoundPlant FM-1", "MIDIOUT2 (SoundPlant FM-1)", L8], ["loopMIDI", "loopMIDI"]], true],
+    ["Windows: numbered", [["SoundPlant FM-1 0", "SoundPlant FM-1 1", L8], ["Digital Piano", "Digital Piano"]], true],
+    ["Windows: USB-MIDI", [["USB-MIDI", "USB-MIDI", L8]], true],
+    ["a name no list knows (MIDI Device)", [["MIDI Device", "MIDI Device", L8], ["Digital Piano", "Digital Piano"]], true],
+    ["Windows: a second one (2- Port 1)", [["Digital Piano", "Digital Piano"], ["2- Port 1", "2- Port 1", L8]], true],
+    ["a dev build (SoundPlant DEV)", [["Port 1", "Port 1", "SoundPlant DEV"]], true],
     ["other gear only", [["Digital Piano", "Digital Piano"]], false],
+    ["a Bluetooth port passed over", [["SoundPlant Bluetooth", "SoundPlant Bluetooth", L8]], false],
   ];
   for (const [what, names, found] of cases) {
-    const { midi, probed } = fm1(names);
+    const { midi, sent } = fm1(names);
     const l = await L.findLink(midi, 50);
-    check(`findLink: ${what}`, !!l === found && !probed.some((n) => /IAC|Piano|loopMIDI/.test(n)));
+    check(`findLink: ${what}`, !!l === found && onlyHello(sent, /IAC|Piano|loopMIDI/) && !sent.some(([n]) => /Bluetooth/.test(n)));
     if (l) l.close();
   }
-  const { midi } = fm1([["SoundPlant FM-1", "SoundPlant FM-1", 1]], { busy: true });
-  check("findLink: a port another app holds is passed over", (await L.findLink(midi, 50)) === null);
+  const msg = async (names, opts, re, what) => {
+    const { midi, sent } = fm1(names, opts);
+    const r = await L.seekLink(midi, 50);
+    const m = r.link ? "(found)" : L.notFound(r);
+    check(`seekLink: ${what}: "${m}"`, !r.link && re.test(m) && onlyHello(sent, /MIDI Device|Piano/));
+  };
+  await msg([["MIDI Device", "MIDI Device", "X0X 1.2"], ["Digital Piano", "Digital Piano"]], {},
+    /running X0X 1\.2, not SoundPlant\. Install SoundPlant on the install page/, "another firmware refused");
+  await msg([["SoundPlant FM-1", "SoundPlant FM-1", "SoundPlant 0.4", false]], {}, /SoundPlant 0\.4 didn't answer.*Update SoundPlant on the install page/,
+    "a SoundPlant without PING");
+  await msg([["FM-1", "FM-1"]], {}, /An FM-1 is connected, but SoundPlant didn't answer.*update mode/, "an FM-1 not running SoundPlant (update mode, stock)");
+  await msg([["SoundPlant FM-1", "SoundPlant FM-1", L8]], { busy: true }, /An FM-1 is connected, but SoundPlant didn't answer.*other apps/,
+    "a port another app holds");
+  await msg([["Digital Piano", "Digital Piano"]], {}, /^No FM-1 running SoundPlant found/, "nothing");
+}
+{ // 5. a wavetable (E_WT: raw int8 frames) in a bank sampleio.py makes: read back (keptOf) and built again, byte for byte
+  const out = join(dir, "wt.bin");
+  py(`import sampleio as s, math
+wt = bytes(((round(127 * (math.sin(2 * math.pi * i / 128) if f < 4 else (1 if i < 64 else -1))) & 255) for f in range(8) for i in range(128)))
+img = s.user_bank([("tone", [int(3000 * math.sin(i / 9)) for i in range(4000)], 60, None), ("table", wt, 60, None, 0, s.RATE, s.E_WT)])
+open(${JSON.stringify(out)}, "wb").write(img)`);
+  const img = new Uint8Array(readFileSync(out));
+  const kept = L.keptOf(img);
+  const again = L.userBank(kept);
+  check("a wavetable in a bank: read back as its frames, built again the same, byte for byte",
+        kept.length === 2 && L.isWt(kept[1]) && kept[1].adpcm.length === 1024 && again.length === img.length &&
+        again.every((b, i) => b === img[i]));
 }
 
 // 5. preparing a sample (soundplant_prep.js): each step on samples whose result is known, each with what it must refuse

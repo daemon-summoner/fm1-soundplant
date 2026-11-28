@@ -706,20 +706,27 @@ static int32_t app_sys_w(int face, const char *s) { return soundplant_text_w(SYS
 static void app_sys_text(int32_t x, int32_t y, int face, const char *s, uint16_t c) { soundplant_text(x, y, SYS_FACE[face], s, c); }
 
 /* large type (Setup > SEL > LARGE TYPE): the roles' faces one size up or more, the larger ones from the resource region
- * (tools/gen_font.py LARGE: 18 px semibold for XS's labels, 20 px for S's and B's), the values L's 31 px; without the
- * region (not yet written after an update) the faces built in. The hints keep the small face (LFONT_XS): they are
- * hints. soundplant_type(1) switches every FONT_* below at once */
-static soundplant_font_t lt_face[3];
+ * (tools/gen_font.py LARGE: 18 px semibold for XS's labels, 20 px for S's and B's, 31 px bold for L and large-type M);
+ * without the region (not yet written after an update) the faces built in (LFONT_M for L). The hints keep the small face
+ * (LFONT_XS): they are hints. soundplant_type(1) switches every FONT_* below at once */
+static soundplant_font_t lt_face[5];
 static uint8_t lt_ok, lt_on;
 static uint16_t lt_rd16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
+static const soundplant_font_t *lt_xs = &LFONT_XS, *lt_s = &LFONT_S, *lt_b = &LFONT_B;
+#ifdef PLAT_HOST
+static const soundplant_font_t *lt_m0 = &LFONT_M, *lt_m = &LFONT_M, *lt_l = &LFONT_L;
+#else
+static const soundplant_font_t *lt_m0 = &LFONT_B, *lt_m = &LFONT_B, *lt_l = &LFONT_B;
+#endif
 static void soundplant_large_load(void)
 {
-    uint32_t n, i, cnt;
+    uint32_t n, i, cnt, take;
     const uint8_t *p = res_section(RES_TAG('L', 'F', 'T', '1'), &n);
     lt_ok = 0;
     if (!p || n < 4u || (cnt = lt_rd16(p)) < 3u || n < 4u + 4u * cnt)
         return;
-    for (i = 0; i < 3; i++) {
+    take = cnt >= 5u ? 5u : cnt >= 4u ? 4u : 3u;
+    for (i = 0; i < take; i++) {
         uint32_t o = res_rd32(p + 4 + 4 * i);
         const uint8_t *f = p + o;
         soundplant_font_t *t = &lt_face[i];
@@ -733,9 +740,13 @@ static void soundplant_large_load(void)
         if (t->last < t->first || o + res_rd32(f + 20) > n)
             return;
     }
+    if (take >= 4u)
+        lt_l = &lt_face[3];
+    if (take >= 5u)
+        lt_m0 = &lt_face[4];
+    lt_m = lt_on ? lt_l : lt_m0;
     lt_ok = 1;
 }
-static const soundplant_font_t *lt_xs = &LFONT_XS, *lt_s = &LFONT_S, *lt_b = &LFONT_B, *lt_m = &LFONT_M;
 static int soundplant_type(int large)                      /* -> large type on (the faces there) */
 {
     if (large && !lt_ok)                             /* (written since the start: the installer after an update) */
@@ -744,17 +755,20 @@ static int soundplant_type(int large)                      /* -> large type on (
     lt_xs = lt_on ? &lt_face[0] : &LFONT_XS;
     lt_s = lt_on ? &lt_face[1] : &LFONT_S;
     lt_b = lt_on ? &lt_face[2] : &LFONT_B;
-    lt_m = lt_on ? &LFONT_L : &LFONT_M;
+    lt_m = lt_on ? lt_l : lt_m0;
     return lt_on;
 }
 
 /* from here on, the app draws with these */
 #define felucca_font_t soundplant_font_t
+#ifndef PLAT_HOST
+#define LFONT_M (*lt_m0)
+#endif
 #define FONT_XS (*lt_xs)
 #define FONT_S (*lt_s)
 #define FONT_B (*lt_b)
 #define FONT_M (*lt_m)
-#define FONT_L LFONT_L
+#define FONT_L (*lt_l)
 #define FONT_HINT LFONT_XS                           /* (the hints: small in large type too) */
 #define cv_begin soundplant_begin
 #define cv_line soundplant_line

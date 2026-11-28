@@ -32,7 +32,7 @@ knob 1 d2.volume 72
 knob 1 d2.send2 34
 knob 1 level 100
 # T2 rayon dx bass: ducked by the kick
-preset 2 dx_bass rayon
+preset 2 fm_donk flora
 param 2 oct 2
 knob 2 brain no
 knob 2 cut 82
@@ -41,7 +41,7 @@ knob 2 lspeed track_1
 knob 2 lamt 46
 knob 2 level 102
 # T3 bellows gospel: the chords, stabbed on the offbeats in the drops
-preset 3 gospel bellows
+preset 3 organ flora
 param 3 oct 2
 knob 3 brain no
 knob 3 level 74
@@ -49,7 +49,7 @@ knob 3 pan 56
 knob 3 send1 14
 knob 3 send2 26
 # T4 rayon keys: the electric piano that carries the call, in the echo and the room
-preset 4 rayon rayon
+preset 4 fm_lead flora
 param 4 oct 2
 knob 4 brain no
 knob 4 d 64
@@ -58,7 +58,7 @@ knob 4 pan 58
 knob 4 send1 30
 knob 4 send2 24
 # T5 cane koto through the arp player: sixteenth plucks that bounce up two octaves, wide
-preset 5 koto cane
+preset 5 nylon flora
 param 5 oct 2
 knob 5 brain no
 knob 5 player arp
@@ -72,7 +72,7 @@ knob 5 pan 84
 knob 5 send1 40
 knob 5 send2 30
 # T6 voile whisper pad: the texture, a breath held under everything, pumped by the kick
-preset 6 whisper_pad voile
+preset 6 warm_pad flora
 param 6 oct 2
 knob 6 brain no
 knob 6 ltype pump
@@ -82,7 +82,7 @@ knob 6 level 60
 knob 6 pan 72
 knob 6 send2 54
 # T7 rayon glass bell: ear candy in the hall
-preset 7 glass_bell rayon
+preset 7 fm_bell flora
 param 7 oct 2
 knob 7 brain no
 knob 7 level 70
@@ -90,7 +90,7 @@ knob 7 pan 38
 knob 7 send1 30
 knob 7 send2 56
 # T8 voile vocal chop: the ah-oh
-preset 8 vocal_chop voile
+preset 8 strings flora
 param 8 oct 2
 knob 8 brain no
 knob 8 level 78

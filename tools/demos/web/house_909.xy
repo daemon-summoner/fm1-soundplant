@@ -53,7 +53,7 @@ knob 1 d7.k4 100
 knob 1 d7.volume 64
 knob 1 level 94
 # T2 a knit finger bass: round, ducked by the kick
-preset 2 finger_bass knit
+preset 2 sub flora
 param 2 oct 2
 knob 2 brain 2
 knob 2 cut 66
@@ -62,7 +62,7 @@ knob 2 lspeed track_1
 knob 2 lamt 46
 knob 2 level 106
 # T3 sample piano, the chords: dyads under the tune in the riff, the left hand in the break
-preset 3 piano sample
+preset 3 epiano flora
 param 3 oct 2
 knob 3 brain 2
 knob 3 level 90
@@ -70,7 +70,7 @@ knob 3 pan 54
 knob 3 send1 12
 knob 3 send2 24
 # T4 sample piano, the tune: bright, a little wider, in the echo and the room
-preset 4 piano sample
+preset 4 epiano flora
 param 4 oct 2
 knob 4 brain 2
 knob 4 level 96
@@ -78,7 +78,7 @@ knob 4 pan 74
 knob 4 send1 22
 knob 4 send2 26
 # T5 voile soprano as a chop: short sung syllables, the vowel moved by locks
-preset 5 soprano voile
+preset 5 choir flora
 param 5 oct 2
 knob 5 brain 2
 knob 5 a 0
@@ -91,7 +91,7 @@ knob 5 pan 36
 knob 5 send1 44
 knob 5 send2 34
 # T6 knit ribbon: one held voice under everything, pumped by the kick, its filter opened by locks
-preset 6 ribbon knit
+preset 6 supersaw flora
 param 6 oct 2
 knob 6 brain 2
 knob 6 ltype pump
@@ -101,7 +101,7 @@ knob 6 level 68
 knob 6 pan 66
 knob 6 send2 48
 # T7 rayon glass bell: ear candy in the hall
-preset 7 glass_bell rayon
+preset 7 fm_bell flora
 param 7 oct 2
 knob 7 brain 2
 knob 7 level 72
