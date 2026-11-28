@@ -4,6 +4,11 @@
 ROLES = ["bass", "lead", "pad", "keys", "pluck", "bell", "stab", "strings", "brass", "voice", "chord", "fx", "drum",
          "loop"]                                      # synth.h RL_*, in order
 ENGINES = ["flora", "kit", "midi"]                    # synth.h EG_*, in order
+KNOBS = {                                             # synth.c EG_KNOB, in order (TP_E1..TP_E4)
+    "flora": ["source", "wave", "detune", "voices"],
+    "kit": ["-", "-", "-", "-"],
+    "midi": ["cc", "cc", "cc", "cc"],
+}
 SOURCES = ["analog", "wavetable", "fm", "chord", "modal", "sample"]   # synth.h FL_*
 G2MODES = ["off", "analog", "sub", "noise", "x-mod"]  # synth.h FG2_*
 ENVDSTS = ["timbre", "pitch", "shape", "gen 2"]       # synth.h FMD_*

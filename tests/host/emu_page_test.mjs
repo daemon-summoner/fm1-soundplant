@@ -56,7 +56,7 @@ check(idle.every((m, i) => typeof m.at === "number" && (i === 0 || m.at > idle[i
   "each snapshot has the page's clock and the size the page decodes, in time order");
 let snap = decodeSnapshot(idle.at(-1).garden);
 check(!snap.playing && snap.trk.every((k) => k.hits === 0 && k.maskLo === 0 && k.maskHi === 0), "a new project that stands still: nothing plays, no track has steps or hits");
-check(snap.trk.length === 8 && snap.tempo === 120 && snap.trk[0].engine === 8, `eight tracks, 120 bpm, track 1 a drumline (engine ${snap.trk[0].engine})`);
+check(snap.trk.length === 8 && snap.tempo === 120 && snap.trk[0].engine === 1, `eight tracks, 120 bpm, track 1 a drumline (engine ${snap.trk[0].engine})`);
 
 tap("buttons", BTN.SEQ);
 tap("keys", 1 << 0);
@@ -110,7 +110,7 @@ emu.run(300);
 snap = look();
 check(ok.restored === 0 && snap.tempo === techno.bpm && snap.trk.filter((k) => k.maskLo | k.maskHi).length === patTracks,
   `the techno demo restored: ${snap.tempo} bpm, ${snap.trk.filter((k) => k.maskLo | k.maskHi).length} tracks with steps (its script has ${patTracks})`);
-check(snap.trk.slice(0, 6).map((k) => k.engine).join() === "8,10,3,1,2,5", `its engines: drumline, acid, bellows, rayon, jacquard, voile (${snap.trk.map((k) => k.engine)})`);
+check(snap.trk.slice(0, 6).map((k) => k.engine).join() === "1,0,0,0,0,0", `its engines: kit + five flora tracks (${snap.trk.map((k) => k.engine)})`);
 check(seedFromSnapshot(snap) !== fresh, "the garden's seed has changed: the demo grows its own garden");
 
 // the picker's "Load and play": SEQ, HOME and one SELECT step lead to the Song page from any page, then PLAY plays the song
@@ -216,17 +216,18 @@ check(got.length === presets.count && mismatch.length === 0 && !got.every((n, i)
 
 // a preset goes on the track asked for, becomes the selected one, and leaves the other tracks alone
 snap = look();
-const before = snap.trk.map((k) => k.engine), hitsBefore = snap.trk.map((k) => k.hits);
-const bell = presets.presets.find((p) => engineId(p.engine) !== before[2] && p.engine === "rayon") || presets.presets.find((p) => engineId(p.engine) !== before[2]);
+const before = snap.trk.map((k) => k.engine);
+const beforeT3 = (await lab.track(2)).name;
+const bell = presets.presets.find((p) => p.role === "bell" && p.name !== beforeT3) || presets.presets.find((p) => p.name !== beforeT3);
 let st = await lab.apply(2, bell.index);
 snap = look();
-check(st.track === 2 && st.name === bell.name && snap.trk[2].engine === engineId(bell.engine) && snap.trk[2].engine !== before[2]
+check(st.track === 2 && st.name === bell.name && st.name !== beforeT3 && snap.trk[2].engine === engineId(bell.engine)
   && snap.trk.every((k, i) => i === 2 || k.engine === before[i]),
-  `${bell.name} (${bell.engine}) on T3: its engine ${before[2]} -> ${snap.trk[2].engine}, the other seven tracks' engines the same`);
+  `${bell.name} (${bell.engine}) on T3: "${beforeT3}" -> "${st.name}", the other seven tracks' engines the same`);
 check(st.knobs.length === 4 && st.knobs.every((k) => k.label && k.value) && st.knobs[0].label === presets.groups.find((g) => g.engine === bell.engine).knobs[0],
   `the firmware's knob labels are read back: ${labJs.knobText(st)}`);
 
-// the audition: the page's player on the real keys, one preset of each engine; the sound comes from the keys, and from the
+// the audition: the page's player on the real keys, across diverse preset roles; the sound comes from the keys, and from the
 // selected track alone
 const held = {}, mask = { btn: 0, key: 0 };
 const send = (kind) => emu.send({ type: kind === "btn" ? "buttons" : "keys", mask: mask[kind] >>> 0 });
@@ -238,9 +239,11 @@ const play = labJs.player({
   edit: PANEL_BTN.EDIT,
   white: PANEL_WHITE_K,
 });
+const audition = ["bass", "keys", "lead", "bell"]
+  .map((role) => presets.presets.find((q) => q.role === role))
+  .filter(Boolean);
 const loud = [];
-for (const g of presets.groups) {
-  const p = presets.presets.find((q) => q.engine === g.engine);
+for (const p of audition) {
   await lab.apply(2, p.index);
   emu.run(2500);
   const quiet = emu.run(300);
@@ -250,11 +253,11 @@ for (const g of presets.groups) {
   await play();
   snap = look();
   const gained = snap.trk.map((k, i) => k.hits - hits[i]);
-  loud.push({ engine: g.engine, name: p.name, quiet, peak, own: gained[2], others: gained.filter((n, i) => i !== 2).reduce((a, b) => a + b, 0) });
+  loud.push({ role: p.role, name: p.name, quiet, peak, own: gained[2], others: gained.filter((n, i) => i !== 2).reduce((a, b) => a + b, 0) });
 }
 const heard = loud.filter((l) => l.peak > 0.02 && l.peak > 10 * l.quiet && l.own >= 3 && l.others === 0);
-check(heard.length >= 3 && new Set(heard.map((l) => l.engine)).size === heard.length,
-  `the audition is heard on ${heard.length} of ${loud.length} engines (${loud.map((l) => `${l.engine} ${l.peak.toFixed(2)}`).join(", ")}), each phrase played its three notes on T3 and no other track`);
+check(heard.length >= 3 && new Set(heard.map((l) => l.name)).size === heard.length,
+  `the audition is heard on ${heard.length} of ${loud.length} presets (${loud.map((l) => `${l.name} ${l.peak.toFixed(2)}`).join(", ")}), each phrase played its three notes on T3 and no other track`);
 check(loud.every((l) => l.quiet < 0.005), `with no key down a preset is silent (loudest ${Math.max(...loud.map((l) => l.quiet)).toFixed(4)} before the phrase)`);
 
 // a request that is wrong is refused in words the page shows, and nothing changes
@@ -300,7 +303,7 @@ check(states.length === 0, "not watched: no state is posted");
 
 // HOME held and REC undoes a preset, as the page says
 const keep = await lab.info();
-const other = presets.presets.find((p) => p.name !== keep.name && p.engine !== presets.engines[keep.engine]);
+const other = presets.presets.find((p) => p.name !== keep.name);
 await lab.apply(keep.track, other.index);
 for (const m of [1 << PANEL_BTN.HOME, (1 << PANEL_BTN.HOME) | (1 << PANEL_BTN.REC), 1 << PANEL_BTN.HOME, 0]) {
   emu.send({ type: "buttons", mask: m });
@@ -311,13 +314,13 @@ check(undone.name === keep.name && undone.engine === keep.engine, `HOME held and
 
 // the name read back: preset and engine, the engine once for a sound named for it, a sound of the user's own by its name
 const asked = (name, engine) => labJs.titleOf(presets, { track: 2, engine: engineId(engine), name, knobs: [] });
-check(asked("soft lead", "knit") === "T3: soft lead, knit" && asked("kit", "kit") === "T3: kit" && asked("my pad", "rayon") === "T3: my pad, rayon"
-  && asked("", "acid") === "T3: no name, acid" && asked("knit", "rayon") === "T3: knit, rayon",
+check(asked("acid 303", "flora") === "T3: acid 303, flora" && asked("kit", "kit") === "T3: kit" && asked("my pad", "flora") === "T3: my pad, flora"
+  && asked("", "flora") === "T3: no name, flora" && asked("flora", "flora") === "T3: flora",
   "the lab's title: preset and engine, a name that is the engine's said once, a name of the user's own kept, none worded");
 
 // the filter
 const byWord = (w) => presets.presets.filter((p) => labJs.matches(p, w)).length;
-check(byWord("") === presets.count && byWord("rayon") === presets.presets.filter((p) => p.engine === "rayon").length && byWord("GLASS bell") >= 1
-  && byWord("glass") > byWord("glass rayon") && byWord("zzzz") === 0,
-  `the filter: all ${byWord("")} for no words, ${byWord("rayon")} for an engine, "glass" ${byWord("glass")} and "glass rayon" ${byWord("glass rayon")}, none for nonsense`);
+check(byWord("") === presets.count && byWord("flora") === presets.presets.filter((p) => p.engine === "flora").length && byWord("FM bell") >= 1
+  && byWord("bell") > byWord("fm bell") && byWord("zzzz") === 0,
+  `the filter: all ${byWord("")} for no words, ${byWord("flora")} for an engine, "bell" ${byWord("bell")} and "fm bell" ${byWord("fm bell")}, none for nonsense`);
 done();

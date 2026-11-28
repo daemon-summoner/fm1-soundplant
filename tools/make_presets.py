@@ -19,20 +19,9 @@ ROOT = Path(__file__).resolve().parents[1]
 TABLE = ROOT / "app" / "build" / "gen" / "presets.h"
 # one line for each engine that has presets (docs/MANUAL.md has the engines' sections)
 BLURB = {
-    "knit": "Subtractive voice with a unison stack: basses, brass, strings, stabs and pads.",
-    "rayon": "Two-operator FM in the DX style: e-pianos, bells, mallets and basses.",
-    "jacquard": "Wavetables: nine tables, scanned, bent and wobbled.",
-    "bellows": "A drawbar organ with a rotating speaker.",
-    "cane": "Physical models: plucked and bowed strings, reeds, flutes, bells and drums.",
-    "voile": "Voices: vosim, vowels, a choir and a whisper.",
-    "sample": "Plays a sample from the bank at the pitch of the note: piano, bass, strings, brass, flute, hits.",
-    "slice": "Cuts a loop into slices and plays one slice per note: the four breaks.",
-    "acid": "A bass line machine after the TB-303.",
-    "tulle": "Plays a sample as a cloud of grains: pads, drones, frozen moments and smeared textures.",
-    "lace": "A resonator of twelve tuned modes: mallets, bells, singing bowls, plucked and bowed strings, glass and gongs.",
-    "tartan": "Chordism as an engine: each key plays a four-voice chord, for stabs, pads and keys.",
+    "flora": "Unified dual-generator synth across 6 worlds: analog/303, wavetable, 2-OP FM, 4-voice chord, 6-material modal, and sample/slice/grain.",
 }
-MODE_NOTE = {"poly": "", "mono": " (mono)", "legato": " (legato)"}
+MODE_NOTE = {"poly": "", "mono": " (mono)", "legato": " (legato)", "retrig": " (retrig)"}
 
 
 def compiled_table():
