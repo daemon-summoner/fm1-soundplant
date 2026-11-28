@@ -5013,8 +5013,8 @@ void seq_gen_cmd(seq_t *s, int trk, int cmd)
     }
 }
 
-/* Bake (Freeze) a track's active generative groove + timbre locks into an editable pattern & MOD/lock lanes. */
-int seq_gen_bake(seq_t *s, int trk, int pat)
+/* Bake (Freeze) a track's active generative groove + timbre locks into an editable pattern & lock lanes. */
+int seq_gen_bake_pat(seq_t *s, int trk, int pat, int bar_off, int turn_off)
 {
     if (trk < 0 || trk >= NTRK || pat < 0 || pat >= NPATT)
         return 0;
@@ -5054,7 +5054,7 @@ int seq_gen_bake(seq_t *s, int trk, int pat)
         st->nudge = 0;
         st->comp = st->cval = st->cond = st->comp2 = st->cval2 = 0;
 
-        gen_eval_step(s, trk, step, step >> 4, 0, &out);
+        gen_eval_step(s, trk, step, (step >> 4) + bar_off, 0, &out);
         if (is_drum(s, trk)) {
             if (out.kit_m) {
                 kit_set(st, out.kit_m);
@@ -5090,8 +5090,357 @@ int seq_gen_bake(seq_t *s, int trk, int pat)
     }
     s->gen[trk].last_note = saved_last;
     s->gen[trk].last_tval = saved_tval;
-    g->mode = GEN_OFF;
+    if (turn_off)
+        g->mode = GEN_OFF;
     return 1;
+}
+
+int seq_gen_bake(seq_t *s, int trk, int pat)
+{
+    return seq_gen_bake_pat(s, trk, pat, 0, 1);
+}
+
+/* Style-aware whole-scene generative composer. Configures Flora personalities, generative engines, Timbre Gen,
+ * chord progression, and an intentional subset of active vs resting tracks so every roll grooves cleanly. */
+int seq_gen_style_seed(seq_t *s, int style, uint32_t seed, uint8_t flora_types[NTRK], uint16_t *mute_out)
+{
+    /* Flora personality IDs matching FL_TYPE_N in pages.c:
+     * 0=analog, 1=acid 303, 2=wtable, 3=fm 2-op, 4=chord, 5=modal, 6=sample, 7=slice 8, 8=grain */
+    static const uint8_t PROGS[NGEN_STYLE][2] = {
+        {HP_POP, HP_DORIAN},     /* any */
+        {HP_DORIAN, HP_POP},     /* house */
+        {HP_ACID, HP_MINOR},     /* techno */
+        {HP_ACID, HP_DORIAN},    /* acid */
+        {HP_AMBIENT, HP_LYDIAN}, /* ambient */
+        {HP_MINOR, HP_NEOSOUL},  /* dnb */
+        {HP_MINOR, HP_POP},      /* synthwave */
+        {HP_NEOSOUL, HP_JAZZ},   /* lofi */
+        {HP_LYDIAN, HP_MINOR},   /* idm */
+    };
+    static const uint8_t FTYPES[NGEN_STYLE][NTRK] = {
+        {0xFF, 0, 4, 2, 3, 5, 8, 1}, /* any (overridden below) */
+        {0xFF, 0, 4, 3, 2, 5, 0, 4}, /* house: analog bass, chord stab, fm pluck, wt lead, modal perc */
+        {0xFF, 1, 3, 5, 2, 1, 0, 8}, /* techno: 303 bass, fm industrial, modal metallic, wt drone, 303 counter */
+        {0xFF, 1, 1, 4, 3, 2, 0, 5}, /* acid: dual 303s, warehouse chord, fm zap, wt top */
+        {0xFF, 5, 4, 2, 8, 3, 5, 0}, /* ambient: modal arp, wide chord pad, wt wash, grain cloud, fm chime */
+        {0xFF, 0, 2, 4, 5, 3, 8, 1}, /* dnb: sub analog, wt reese, liquid chord, modal bell, fm stab */
+        {0xFF, 0, 4, 0, 3, 2, 5, 4}, /* synthwave: analog bass, chord pad, analog arp, fm lead, wt shimmer */
+        {0xFF, 0, 3, 5, 8, 4, 2, 0}, /* lofi: warm sub, fm rhodes, modal kalimba, grain texture, chord */
+        {0xFF, 3, 5, 2, 8, 1, 4, 3}, /* idm: fm spiky bass, modal cascade, wt morph, grain stutter, 303 */
+    };
+    if (!s || !s->P)
+        return 0;
+    uint32_t r = st_hash(seed ^ 0x5EED1234u);
+    int st = (style > GST_ANY && style < NGEN_STYLE) ? style : (1 + (int)gen_mod(r, (uint32_t)(NGEN_STYLE - 1)));
+    uint16_t active_mask = 0u;
+    int nactive = 0;
+
+    s->P->gen.style = (uint8_t)(style < NGEN_STYLE ? style : GST_ANY);
+    s->P->gen.prog = PROGS[st][(r >> 4) & 1u];
+    s->P->gen.prog_rate = (uint8_t)(st == GST_AMBIENT ? 2 : 1); /* 4 bars ambient, 2 bars rhythmic */
+    s->P->gen.energy = (uint8_t)(st == GST_AMBIENT ? 44 : st == GST_LOFI ? 52 : st == GST_TECHNO || st == GST_DNB ? 76 : 66);
+    s->P->gen.evolve = (uint8_t)(st == GST_IDM ? 86 : st == GST_AMBIENT ? 72 : 64);
+    s->P->gen.bloom = (uint8_t)(st == GST_AMBIENT ? 42 : 0);
+
+    for (int t = 0; t < NTRK; t++) {
+        gen_trk_t *g = &s->P->gen.trk[t];
+        uint32_t rt = st_hash(r ^ (uint32_t)(t + 1) * 0x9E3779B9u);
+        uint8_t ftype = FTYPES[st][t];
+        if (flora_types)
+            flora_types[t] = is_drum(s, t) ? 0xFF : ftype;
+        if (t >= 6) {
+            /* Keep tracks 7-8 cleanly resting unless user brings them in */
+            g->mode = GEN_OFF;
+            continue;
+        }
+        /* Choose active subset: T1 (drums, except ambient sometimes rests), T2-T4 core, T5-T6 selectively active */
+        int on = (t == 0 && st != GST_AMBIENT) || (t >= 1 && t <= 3) || (t == 4 && ((rt & 3u) != 0u)) || (t == 5 && ((rt & 3u) == 0u));
+        if (st == GST_AMBIENT && t == 0)
+            on = (rt & 3u) == 0u;
+        if (!on) {
+            /* Still configure a ready-to-unmute generative role on resting tracks so unmuting them brings instant music! */
+            gen_trk_defaults(g, t, (rt & 1u) ? GEN_CONTOUR : GEN_EUCLID);
+            g->seed = (uint8_t)(1u + gen_mod(rt >> 8, 126u));
+            g->timbre = GT_CUT;
+            g->tamt = 48;
+            continue;
+        }
+        active_mask |= (uint16_t)(1u << t);
+        nactive++;
+
+        if (t == 0) { /* Track 1: Drums / Rhythm foundation */
+            if (st == GST_TECHNO || st == GST_IDM) {
+                gen_trk_defaults(g, t, GEN_EUCLID);
+                g->p1 = (uint8_t)(st == GST_IDM ? (5 + gen_mod(rt, 5u)) : 4);
+                g->p2 = (uint8_t)(st == GST_IDM ? (11 + gen_mod(rt >> 4, 6u)) : 16);
+                g->p3 = (uint8_t)gen_mod(rt >> 8, g->p2);
+                g->p4 = (uint8_t)(st == GST_IDM ? 1 : 0);
+            } else {
+                gen_trk_defaults(g, t, GEN_SEED);
+                g->p1 = GR_KICK;
+                g->p2 = (uint8_t)(st == GST_LOFI ? 48 : st == GST_DNB ? 78 : 66);
+                g->p3 = (uint8_t)((rt >> 4) & 3u);
+            }
+            g->timbre = st == GST_IDM ? GT_DECAY : GT_OFF;
+            g->tamt = (uint8_t)(st == GST_IDM ? 56 : 0);
+        } else if (t == 1) { /* Track 2: Bass / Acid / Sub anchor */
+            if (st == GST_ACID || st == GST_TECHNO) {
+                gen_trk_defaults(g, t, GEN_TURING);
+                g->p1 = (uint8_t)(st == GST_ACID ? 16 : 8);
+                g->p2 = (uint8_t)(64 + (st == GST_ACID ? 8 : 4)); /* subtle gentle mutation */
+                g->p3 = 1;
+                g->p4 = 85;
+                g->timbre = GT_CUT;
+                g->tamt = 88;
+                g->trate = GM_ACCENT;
+            } else if (st == GST_AMBIENT) {
+                gen_trk_defaults(g, t, GEN_CONTOUR);
+                g->p1 = GC_ARCH;
+                g->p2 = 42;
+                g->p3 = 95;
+                g->timbre = GT_PAN;
+                g->tamt = 64;
+                g->trate = GM_SMOOTH;
+            } else {
+                gen_trk_defaults(g, t, GEN_SEED);
+                g->p1 = GR_BASS;
+                g->p2 = (uint8_t)(st == GST_SYNTHWAVE ? 76 : st == GST_LOFI ? 50 : 64);
+                g->p3 = GP_AAAB;
+                g->timbre = GT_CUT;
+                g->tamt = 52;
+                g->trate = GM_SMOOTH;
+            }
+            g->oct = (uint8_t)(st == GST_AMBIENT ? 2 : 1);
+        } else if (t == 2) { /* Track 3: Harmony / Chords / Counter-Acid / Modal */
+            if (st == GST_ACID) {
+                gen_trk_defaults(g, t, GEN_CONTOUR);
+                g->p1 = GC_PEND;
+                g->p2 = 62;
+                g->p3 = 82;
+                g->timbre = GT_SHAPER;
+                g->tamt = 74;
+            } else if (st == GST_IDM) {
+                gen_trk_defaults(g, t, GEN_TURING);
+                g->p1 = (uint8_t)(7 + gen_mod(rt, 5u));
+                g->p2 = 76;
+                g->p3 = 2;
+                g->p4 = 70;
+                g->timbre = GT_ALL;
+                g->tamt = 72;
+            } else {
+                gen_trk_defaults(g, t, GEN_SEED);
+                g->p1 = (st == GST_AMBIENT || st == GST_SYNTHWAVE) ? GR_PAD : GR_CHORD;
+                g->p2 = (uint8_t)(st == GST_AMBIENT ? 40 : 54);
+                g->p3 = GP_ABAC;
+                g->timbre = GT_CUT;
+                g->tamt = 58;
+                g->trate = GM_SMOOTH;
+            }
+            g->oct = 2;
+        } else if (t == 3) { /* Track 4: Lead / Arp / Pluck / Euclid counter */
+            int pick = (int)gen_mod(rt, 3u);
+            if (st == GST_SYNTHWAVE) {
+                gen_trk_defaults(g, t, GEN_SEED);
+                g->p1 = GR_ARP;
+                g->p2 = 74;
+                g->p3 = GP_AAAB;
+                g->timbre = GT_CUT;
+                g->tamt = 62;
+            } else if (st == GST_TECHNO || st == GST_AMBIENT || pick == 0) {
+                gen_trk_defaults(g, t, GEN_EUCLID);
+                g->p1 = (uint8_t)(st == GST_AMBIENT ? 3 : 5 + gen_mod(rt >> 4, 4u));
+                g->p2 = (uint8_t)(st == GST_AMBIENT ? 16 : 12 + gen_mod(rt >> 8, 5u));
+                g->p3 = (uint8_t)gen_mod(rt >> 12, g->p2);
+                g->p4 = 1;
+                g->timbre = GT_TIMBRE;
+                g->tamt = 66;
+            } else {
+                gen_trk_defaults(g, t, GEN_CONTOUR);
+                g->p1 = (uint8_t)gen_mod(rt >> 4, NGEN_CONTOUR);
+                g->p2 = 56;
+                g->p3 = 84;
+                g->p4 = 48;
+                g->timbre = GT_CUT;
+                g->tamt = 60;
+            }
+            g->oct = (uint8_t)(st == GST_LOFI ? 2 : 3);
+        } else { /* Track 5-6: Texture / Top-line / Grain / Sparkle */
+            gen_trk_defaults(g, t, (rt & 1u) ? GEN_TURING : GEN_CONTOUR);
+            if (g->mode == GEN_TURING) {
+                g->p1 = (uint8_t)(6 + gen_mod(rt >> 4, 7u));
+                g->p2 = 70;
+                g->p3 = 2;
+                g->p4 = 85;
+            } else {
+                g->p1 = (uint8_t)gen_mod(rt >> 4, NGEN_CONTOUR);
+                g->p2 = 44;
+                g->p3 = 90;
+            }
+            g->timbre = GT_PAN;
+            g->tamt = 64;
+            g->trate = GM_SMOOTH;
+            g->oct = 3;
+        }
+        g->seed = (uint8_t)(1u + gen_mod(rt >> 16, 126u));
+        g->accent = (uint8_t)(48 + gen_mod(rt >> 24, 52u));
+        seq_gen_cmd(s, t, GCMD_REINIT);
+        seq_gen_cmd(s, t, GCMD_ANCHOR);
+    }
+
+    if (mute_out) {
+        /* Unmute only the selected active subset on tracks 0..7; preserve aux tracks */
+        uint16_t m = s->mute & ~0xFFu;
+        for (int t = 0; t < NTRK; t++)
+            if (!((active_mask >> t) & 1u))
+                m |= (uint16_t)(1u << t);
+        *mute_out = m;
+    }
+    return nactive;
+}
+
+/* Generate a complete 4-scene evolving arrangement (S1 Intro -> S2 Groove -> S3 Break -> S4 Peak)
+ * baked cleanly into patterns P1..P3 and wired into Song Mode! */
+int seq_gen_grow_song(seq_t *s, int style, uint32_t seed, uint8_t flora_types[NTRK])
+{
+    uint16_t core_mute = 0u;
+    int n = seq_gen_style_seed(s, style, seed, flora_types, &core_mute);
+    if (!n)
+        return 0;
+
+    /* Bake 3 progressive pattern variations (P1 sparse/intro, P2 core groove, P3 energetic peak) */
+    uint8_t base_energy = s->P->gen.energy;
+    for (int p = 0; p < 3; p++) {
+        s->P->gen.energy = (uint8_t)gen_clampi((int)base_energy + (p == 0 ? -16 : p == 2 ? 18 : 0), 18, 120);
+        for (int t = 0; t < NTRK; t++) {
+            if (s->P->gen.trk[t].mode != GEN_OFF)
+                seq_gen_bake_pat(s, t, p, p, 0);
+        }
+    }
+    s->P->gen.energy = base_energy;
+    for (int t = 0; t < NTRK; t++)
+        s->P->gen.trk[t].mode = GEN_OFF;
+
+    /* Build 4 contrasting scenes: S1 Intro, S2 Groove, S3 Break, S4 Peak */
+    uint16_t intro_m = (uint16_t)(core_mute | 0xF8u); /* keep first 2-3 foundation tracks */
+    if ((core_mute & 1u) == 0u)
+        intro_m = (uint16_t)(core_mute | 0xFCu);      /* drums + bass intro */
+    else
+        intro_m = (uint16_t)(core_mute | 0xF1u);      /* ambient: pad/modal intro */
+    uint16_t break_m = (uint16_t)(core_mute | 0x03u); /* mute drums & bass for breakdown */
+    if ((break_m & 0xFFu) == 0xFFu)
+        break_m &= ~(1u << 2);
+    uint16_t peak_m = (uint16_t)(core_mute & ~((uint16_t)0x1Fu)); /* unlock tracks 1..5 on peak */
+
+    static const uint8_t SC_PAT[4] = {0, 1, 0, 2};    /* P1, P2, P1, P3 */
+    static const uint8_t SC_REP[4] = {2, 4, 2, 4};    /* bars per section */
+    uint16_t sc_mutes[4] = {intro_m, core_mute, break_m, peak_m};
+    for (int sc = 0; sc < 4; sc++) {
+        scene_t *sn = &s->P->scene[sc];
+        sn->used = 1;
+        sn->mute = sc_mutes[sc];
+        for (int t = 0; t < NSEQT; t++)
+            sn->pat[t] = t < NTRK ? SC_PAT[sc] : 0;
+        for (int k = 0; k < NKITM; k++)
+            sn->kmute[k] = 0;
+    }
+    /* Wire Song Mode: S1(2) -> S2(4) -> S3(2) -> S4(4) */
+    s->P->song.len = 4;
+    s->P->song.loop = 1;
+    for (int i = 0; i < 4; i++) {
+        s->P->song.slot[i].scene = (uint8_t)i;
+        s->P->song.slot[i].rep = SC_REP[i];
+    }
+    return 4;
+}
+
+/* ------------------------------------------- 8-slot rolling Gen History --- */
+void seq_gen_hist_init(gen_hist_t *h)
+{
+    if (!h)
+        return;
+    for (uint32_t i = 0; i < sizeof *h; i++)
+        ((uint8_t *)h)[i] = 0;
+}
+
+void seq_gen_hist_push(gen_hist_t *h, const seq_t *s, const uint8_t flora_types[NTRK], uint16_t mute)
+{
+    if (!h || !s || !s->P)
+        return;
+    /* Skip identical consecutive snapshot */
+    if (h->count > 0) {
+        uint8_t prev_ix = (uint8_t)((h->head + NGEN_HIST - 1u) % NGEN_HIST);
+        const gen_hist_slot_t *pr = &h->slot[prev_ix];
+        int same = pr->valid && pr->mute == mute;
+        for (uint32_t i = 0; same && i < sizeof(gen_store_t); i++)
+            if (((const uint8_t *)&pr->gen)[i] != ((const uint8_t *)&s->P->gen)[i])
+                same = 0;
+        for (int t = 0; same && t < NTRK; t++) {
+            if (pr->sr_gate[t] != s->gen[t].sr_gate)
+                same = 0;
+            for (int k = 0; same && k < 16; k++)
+                if (pr->sr_pitch[t][k] != s->gen[t].sr_pitch[k])
+                    same = 0;
+        }
+        if (same)
+            return;
+    }
+    gen_hist_slot_t *sl = &h->slot[h->head];
+    sl->gen = s->P->gen;
+    sl->mute = mute;
+    for (int t = 0; t < NTRK; t++) {
+        sl->sr_gate[t] = s->gen[t].sr_gate;
+        for (int k = 0; k < 16; k++)
+            sl->sr_pitch[t][k] = s->gen[t].sr_pitch[k];
+        sl->flora_type[t] = flora_types ? flora_types[t] : 0xFF;
+    }
+    sl->valid = 1;
+    h->head = (uint8_t)((h->head + 1u) % NGEN_HIST);
+    if (h->count < NGEN_HIST)
+        h->count++;
+    h->cursor = (uint8_t)(h->count - 1u);
+}
+
+int seq_gen_hist_restore(gen_hist_t *h, seq_t *s, int pos, uint8_t flora_out[NTRK], uint16_t *mute_out)
+{
+    if (!h || !s || !s->P || h->count == 0)
+        return 0;
+    if (pos < 0)
+        pos = 0;
+    if (pos >= (int)h->count)
+        pos = (int)h->count - 1;
+    uint8_t oldest = h->count < NGEN_HIST ? 0u : h->head;
+    uint8_t ix = (uint8_t)((oldest + (uint8_t)pos) % NGEN_HIST);
+    const gen_hist_slot_t *sl = &h->slot[ix];
+    if (!sl->valid)
+        return 0;
+    s->P->gen = sl->gen;
+    for (int t = 0; t < NTRK; t++) {
+        s->gen[t].sr_gate = sl->sr_gate[t];
+        for (int k = 0; k < 16; k++)
+            s->gen[t].sr_pitch[k] = sl->sr_pitch[t][k];
+        s->gen[t].inited = 1;
+        s->gen[t].inited_seed = sl->gen.trk[t].seed;
+        if (flora_out)
+            flora_out[t] = sl->flora_type[t];
+    }
+    if (mute_out)
+        *mute_out = sl->mute;
+    h->cursor = (uint8_t)pos;
+    return 1;
+}
+
+int seq_gen_hist_step(gen_hist_t *h, seq_t *s, int delta, uint8_t flora_out[NTRK], uint16_t *mute_out)
+{
+    if (!h || h->count == 0)
+        return 0;
+    int next = (int)h->cursor + delta;
+    if (next < 0)
+        next = 0;
+    if (next >= (int)h->count)
+        next = (int)h->count - 1;
+    if (next == (int)h->cursor && delta != 0)
+        return 0;
+    return seq_gen_hist_restore(h, s, next, flora_out, mute_out);
 }
 
 void seq_gen_preview(seq_t *s, int trk, int bar_i, seq_gen_prev_t *out)

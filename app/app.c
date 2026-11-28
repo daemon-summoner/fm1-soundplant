@@ -185,7 +185,7 @@ int app_sysex(const uint8_t *p, uint32_t n) { return smp_frame(p, n); }
  * before the project, so before the theme picked) */
 void app_splash(void)
 {
-    const theme_t *t = &THEMES[THEME_PRISM];
+    const theme_t *t = &THEMES[THEME_DEFAULT];
     soundplant_large_load();
     lcd_fill(0, 0, 240, 240, t->bg);
     for (pic_begin(76, 96, t->bg); pic_next(); pic_send()) {

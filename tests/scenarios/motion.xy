@@ -1,7 +1,7 @@
 # Motion: the screen moves while something glides and does nothing once it has landed; Setup's MOTION still lands
 # every move at once; the setting is the FM-1's, kept when a project loads and over a restart
 wait 300
-expect theme 3
+expect theme 4
 expect still 0
 # the autosave redraws the header when it runs, an unrelated change: off, so nothing but motion moves the screen
 tap GLO

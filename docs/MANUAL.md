@@ -1,19 +1,12 @@
 # SoundPlant manual
 
-SoundPlant turns your M-VAVE FM-1 into a pocket groovebox: eight threads of sound on a 64-step grid.
+SoundPlant turns your M-VAVE FM-1 into an OP-XY-inspired generative pocket groovebox: eight tracks of sound on a 64-step grid.
 
-Each track can play one of nine synths, a sample, a chopped-up break, a cloud of grains, a drum kit, or another
-synth over MIDI.
-Write patterns of up to 64 steps, then give any step a trick, or lock a knob to its own value there. Use the
-conductor to lead the band through a chord progression, and hold a key to throw in a momentary effect while it
-plays. Weave two patterns into a third: bar by bar, step by step, or with one's rhythm and the other's notes. Mix
-it all with two send effects (the reverb's modes include the PlayStation's own reverbs) and a master section, and
-arrange it into a song of up to thirty-two scenes.
+Every melodic track runs the unified **Flora** powerhouse synth — combining 6 sound worlds (Analog/303, Wavetable, 2-OP FM, 4-voice Chord, 6-material Modal physical modeling, and Sample/Slice/Grain), stackable Gen 2, 7 filter models, wavefolder, and 24 source-aware continuous LFO targets — alongside an 11-sound drum kit and MIDI out.
 
-SoundPlant is made for one way of working. Write a short pattern, add a few tricks and weave it with another. Let the
-conductor play a progression, and season it with throws while it plays. Then put your scenes in order.
+On top of the 64-step sequencer (step tricks, parameter locks, Weave, Throws, and Conductor), SoundPlant adds a **4-mode per-track Generative Suite** (`Seed`, `Turing`, `Euclid`, `Contour` + `Timbre Gen` + 1-press `Freeze`) and the interactive **Garden Perform Desk** (`ENERGY`, `EVOLVE`, `CHORDS`, `BLOOM`, 9 `STYLE`s, `PLANT ALL`, `PLANT STATIC`, 4-scene `GROW SONG`, and an **8-slot Rolling History Time Machine**).
 
-To see it played first, watch the [SoundPlant video](https://www.youtube.com/watch?v=d84QXnfulRE).
+SoundPlant is made for instant inspiration and deep control. Generate a full evolving scene or 4-scene song in one press, perform it live from the Garden, rewind through your last 8 generations with `PRESET` when lightning strikes, freeze your favorites into editable patterns, and polish them with locks, Weave, Throws, and dual send FX.
 
 - [Quick start](#quick-start)
 - [Cheat sheet](#cheat-sheet)
@@ -22,8 +15,9 @@ To see it played first, watch the [SoundPlant video](https://www.youtube.com/wat
 - [Recording](#recording)
 - [Sounds](#sounds)
 - [Effects](#effects)
-- [Players](#players)
+- [Players & Generative Suite](#players)
 - [Arrange, scenes and the song](#arrange-scenes-and-the-song)
+- [The Garden Perform Desk](#the-garden)
 - [The aux tracks](#the-aux-tracks)
 - [Mix and master](#mix-and-master)
 - [Saving](#saving)
@@ -595,25 +589,28 @@ LOCKS), a track's sound (or T2 to T8 after RANDOMIZE PRESETS), the master, or th
 
 ## Sounds
 
-Press **EDIT**. The Engine page shows the track's engine and a picture of it. The picture moves as you turn the
-knobs, and while the track plays it follows their motion and locks too. Below it are the four knobs, with values
-from 00 to 99. Turn **PRESETS** to step to the engine's next sound. You get its factory presets first, then any
-user presets you saved from it. The message tells you what the sound is for and where you are in the list, for
-example "PAD 3/11". The roles are bass, lead, keys, pluck, bell, stab, brass, strings, pad, voice, chord, fx, drum
-and loop, and a user preset shows "PRESET". Each engine's presets start from its plain sound and run through basses,
-leads, keys, plucks and bells to pads. Most are dry. Pads, strings, voices and bells send to the reverb, and some
-plucks and leads send to the delay. Press **SEL** for the list:
+Press **EDIT**. Every melodic track runs **Flora**, SoundPlant's unified powerhouse synth (tracks can also be set to **kit** for the 11-sound drumline or **midi** to sequence external gear). The Engine page shows a colored pill for the track's active synth personality alongside a bespoke live visual:
 
-- PRESET picks a preset by name. ENGINE changes the engine and loads its first sound.
-- SCRAMBLE gives you a random sound.
-- The list also has SAVE AS PRESET and RESET SOUND. SAVE AS PRESET keeps the sound as one of your 64 user presets,
-  U1 to U64: turn **ALGORITHM** to the slot and press **SEL**. If the slot holds a preset, SoundPlant asks first. For
-  U1 to U16 there's a shortcut: hold **SAVE** and press a white key.
-- Use COPY SOUND, then PASTE SOUND on another track, to put the same sound there, just as loading a preset would.
-  The track keeps its own level, pan, player and MIDI OUT. A synth's sound pastes onto a synth track, and a kit onto
-  a kit track. Undo takes it back.
-- FOLLOWS CONDUCTOR sets whether the track follows the conductor, and how: no, diatonic, transpose, harmony or
-  ch. deg. [Following the conductor](#following-the-conductor) shows what each one does to the same notes.
+- **Analog / Acid 303**: unison wave stack, live 303 diode-ladder resonance peak overlay, and voice-architecture strip (`poly`/`legato`/`+G2`/`+sub`/`+fold`).
+- **Wavetable**: 5-slice 3D isometric wavetable mountain with highlighted scan waveform and vertical warp cursor (supports custom Serum/Vital WAV tables).
+- **FM 2-OP**: `[ratio]` modulator → modulation-depth bridge → `[C + fb / carrier]` operator diagram with a live sculpted FM scope.
+- **Chord**: 4 ascending stereo voicing bars floating over an illuminated 2-octave mini piano keyboard.
+- **Modal**: standing-wave string/pipe curve or 6-partial inharmonic resonator spectrum (`marimba`, `glass`, `bell`, `drum`) with damping curve.
+- **Sample / Slice / Grain**: waveform view with 8/16 slice markers or animated grain-cloud droplets.
+
+Turn **SELECT** from Engine to shape **Gen 2** (analog, sub, noise, or X-Mod), **Mod & Shape** (wavefolder/shaper, env→mod, analog drift), **Mix & Tone** (Gen 1/Gen 2/Sub/Width levels & low-cut), and **Play** (voice mode, glide, bend, octave). Each track's independent **LFO** automatically maps its 4 synth targets to the active Flora source's continuous parameters (24 musical targets total).
+
+Turn **PRESETS** to step through the 169 factory presets and your 64 user slots. Press **SEL** for the list:
+
+- **PRESET** picks a preset by name.
+- **SYNTH TYPE** switches any Flora track directly between 9 synth personalities (`analog`, `acid 303`, `wtable`, `fm 2-op`, `chord`, `modal`, `sample`, `slice 8`, `grain`) while preserving its mix, sends, FX, LFO, and generative settings.
+- **ENGINE** switches between `flora`, `kit`, and `midi`.
+- **SCRAMBLE** randomizes the current sound.
+- **SAVE AS PRESET** and **RESET SOUND** store into user slots U1–U64 (shortcut for U1–U16: hold **SAVE** and press a white key).
+- **COPY SOUND / PASTE SOUND** copies a sound between tracks while keeping the target track's level, pan, player, and MIDI OUT.
+- **FOLLOWS CONDUCTOR** sets whether the track follows the conductor (`no`, `diatonic`, `transpose`, `harmony`, or `ch. deg`).
+
+<img src="img/screen-flora-303.png" width="180" alt="Flora Acid 303"> <img src="img/screen-flora-wt.png" width="180" alt="Flora Wavetable"> <img src="img/screen-flora-fm.png" width="180" alt="Flora FM 2-OP"> <img src="img/screen-flora-chord.png" width="180" alt="Flora Chord">
 
 ### Following the conductor
 
@@ -1591,40 +1588,42 @@ MORPH also goes back to 0 when you stop, press a scene's key, turn **PRESETS**, 
 page, solo a track, or when a song plays its own scenes. A project load clears it too. It is never saved. When it
 can't start, the header says why: NEEDS 2 SCENES (no other scene exists yet), PLAY FIRST, NOT IN SONG or SOLO IS ON.
 
-### The Garden
+### The Garden Perform Desk & Generative Suite
 
-Turn **SELECT** once more for the Garden, a night garden with a plant for each track, drawn in the track's color.
-Nothing here edits the song. It is something to watch while you play.
+Turn **SELECT** twice from Arrange (under **HOME**) to open the **Garden Perform Desk** — a living bioluminescent acoustic terrarium where every track grows as a synth-matched glowing plant connected by an underground mycelium root network, paired with global generative performance controls.
 
-<img src="img/screen-garden.png" width="240" alt="The Garden page: a night sky with a moon and stars, and a row of plants, one for each track, standing on the ground" title="The Garden">
+<img src="img/screen-garden.png" width="210" alt="Garden Perform Desk with bioluminescent plants, mycelium root pulses, aurora, and global macros"> <img src="img/screen-garden-history.png" width="210" alt="Garden 8-slot History Time Machine rewound to H3/4">
 
-The engine picks the plant: a flower for knit and acid, a bell for rayon and MIDI, a reed for bellows and cane, a
-fern for voile and jacquard, and a pom-pom for the sample, slice and drum tracks. The plants stand in two or three
-rows, and the far ones are smaller, dimmer and paler. Each track gets its own height and its own spot on the
-ground.
+Each track's synth personality grows its own species: dual-ring lotus (**analog**), serrated crystal agave (**acid 303**), spiral fern (**wavetable**), glass bell-orchid (**FM 2-OP**), 4-bud hydrangea (**chord**), singing segmented reed (**modal**), orbiting dandelion grain cloud (**sample/slice/grain**), and spotted drum-shroom (**kit**). Active tracks connect underground via glowing mycelium filaments that pulse with energy whenever notes trigger, while pond reflections shimmer underneath.
 
-- A hit rings the plant: its stem bends and swings back, its petals pulse with the velocity, and a hard hit sheds
-  petals and pollen. The ground ripples under it.
-- The track's pan leans the plant to that side. The head opens with the track's cutoff and glows with its level.
-- Muting a track wilts and greys its plant. Soloing a track makes it taller and brighter.
-- The aurora follows the master level. A few fireflies drift toward the brightest plant.
+**Garden Perform Desk knobs:**
+- **KNOB 1 — ENERGY**: globally scales hit density and intensity across all active generative tracks (and boosts aurora radiance).
+- **KNOB 2 — EVOLVE**: controls live mutation and drift rate (`0` freezes evolution completely, `64` neutral, `127` rapid evolution).
+- **KNOB 3 — CHORDS**: selects the Auto-Progression Conductor (`manual`, `pop`, `minor`, `dorian`, `neosoul`, `lydian`, `acid`, `ambient`, `jazz`) — the active chord appears in the top-left sky badge.
+- **KNOB 4 — BLOOM**: global live tension/release swell that opens filters, reverb/delay sends, and plant halos.
 
-The plants, the stars and the glitches grow from your patterns, so every song gets its own garden. While the song
-plays, one trait of the plants (the petals, the curl, the height or the hue) changes every four bars. It eases
-over, so the picture never pops.
+**Garden `SEL` menu — Style Generation, Grow Song & 8-Slot Time Machine:**
+- **STYLE**: pick from 9 musical styles (`any`, `house`, `techno`, `acid`, `ambient`, `dnb`, `synthwave`, `lofi`, `idm`).
+- **PLANT ALL**: instantly generates a live evolving scene in the chosen style (matching Flora synth personalities, generative modes, Timbre Gen, chord progression, and an intentional subset of active vs resting tracks).
+- **PLANT STATIC**: generates a style-aware scene and immediately bakes every active track into editable 64-step patterns (`GEN_OFF`).
+- **GROW SONG**: one press builds a complete 4-scene evolving arrangement (**S1 Intro → S2 Groove → S3 Break → S4 Peak**) across distinct pattern variations and track mutes, wired directly into looping Song Mode.
+- **FREEZE ALL**: locks all currently live generative tracks into editable patterns right now.
+- **HISTORY (`H1/8 .. H8/8`)**: SoundPlant's **8-slot Rolling History Time Machine** automatically snapshots all 8 tracks' generative seeds, exact Turing shift registers, Flora types, and mutes before every roll *and every 4 bars during live evolving playback*. Turn **PRESETS** on Garden (or scrub **HISTORY** in `SEL`) to rewind and audition past generations live without stopping playback, then hit **FREEZE ALL** to lock any keeper permanently.
+- **RE-SEED ALL**, **ANCHOR ALL**, **SNAP BACK ALL**, **CHORD RATE**, **GLITCH**, and **SKY SEED** round out the Garden menu.
 
-The knobs on the Garden:
+#### Per-track Generative Suite (`ARP` → turn `SELECT` to `Gen` / `Gen timbre`)
 
-- **KNOB 1** sets how often a glitch comes: off, soft, lively or wild. A glitch is a short distortion of the
-  picture (a tear, a fold, a color shift or a blocky blur) that starts on a beat while the song plays and eases in
-  and out over a bit under a second. Which beats get one comes from the song, so a song glitches the same way each
-  time you play it. Glitches never flash more than three times a second and never swing the brightness of the
-  whole screen much. Set it to off for none.
-- **KNOB 2** moves the seed, from 0 to 99, which gives the song a different garden. Neither knob is saved in the
-  project. Both start again when you restart the FM-1.
+<img src="img/screen-gen-contour.png" width="210" alt="Gen Contour live arch curve and chord-gravity note nodes"> <img src="img/screen-gen-timbre.png" width="210" alt="Timbre Gen 16-step bipolar automation lane">
 
-With MOTION set to still, the Garden holds still, with no glitch and no ringing, and costs nothing, as on every
-other page. **SEL** has the projects, as on Arrange.
+Every track has its own independent live generator on **Gen** (`P_GEN`) and **Gen timbre** (`P_GEN2`):
+- **Seed**: pocket-aware role generator (`kick`, `perc`, `bass`, `chords`, `arp`, `lead`, `pad`) with `AAAB` / `ABAC` / `call` / `linear` phrase grammar and instant 16-step skyline preview.
+- **Turing**: 2–16 step locked or mutating shift register with octave range and chord gravity.
+- **Euclid**: live circular polyrhythmic polygon (`hits`, `steps`, `rotate`, and bar-synced `drift`).
+- **Contour**: smooth melodic contour paths (`rise`, `fall`, `arch`, `pend`, `stab`, `call`) with chord-tone voice-leading gravity.
+- **Timbre Gen (`Gen timbre`)**: dedicated 16-step bipolar automation lane modulating `cutoff`, `decay`, `timbre`, `shaper`, `pan`, or `all` with `step` / `smooth` / `bar` / `accent` motion.
+- Turn **PRESETS** on Gen to re-seed the track (auto-saving the previous state to History), or open **SEL** for **FREEZE TO PATTERN**, **RE-SEED**, **ANCHOR SNAPSHOT**, **SNAP BACK**, **HISTORY**, **OCTAVE**, and **TIMBRE MOTION**.
+
+With MOTION set to still (`Setup → MOTION`), every animation settles cleanly and the Garden holds still with zero glitches. SoundPlant ships with the cyan-to-purple **`flora`** theme enabled by default (with `tape deck`, `blueprint`, `b/w`, and `prism` also available in `Setup → THEME`).
 
 ## The aux tracks
 

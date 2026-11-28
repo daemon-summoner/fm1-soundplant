@@ -256,6 +256,7 @@ enum { GC_RISE, GC_FALL, GC_ARCH, GC_PEND, GC_STAB, GC_CALL, NGEN_CONTOUR };
 enum { GT_OFF, GT_CUT, GT_DECAY, GT_TIMBRE, GT_SHAPER, GT_PAN, GT_ALL, NGEN_TIMBRE };
 enum { GM_STEP, GM_SMOOTH, GM_BAR, GM_ACCENT, NGEN_MOTION };
 enum { HP_MANUAL, HP_POP, HP_MINOR, HP_DORIAN, HP_NEOSOUL, HP_LYDIAN, HP_ACID, HP_AMBIENT, HP_JAZZ, NPROG };
+enum { GST_ANY, GST_HOUSE, GST_TECHNO, GST_ACID, GST_AMBIENT, GST_DNB, GST_SYNTHWAVE, GST_LOFI, GST_IDM, NGEN_STYLE };
 enum { GCMD_NONE, GCMD_RESEED, GCMD_ANCHOR, GCMD_SNAPBACK, GCMD_REINIT };
 
 extern const char *const GEN_MODE_N[NGEN_MODE];
@@ -266,6 +267,7 @@ extern const char *const GEN_TIMBRE_N[NGEN_TIMBRE];
 extern const char *const GEN_MOTION_N[NGEN_MOTION];
 extern const char *const GEN_PROG_N[NPROG];
 extern const char *const GEN_PRATE_N[4];
+extern const char *const GEN_STYLE_N[NGEN_STYLE];
 
 typedef struct {
     uint8_t mode;                     /* GEN_* */
@@ -289,7 +291,8 @@ typedef struct {
     uint8_t prog;                     /* Garden Macro 3: HP_* Auto-Progression Conductor */
     uint8_t bloom;                    /* Garden Macro 4: 0..127 live tension/release macro */
     uint8_t prog_rate;                /* 0=1 bar, 1=2 bars, 2=4 bars, 3=8 bars */
-    uint8_t rsv[11];
+    uint8_t style;                    /* GST_* generative scene/song style */
+    uint8_t rsv[10];
 } gen_store_t;                        /* 144 bytes */
 
 void gen_store_init(gen_store_t *g);

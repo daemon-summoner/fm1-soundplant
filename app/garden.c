@@ -842,7 +842,8 @@ static void draw_garden(void)
     }
     h = hash_u(h, (uint32_t)an.still | (uint32_t)LARGE << 1 | (uint32_t)pats.gen.prog << 8 |
                   (uint32_t)(pats.gen.prog ? seq.brain_chord : 0u));
-    h = hash_u(h, (uint32_t)pats.gen.energy | (uint32_t)pats.gen.bloom << 8);
+    h = hash_u(h, (uint32_t)pats.gen.energy | (uint32_t)pats.gen.bloom << 8 |
+                  (uint32_t)gen_hist.count << 16 | (uint32_t)gen_hist.cursor << 24);
     for (int t = 0; t < GD_N; t++)
         h = hash_u(h, (uint32_t)gx_species(proj.trk[t].par) | (uint32_t)(pats.gen.trk[t].mode != GEN_OFF) << 4 |
                           (uint32_t)seq.gen[t].snap_valid << 5);
@@ -876,6 +877,16 @@ static void draw_garden(void)
                     gx_span(y, 6 * 16, (6 + cw) * 16, gx_sp(pal.sky0), 22, 0);
                 cv_text(11, 3, &FONT_XS, ch, K_TEXT);
             }
+        }
+        if (gen_hist.count > 0 && cv_y0 == 0) {
+            char hb[12], *e;
+            int rewound = gen_hist.cursor + 1u < gen_hist.count;
+            e = num_s((uint32_t)gen_hist.cursor + 1u, s_cat(hb, "H"));
+            num_s(gen_hist.count, s_cat(e, "/"));
+            int32_t hw = text_w(&FONT_XS, hb) + 10, hx = 234 - hw;
+            for (int y = 3; y < 17; y++)
+                gx_span(y, hx * 16, (hx + hw) * 16, gx_sp(pal.sky0), 22, 0);
+            cv_text(hx + 5, 3, &FONT_XS, hb, rewound ? K_NOW : K_DIM);
         }
     }
 }

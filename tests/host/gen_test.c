@@ -306,6 +306,67 @@ int main(void)
               count_ev(E_LOCK, 0) >= 2);
     }
 
+    /* 9. Style-aware scene generator produces active track subsets + Flora types across all 9 styles */
+    {
+        int all_ok = 1;
+        for (int st = 0; st < NGEN_STYLE; st++) {
+            uint8_t ft[NTRK];
+            uint16_t mute = 0;
+            reset();
+            int n = seq_gen_style_seed(&S, st, 0x12345u + (uint32_t)st * 997u, ft, &mute);
+            int unmuted = 0;
+            for (int t = 0; t < NTRK; t++)
+                if (!(mute & (1u << t)))
+                    unmuted++;
+            if (n < 3 || unmuted != n || P.gen.prog == HP_MANUAL)
+                all_ok = 0;
+        }
+        check("Style scene generator populates active subsets & progressions across all 9 styles", all_ok);
+    }
+
+    /* 10. Grow Song generates 4 contrasting scenes (Intro/Groove/Break/Peak) wired into Song Mode */
+    {
+        uint8_t ft[NTRK];
+        reset();
+        int nsc = seq_gen_grow_song(&S, GST_ACID, 0xABCDu, ft);
+        int p1_notes = 0, p3_notes = 0;
+        for (int t = 0; t < NTRK; t++)
+            for (int i = 0; i < 16; i++) {
+                p1_notes += !step_empty(&P.pat[t][0].st[i]);
+                p3_notes += !step_empty(&P.pat[t][2].st[i]);
+            }
+        check("GROW SONG builds 4 contrasting scenes wired into looping Song Mode",
+              nsc == 4 && P.song.len == 4 && P.song.loop == 1 &&
+              P.scene[0].used && P.scene[1].used && P.scene[2].used && P.scene[3].used &&
+              P.scene[0].mute != P.scene[3].mute && P.scene[2].mute != P.scene[3].mute &&
+              p1_notes >= 8 && p3_notes >= 8);
+    }
+
+    /* 11. 8-slot Rolling History wraps cleanly & restores exact Turing registers, seeds, Flora types & mutes */
+    {
+        gen_hist_t H;
+        uint8_t ft[NTRK] = {0xFF, 1, 2, 3, 4, 5, 0, 8}, ft_out[NTRK];
+        uint16_t m_out = 0;
+        reset();
+        seq_gen_hist_init(&H);
+        for (int k = 0; k < 10; k++) {
+            gen_trk_defaults(&P.gen.trk[1], 1, GEN_TURING);
+            P.gen.trk[1].seed = (uint8_t)(10 + k);
+            S.gen[1].sr_gate = (uint16_t)(0xA500u + (uint16_t)k);
+            S.gen[1].sr_pitch[0] = (uint8_t)(30 + k);
+            ft[1] = (uint8_t)(k % 6);
+            seq_gen_hist_push(&H, &S, ft, (uint16_t)(0xC0u | (uint16_t)k));
+        }
+        /* Oldest surviving entry after 10 pushes into 8-slot ring is k=2; newest is k=9 */
+        int ok_step = seq_gen_hist_step(&H, &S, -3, ft_out, &m_out); /* pos 7-3 = 4 -> k=6 */
+        int ok_k6 = ok_step && H.count == NGEN_HIST && H.cursor == 4 &&
+                    P.gen.trk[1].seed == 16 && S.gen[1].sr_gate == 0xA506u &&
+                    S.gen[1].sr_pitch[0] == 36 && ft_out[1] == (6 % 6) && m_out == (0xC0u | 6u);
+        int ok_old = seq_gen_hist_restore(&H, &S, 0, ft_out, &m_out); /* oldest -> k=2 */
+        int ok_k2 = ok_old && P.gen.trk[1].seed == 12 && S.gen[1].sr_gate == 0xA502u && m_out == (0xC0u | 2u);
+        check("Rolling 8-slot Gen History wraps cleanly and restores exact Turing state & mutes", ok_k6 && ok_k2);
+    }
+
     printf("%s\n", bad ? "GEN TESTS FAILED" : "all generative tests passed");
     return bad ? 1 : 0;
 }

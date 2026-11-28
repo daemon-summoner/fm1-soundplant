@@ -432,12 +432,37 @@ int seq_step_rec(seq_t *s, int trk, int step, int note, int vel);   /* step reco
 int seq_step_add_notes(seq_t *s, int trk, int step, const uint8_t *notes, int n, int vel);   /* a step held + keys:
                                                      * each note toggled on the step; returns the notes it holds after */
 /* step helpers (main loop) */
+#define NGEN_HIST 8
+typedef struct {
+    gen_store_t gen;                  /* all 8 tracks' gen settings + macros + style */
+    uint16_t mute;                    /* scene mute mask at snapshot time */
+    uint16_t sr_gate[NTRK];           /* exact Turing gate registers */
+    uint8_t sr_pitch[NTRK][16];       /* exact Turing pitch registers */
+    uint8_t flora_type[NTRK];         /* per-track Flora personality (0..8, 0xFF unchanged) */
+    uint8_t valid;
+} gen_hist_slot_t;
+
+typedef struct {
+    gen_hist_slot_t slot[NGEN_HIST];
+    uint8_t head;                     /* next write index (0..NGEN_HIST-1) */
+    uint8_t count;                    /* valid slots stored (0..NGEN_HIST) */
+    uint8_t cursor;                   /* 0 = oldest .. count-1 = newest */
+    uint8_t last_auto_q;              /* last 4-bar auto-capture index */
+} gen_hist_t;
+
 typedef struct {
     uint16_t gate;                     /* bit i = step i fires (0..15) */
     uint8_t pitch[16];                 /* visual pitch height 0..127 per step */
     uint8_t vel[16];                   /* velocity 0..127 per step */
     uint8_t timbre[16];                /* Timbre Gen curve 0..127 per step */
 } seq_gen_prev_t;
+int seq_gen_bake_pat(seq_t *s, int trk, int pat, int bar_off, int turn_off);
+int seq_gen_style_seed(seq_t *s, int style, uint32_t seed, uint8_t flora_types[NTRK], uint16_t *mute_out);
+int seq_gen_grow_song(seq_t *s, int style, uint32_t seed, uint8_t flora_types[NTRK]);
+void seq_gen_hist_init(gen_hist_t *h);
+void seq_gen_hist_push(gen_hist_t *h, const seq_t *s, const uint8_t flora_types[NTRK], uint16_t mute);
+int seq_gen_hist_restore(gen_hist_t *h, seq_t *s, int pos, uint8_t flora_out[NTRK], uint16_t *mute_out);
+int seq_gen_hist_step(gen_hist_t *h, seq_t *s, int delta, uint8_t flora_out[NTRK], uint16_t *mute_out);
 void seq_gen_preview(seq_t *s, int trk, int bar_i, seq_gen_prev_t *out);
 void step_set_notes(step_t *st, const uint8_t *notes, int n, int vel);
 void step_toggle_note(step_t *st, int note);

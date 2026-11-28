@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/img/readme-hero.svg" width="830" alt="SoundPlant, firmware for the M-VAVE FM-1. Eight plants in the track colours grow along a string under the name. A pluck runs along the string as a pulse, sways each plant as it passes and comes back upside down from the far end.">
+  <img src="docs/img/readme-hero.svg" width="840" alt="SoundPlant — generative groovebox firmware for the M-VAVE FM-1. Eight cyan-to-purple bioluminescent plants sway on a plucked string under the SoundPlant logo.">
 </p>
 
 <div align="center">
@@ -9,300 +9,212 @@ SoundPlant is a fork of LOOM-8 by Charles Vestal (https://github.com/charlesvest
 </div>
 
 <p align="center">
-  <a href="docs/MANUAL.md"><img src="docs/img/readme-button-manual.svg" height="52" alt="Read the manual"></a>
-  <a href="https://daemon-summoner.github.io/fm1-soundplant/emu/"><img src="docs/img/readme-button-browser.svg" height="52" alt="Try it in your browser"></a>
-  <a href="https://daemon-summoner.github.io/fm1-soundplant/install/"><img src="docs/img/readme-button-install.svg" height="52" alt="Install"></a>
-  <a href="https://github.com/daemon-summoner/fm1-soundplant/releases"><img src="docs/img/readme-button-releases.svg" height="52" alt="Releases"></a>
+  <a href="https://daemon-summoner.github.io/fm1-soundplant/emu/"><img src="docs/img/readme-button-browser.svg" height="54" alt="Try it in your browser"></a>
+  <a href="https://daemon-summoner.github.io/fm1-soundplant/install/"><img src="docs/img/readme-button-install.svg" height="54" alt="Install"></a>
+  <a href="docs/MANUAL.md"><img src="docs/img/readme-button-manual.svg" height="54" alt="Read the manual"></a>
+  <a href="https://github.com/daemon-summoner/fm1-soundplant/releases"><img src="docs/img/readme-button-releases.svg" height="54" alt="Releases"></a>
 </p>
 
-SoundPlant turns the M-VAVE FM-1 into a pocket groovebox: eight instrument tracks, each in its own colour, on fourteen
-engines and 169 factory presets (and 64 of your own), with a 64-step sequencer, a conductor that moves the song
-through a progression, scenes and a song, and MIDI over USB, Bluetooth and the TRS jack. It is built on
-[fm1-base](https://github.com/charlesvestal/fm1-base) and [felucca-bsp](https://github.com/hugelton/felucca-bsp),
-from [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita (Hügelton Instruments), with X0X's sequencer
-discipline and Polly's menu paradigm.
+<p align="center">
+  <b>Turn the $50 M-VAVE FM-1 into an OP-XY-inspired generative pocket groovebox.</b><br>
+  Eight tracks powered by the unified <b>Flora</b> synth on every track, a 4-mode live <b>Generative Suite</b>, a 9-style <b>Scene &amp; 4-Scene Song Generator</b>, an <b>8-slot History Time Machine</b>, a bioluminescent <b>Garden Perform Desk</b>, and a 64-step sequencer with locks, weave, throws, and USB / Bluetooth / TRS MIDI.
+</p>
 
-## See it run
+---
+
+## Live firmware — zero mockups
 
 <table>
   <tr>
-    <td valign="middle" width="360">
-      <img src="docs/img/readme-demo.png" width="340" alt="The FM-1's screen running SoundPlant: a kick pattern plays on the Steps page, then the Character, Envelope and Engine pages go by.">
+    <td valign="middle" width="370">
+      <img src="docs/img/readme-demo.png" width="350" alt="Live capture of SoundPlant firmware running in the flora cyan-to-purple theme: Bioluminescent Garden Perform Desk with mycelium roots, Flora synth worlds (Acid 303, Wavetable, FM 2-OP, Chord), Gen Contour & Timbre lane, and Arrange.">
     </td>
     <td valign="middle">
-      <b>The real firmware, on its own screen.</b><br>
-      This clip is captured from the host build of the firmware, not mocked up. A kick pattern plays under the
-      playhead on the Steps page, then the Character, Envelope and Engine pages go by.<br><br>
-      No FM-1 at hand? <a href="https://daemon-summoner.github.io/fm1-soundplant/emu/">Try it in your browser</a>,
-      or read the <a href="docs/MANUAL.md">manual</a>: a ten-minute quick start, every page and gesture, and
-      screenshots.
+      <b>Real 44.1 kHz firmware, captured straight from the FM-1 engine.</b><br><br>
+      Watch the bioluminescent <b>Garden Perform Desk</b> pulse with live mycelium root energy, morph through <b>Flora's</b> bespoke synth views (Acid 303, 3D Wavetable, FM 2-OP, Chord keyboard), ride the <b>Contour &amp; Timbre Gen</b> lanes, and jump into <b>Arrange</b> with per-track synth badges.<br><br>
+      <ul>
+        <li><b>No hardware needed:</b> <a href="https://daemon-summoner.github.io/fm1-soundplant/emu/">Launch the Live Browser Emulator</a> — now with <b>Big Screen / Studio Split mode</b> and a <b>Laptop Hold/Latch Dock</b> for every chorded gesture.</li>
+        <li><b>Have an FM-1?</b> <a href="https://daemon-summoner.github.io/fm1-soundplant/install/">Install via Web MIDI</a> in 60 seconds, or read the <a href="docs/MANUAL.md">Manual</a>.</li>
+      </ul>
     </td>
   </tr>
 </table>
 
 <p align="center">
-  <img src="docs/img/readme-meters.svg" width="830" alt="Eight level meters in the eight track colours, moving to a beat. Each bar rides a spring and each peak cap falls under gravity.">
+  <img src="docs/img/readme-meters.svg" width="840" alt="Eight level meters in SoundPlant's cyan-to-purple palette, moving on damped springs with falling peak caps.">
 </p>
 
-## Sound you can see
+## What makes SoundPlant different
 
-<p align="center">
-  <img src="docs/img/readme-scope.svg" width="830" alt="An oscilloscope drawing eight factory samples one after another, a 909 kick, a piano, a snare and more, with each sample's spectrum as bars below the trace.">
-</p>
-
-An oscilloscope on the factory samples. A beam sweeps each waveform across the screen and the trace fades behind it
-like phosphor, and under it the sample's spectrum rises as bars on a log frequency scale. Every waveform is read from a
-real WAV file in `app/samples/`, starting at a rising zero crossing, which is what a scope's trigger does to hold a
-steady tone still. The FM-1's own scope trace starts there too.
-
-## What is in it
-
-<table>
-  <tr>
-    <td valign="top" width="33%">
-      <img src="docs/img/readme-card-tracks.svg" width="240" alt="Eight tracks"><br>
-      Eight instrument tracks, each in its own colour, with 169 factory presets to start from and 64 places for your own.
-    </td>
-    <td valign="top" width="33%">
-      <img src="docs/img/readme-card-engines.svg" width="240" alt="Fourteen engines"><br>
-      Nine synths (knit, rayon, jacquard, bellows, cane, voile, lace, tartan and acid, a TB-303), a sample player, a
-      break slicer, a grain cloud, a drum kit, and MIDI out to drive another synth.
-    </td>
-    <td valign="top" width="33%">
-      <img src="docs/img/readme-card-sequencer.svg" width="240" alt="64-step sequencer"><br>
-      Up to 64 steps, with step tricks and parameter locks.
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <img src="docs/img/readme-card-players.svg" width="240" alt="Players"><br>
-      Arp, strum and hold.
-    </td>
-    <td valign="top">
-      <img src="docs/img/readme-card-weave.svg" width="240" alt="Weave"><br>
-      Crosses two patterns: bar by bar, step by step, or one's rhythm with the other's notes.
-    </td>
-    <td valign="top">
-      <img src="docs/img/readme-card-throws.svg" width="240" alt="Throws"><br>
-      Momentary effects, thrown in while the pattern plays.
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <img src="docs/img/readme-card-conductor.svg" width="240" alt="Conductor"><br>
-      A track that moves the song through a progression.
-    </td>
-    <td valign="top">
-      <img src="docs/img/readme-card-effects.svg" width="240" alt="Effects and mixer"><br>
-      Two send-effect tracks (the reverb has lush, lush S and the PlayStation's reverbs among its modes), a mixer with EQ, and a
-      compressor on the master.
-    </td>
-    <td valign="top">
-      <img src="docs/img/readme-card-song.svg" width="240" alt="Scenes and song"><br>
-      Scenes, and a song to put them in order.
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <img src="docs/img/readme-card-midi.svg" width="240" alt="MIDI"><br>
-      MIDI over USB, Bluetooth and the TRS jack.
-    </td>
-    <td valign="top">
-      <img src="docs/img/readme-card-backup.svg" width="240" alt="Backup and presets"><br>
-      Your projects and presets can be backed up to a computer and put back (the site's
-      <a href="https://daemon-summoner.github.io/fm1-soundplant/backup/">Backup page</a>), and edited there
-      (the <a href="https://daemon-summoner.github.io/fm1-soundplant/project/">Project page</a>). Preset packs, and
-      Juno-106 or Prophet-5 banks of your own turned into knit sounds, go onto the FM-1 from the
-      <a href="https://daemon-summoner.github.io/fm1-soundplant/presets/">Presets page</a>.
-    </td>
-    <td valign="top">
-      <img src="docs/img/readme-card-samples.svg" width="240" alt="Your samples"><br>
-      Your own samples and wavetables (Serum or Vital WAVs, for jacquard) load on the
-      <a href="https://daemon-summoner.github.io/fm1-soundplant/samples/">Samples page</a>, or with
-      <code>tools/soundplant_samples.py</code> (see the manual).
-    </td>
-  </tr>
-</table>
-
-## The physics inside
-
-The sounds on the FM-1 are made of a few old ideas from physics. These four pictures show them, each in slow motion
-and each drawn from its equations.
+A rapid two-column tour of the engine, generative tools, and workflow — all fitting inside a tiny dual-core handheld with ~50 KB flash to spare.
 
 <table>
   <tr>
     <td valign="top" width="50%">
-      <img src="docs/img/readme-physics-string.svg" width="410" alt="A plucked string fixed at both ends, and below it its first four standing waves, each with a different frequency and speed of decay.">
-      <br>
-      <b>A plucked string.</b> It is four standing waves added up. Each one swings at a whole multiple of the lowest
-      pitch, holds still at its nodes, and fades n squared times faster than the lowest, so the high ones go first.
+      <img src="docs/img/readme-card-flora.svg" width="390" alt="Flora unified synth"><br>
+      <b>One powerhouse synth on every melodic track.</b> Stack <b>6 Gen 1 worlds</b> (Analog/303, Wavetable, 2-OP FM, 4-voice Chord, 6-material Modal physical modeling, Sample/Slice/Grain) with <b>Gen 2</b> (analog, sub, noise, X-Mod), <b>7 filter models</b> (incl. 303 diode ladder, comb, formant), wavefolder, and <b>24 source-aware continuous LFO targets</b> — plus an 11-sound drum kit &amp; MIDI out. 169 factory presets + 64 user slots.
     </td>
     <td valign="top" width="50%">
-      <img src="docs/img/readme-physics-resonance.svg" width="410" alt="A resonant low-pass filter with a sweeping cutoff: the frequencies it passes as a moving hump, and below it the ringing it makes after one tap.">
-      <br>
-      <b>A filter that rings.</b> A resonant low-pass lets the low frequencies through and lifts a hump at the cutoff.
-      After one tap it rings at that frequency and dies away, and a higher cutoff rings faster. The acid's cutoff and
-      reso knobs do this.
+      <img src="docs/img/readme-card-visuals.svg" width="390" alt="6 bespoke synth UIs"><br>
+      <b>Every synth personality gets its own live screen.</b> Switch any track in one tap via <code>EDIT → SEL → SYNTH TYPE</code> without wiping FX, sends, LFO, or Gen: 303 diode peak curve, 5-slice 3D wavetable mountain, <code>[M]→[C]</code> FM diagram, illuminated 2-octave Chord keyboard, 6-partial Modal spectrum, and live Grain droplets — plus 3-char synth badges across <code>Arrange</code> and every page breadcrumb.
     </td>
   </tr>
   <tr>
-    <td valign="top">
-      <img src="docs/img/readme-physics-springs.svg" width="410" alt="Two masses on springs of the same stiffness: one critically damped that slides to its target, one under-damped that overshoots and rings, each with a trace of its height.">
-      <br>
-      <b>Two springs.</b> The same pull, two amounts of damping. The critically damped one slides to its target and
-      never crosses it, as every glide on the screen does. The under-damped one overshoots and rings, like the strings
-      beside a knob.
+    <td valign="top" width="50%">
+      <img src="docs/img/readme-card-gen.svg" width="390" alt="4-mode Gen Suite"><br>
+      <b>Per-track multi-mode generative music engine.</b> Run <b>Seed</b> (role-aware groove &amp; phrase grammar), <b>Turing</b> (locked or mutating shift register), <b>Euclid</b> (polyrhythms with auto-drift), or <b>Contour</b> (melodic paths with chord gravity) on any track — layered with <b>Timbre Gen</b> (16-step generative cutoff, shaper, decay &amp; pan automation) and <b>1-press Freeze to Pattern</b>.
     </td>
-    <td valign="top">
-      <img src="docs/img/readme-physics-fm.svg" width="410" alt="Frequency modulation drawn as wheels riding one another, with the sidebands as bars beside them as the modulation index sweeps.">
-      <br>
-      <b>Circle on a circle.</b> In frequency modulation each sideband is a wheel that rides the last one, turning at a
-      whole multiple of the modulator's rate. The tip always lands on the carrier's circle, and the size of each wheel is
-      the strength of that sideband.
-    </td>
-  </tr>
-</table>
-
-## Screens
-
-Real screens from the manual, one per kind of page.
-
-<table>
-  <tr>
-    <td align="center" valign="top" width="25%">
-      <img src="docs/img/screen-beat-playing.png" width="190" alt="The Steps page with a pattern playing"><br>
-      <sub>Steps, playing</sub>
-    </td>
-    <td align="center" valign="top" width="25%">
-      <img src="docs/img/screen-engine.png" width="190" alt="The Engine page showing the knit synth"><br>
-      <sub>Engine: knit</sub>
-    </td>
-    <td align="center" valign="top" width="25%">
-      <img src="docs/img/screen-fx1.png" width="190" alt="The FX I page showing the delay"><br>
-      <sub>FX I: delay</sub>
-    </td>
-    <td align="center" valign="top" width="25%">
-      <img src="docs/img/screen-arrange.png" width="190" alt="The Arrange page showing scene 2"><br>
-      <sub>Arrange: scene 2</sub>
-    </td>
-  </tr>
-</table>
-
-## The garden
-
-Both the FM-1 and the browser emulator can draw a song as a night garden: a plant for each of the eight tracks, in the
-track's colour. A hit rings its plant, a mute wilts it, and the patterns seed the garden, so every song grows its own.
-It only draws and listens. It never changes the sound.
-
-**On the FM-1,** press HOME, then turn SELECT twice. Knob 1 sets how often the picture glitches and knob 2 plants
-another garden. These nine moments are the host build of the firmware playing the three songs built into it, which
-LOAD PROJECT, on GLO's SEL list, lists as Demo: Deep house, Demo: Synthwave and Demo: Afterglow. Each is the Garden page's picture and
-nothing else.
-
-<table>
-  <tr>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/img/screen-garden-house.png" width="270" alt="The Garden page during Deep house: a night sky with a crescent moon over a row of plants in the eight track colours"><br>
-      <sub>Deep house, a minute in</sub>
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/img/screen-garden-synth.png" width="270" alt="The Garden page during Synthwave, under a full moon, with a large green bloom in the middle"><br>
-      <sub>Synthwave, a minute and three quarters in</sub>
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/img/screen-garden-after.png" width="270" alt="The Garden page two minutes into Afterglow, with the plants in bloom and glowing"><br>
-      <sub>Afterglow, two minutes in</sub>
+    <td valign="top" width="50%">
+      <img src="docs/img/readme-card-garden.svg" width="390" alt="Garden Perform Desk"><br>
+      <b>A living bioluminescent acoustic terrarium you perform.</b> Eight synth-matched glowing plants (lotus, crystal agave, spiral fern, bell-orchid, hydrangea, singing reed, grain dandelion, drum-shroom) connect via an underground <b>mycelium root network</b> that fires light pulses between tracks — paired with 4 global macros: <b>ENERGY</b>, <b>EVOLVE</b>, <b>CHORDS</b> (auto-progression conductor), and <b>BLOOM</b>.
     </td>
   </tr>
   <tr>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/img/screen-garden-waking.png" width="270" alt="The Garden page in the first bars of Afterglow, most plants small and closed"><br>
-      <sub>Afterglow, first bars: most of the garden asleep</sub>
+    <td valign="top" width="50%">
+      <img src="docs/img/readme-card-history.svg" width="390" alt="8-slot Time Machine"><br>
+      <b>Never miss a magical random generation again.</b> SoundPlant silently snapshots your last <b>8 generations</b> (seeds, exact Turing shift registers, Flora types &amp; mutes) before every roll and automatically every 4 bars while evolving. Turn <b>PRESET</b> on Garden to rewind/scrub <code>H1/8–H8/8</code> live without stopping playback, then hit <b>FREEZE ALL</b> to lock it forever.
     </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/img/screen-garden-seed.png" width="270" alt="The Garden page in Afterglow with the seed at 37, a different arrangement of the same eight plants"><br>
-      <sub>Afterglow again, seed 37: another garden</sub>
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/img/screen-garden-muted.png" width="270" alt="The Garden page with four of the eight tracks muted: their plants are grey and drooping, the other four stand"><br>
-      <sub>Deep house, four tracks muted</sub>
+    <td valign="top" width="50%">
+      <img src="docs/img/readme-card-grow.svg" width="390" alt="9 styles & Grow Song"><br>
+      <b>Instant scene or full 4-scene song in one press.</b> Pick from <b>9 styles</b> (<code>any</code>, <code>house</code>, <code>techno</code>, <code>acid</code>, <code>ambient</code>, <code>dnb</code>, <code>synthwave</code>, <code>lofi</code>, <code>idm</code>) and choose <b>PLANT ALL</b> (live evolving scene), <b>PLANT STATIC</b> (editable baked scene), or <b>GROW SONG</b> — generating a linked <b>Intro → Groove → Break → Peak</b> arrangement wired straight into Song Mode.
     </td>
   </tr>
   <tr>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/img/screen-garden-tear.png" width="270" alt="The Garden page during a tear glitch: bands of the picture slide sideways with red, green and blue edges"><br>
-      <sub>Glitch: a tear</sub>
+    <td valign="top" width="50%">
+      <img src="docs/img/readme-card-sequencer.svg" width="390" alt="64-step seq & locks"><br>
+      <b>OP-XY-class step discipline.</b> Up to <b>64 steps</b> per pattern across 8 patterns/track and 32 scenes, with step tricks (pulse, hold, multiply, ramps, bends, jumps, skips), per-step <b>parameter locks</b>, dedicated <b>MOD</b> automation track, and <b>Players</b> (arp, strum, hold).
     </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/img/screen-garden-blocky.png" width="270" alt="The Garden page during a blocky-blur glitch: the whole picture shown as coarse squares"><br>
-      <sub>Glitch: a blocky blur</sub>
+    <td valign="top" width="50%">
+      <img src="docs/img/readme-card-weave.svg" width="390" alt="Weave & live throws"><br>
+      <b>Cross-pollinate and remix live.</b> <b>Weave</b> crosses two patterns bar by bar, step by step, or one's rhythm with the other's notes — and 24 momentary <b>Throws</b> (stutters, echoes, tape-stops, builds on drums or mel) fire and record on the fly.
     </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/img/screen-garden-fold.png" width="270" alt="The Garden page during a fold glitch: the picture is mirrored about its middle, with two moons"><br>
-      <sub>Glitch: a fold</sub>
+  </tr>
+  <tr>
+    <td valign="top" width="50%">
+      <img src="docs/img/readme-card-effects.svg" width="390" alt="Send FX & master bus"><br>
+      <b>Dual inserts, send FX &amp; master polish.</b> Two insert slots per track, two send-effect buses (including Lush plate, Shimmer, and the PlayStation's reverbs among its modes), a mixer with EQ, master filter, and a compressor/clipper on the master.
+    </td>
+    <td valign="top" width="50%">
+      <img src="docs/img/readme-card-midi.svg" width="390" alt="USB, BLE & TRS MIDI"><br>
+      <b>Hardware &amp; wireless connectivity.</b> Full MIDI over <b>USB</b>, <b>Bluetooth</b> (own BLE stack), and the <b>TRS jack</b>, multi-channel USB audio, plus built-in accessibility via <a href="https://charlesvestal.github.io/fm1-reader/">FM-1 Screen Reader</a> and Large Type mode.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top" width="50%">
+      <img src="docs/img/readme-card-web.svg" width="390" alt="Browser Studio & Emu"><br>
+      <b>Complete browser studio — zero installs.</b> Play the <a href="https://daemon-summoner.github.io/fm1-soundplant/emu/">Live Emulator</a> (with Big Screen, Studio Split &amp; Hold Dock), back up/restore projects (<a href="https://daemon-summoner.github.io/fm1-soundplant/backup/">Backup</a>), edit patterns (<a href="https://daemon-summoner.github.io/fm1-soundplant/project/">Project</a>), render WAVs (<a href="https://daemon-summoner.github.io/fm1-soundplant/export/">Export</a>), and import Juno-106 or Prophet-5 banks directly into Flora (<a href="https://daemon-summoner.github.io/fm1-soundplant/presets/">Presets</a>).
+    </td>
+    <td valign="top" width="50%">
+      <img src="docs/img/readme-card-samples.svg" width="390" alt="Samples & wavetables"><br>
+      <b>Load your own samples &amp; wavetables.</b> Upload up to 32 custom samples and custom Serum or Vital wavetables for Flora straight from the <a href="https://daemon-summoner.github.io/fm1-soundplant/samples/">Samples page</a> or via <code>tools/soundplant_samples.py</code>.
     </td>
   </tr>
 </table>
 
-**In the browser,** switch the [emulator](https://daemon-summoner.github.io/fm1-soundplant/emu/) on and press the Garden button under its panel. The garden fills the window and the FM-1 docks in
-the corner, still playable. Calm, Trippy and Wild set how far the camera moves and how often it glitches, and the sky and
-the ground move through five night looks as the song goes on.
+## Inside the screen
+
+Real captures from the running FM-1 firmware in SoundPlant's default cyan-to-purple `flora` theme.
 
 <table>
   <tr>
-    <td align="center" valign="top" width="50%">
-      <img src="docs/img/garden-web-trippy.jpg" width="410" alt="The browser's Night Garden during Deep house: glowing flowers on tall stems over a grassy pond, with curtains of light behind them and the FM-1 docked in the corner"><br>
-      <sub>Trippy, the default: the FM-1 stays docked in the corner and playable</sub>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/img/screen-garden.png" width="195" alt="SoundPlant Garden Perform Desk: bioluminescent plants connected by mycelium roots under a cyan-and-purple aurora"><br>
+      <sub><b>Garden Perform Desk</b><br>Bioluminescent mycelium &amp; macros</sub>
     </td>
-    <td align="center" valign="top" width="50%">
-      <img src="docs/img/garden-web-calm.jpg" width="410" alt="The Night Garden in its Calm look: a few flowers over a green field under a teal sky"><br>
-      <sub>Calm: the camera barely moves</sub>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/img/screen-garden-history.png" width="195" alt="Garden Time Machine rewound to H3/4"><br>
+      <sub><b>8-Slot Time Machine</b><br>Live PRESET history rewind (H3/4)</sub>
     </td>
-  </tr>
-  <tr>
-    <td align="center" valign="top" width="50%">
-      <img src="docs/img/garden-web-later.jpg" width="410" alt="The Night Garden later in the same song: big rings of light and glowing flowers in a blue-violet night"><br>
-      <sub>The same song, later: the sky and the ground have changed</sub>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/img/screen-flora-303.png" width="195" alt="Flora Acid 303 bespoke visual with diode resonance curve"><br>
+      <sub><b>Flora: Acid 303</b><br>Diode resonance curve &amp; voice strip</sub>
     </td>
-    <td align="center" valign="top" width="50%">
-      <img src="docs/img/garden-web-wild.jpg" width="410" alt="The Night Garden in its Wild look: the camera in among glowing flowers"><br>
-      <sub>Wild: the camera moves most and glitches most</sub>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/img/screen-flora-wt.png" width="195" alt="Flora 5-slice isometric Wavetable mountain"><br>
+      <sub><b>Flora: Wavetable</b><br>5-slice 3D mountain &amp; warp cursor</sub>
     </td>
   </tr>
   <tr>
-    <td align="center" valign="top" width="50%">
-      <img src="docs/img/garden-web-toolbar.jpg" width="410" alt="The Night Garden in Wild with its toolbar showing: Calm, Trippy and Wild, Regrow, Panel, Screen and Full screen, and Close"><br>
-      <sub>The toolbar: intensity, Regrow, the panel and the screen, full screen</sub>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/img/screen-flora-fm.png" width="195" alt="Flora FM 2-OP operator diagram and scope"><br>
+      <sub><b>Flora: FM 2-OP</b><br>Modulator→Carrier &amp; live scope</sub>
     </td>
-    <td align="center" valign="top" width="50%">
-      <img src="docs/img/garden-web-screen.jpg" width="410" alt="The Night Garden during Afterglow with the FM-1's own screen popped out above the panel, showing the firmware's Garden page"><br>
-      <sub>Afterglow, with Screen: large: the FM-1's own Garden beside the browser's</sub>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/img/screen-flora-chord.png" width="195" alt="Flora Chord voicing bars and 2-octave illuminated mini keyboard"><br>
+      <sub><b>Flora: Chord</b><br>Voicing bars &amp; 2-oct mini keyboard</sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/img/screen-gen-contour.png" width="195" alt="Generative Suite Contour arch with gravity-snapped note nodes"><br>
+      <sub><b>Gen: Contour</b><br>Live curve &amp; chord-gravity nodes</sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/img/screen-gen-timbre.png" width="195" alt="Timbre Gen 16-step bipolar automation lane"><br>
+      <sub><b>Timbre Gen Lane</b><br>16-step live cutoff/shaper curve</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/img/screen-flora-modal.png" width="195" alt="Flora Modal 6-partial inharmonic marimba spectrum"><br>
+      <sub><b>Flora: Modal</b><br>6-partial resonator &amp; damping</sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/img/screen-gen-euclid.png" width="195" alt="Generative Suite Euclidean polygon"><br>
+      <sub><b>Gen: Euclid</b><br>Live rotating polyrhythm polygon</sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/img/screen-arrange.png" width="195" alt="Arrange page with 3-char synth badges per track"><br>
+      <sub><b>Arrange</b><br>Per-track synth badges &amp; scenes</sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/img/screen-beat-playing.png" width="195" alt="64-step sequencer playing in the flora theme"><br>
+      <sub><b>64-Step Sequencer</b><br>Steps, tricks &amp; parameter locks</sub>
+    </td>
+  </tr>
+</table>
+
+## Sound &amp; physics inside
+
+<p align="center">
+  <img src="docs/img/readme-scope.svg" width="840" alt="An oscilloscope sweeping real factory WAV samples from rising zero crossings with live log-frequency spectrum bars.">
+</p>
+
+<table>
+  <tr>
+    <td valign="top" width="50%">
+      <img src="docs/img/readme-physics-string.svg" width="410" alt="A plucked string fixed at both ends and its first four standing waves."><br>
+      <b>Standing waves (Modal).</b> Four harmonics added together — each decays faster with mode number, shaping Flora's plucked strings, glass, and bars.
+    </td>
+    <td valign="top" width="50%">
+      <img src="docs/img/readme-physics-resonance.svg" width="410" alt="A resonant low-pass filter sweeping cutoff and its impulse ringing."><br>
+      <b>Resonant filter (Acid 303 &amp; SVF).</b> Sweeping cutoff lifts a resonant peak and rings out cleanly after every transient.
+    </td>
+  </tr>
+  <tr>
+    <td valign="top" width="50%">
+      <img src="docs/img/readme-physics-springs.svg" width="410" alt="Critically damped vs under-damped springs."><br>
+      <b>Critically damped motion.</b> Every page dot, knob fill, and Gen bar glides on a critically damped spring — snappy and zero overshoot.
+    </td>
+    <td valign="top" width="50%">
+      <img src="docs/img/readme-physics-fm.svg" width="410" alt="FM synthesis sidebands drawn as rotating epicycles."><br>
+      <b>FM sidebands (FM 2-OP).</b> Epicycle wheels sized by Bessel functions show how modulation depth sculpts rich harmonic spectra.
     </td>
   </tr>
 </table>
 
 <p align="center">
-  <img src="docs/img/readme-rule.svg" width="830" alt="">
+  <img src="docs/img/readme-rule.svg" width="840" alt="">
 </p>
 
-## Install
+## Install, build &amp; test
 
-- **Install it** (Chrome or Edge, with the FM-1 plugged in): <https://daemon-summoner.github.io/fm1-soundplant/install/>
-- **Download the firmware file**: [releases](https://github.com/daemon-summoner/fm1-soundplant/releases)
 - **Try it in your browser** (no FM-1 needed): <https://daemon-summoner.github.io/fm1-soundplant/emu/>
-- **Read the manual**: [docs/MANUAL.md](docs/MANUAL.md), with a ten-minute quick start, every page and gesture, and screenshots
+- **Install via Web MIDI** (Chrome or Edge, FM-1 over USB): <https://daemon-summoner.github.io/fm1-soundplant/install/>
+- **Download firmware releases**: [GitHub Releases](https://github.com/daemon-summoner/fm1-soundplant/releases)
+- **Read the full manual**: [docs/MANUAL.md](docs/MANUAL.md) — quick start, Flora synth, Generative Suite, Garden Perform Desk, and every gesture.
 
-Installing is at your own risk, though it's hard to get stuck: the web installer can put M-VAVE's
-firmware back, and an FM-1 that keeps crashing starts in a safe mode.
+Installing is at your own risk, though it's hard to get stuck: the web installer can put M-VAVE's firmware back, and an FM-1 that keeps crashing starts in a safe mode.
 
-The design is in `docs/superpowers/specs/2026-10-15-xy1-design.md`.
-
-## Building and testing
-
-SoundPlant is an app (`app/`) on fm1-base, a git submodule (`base/`): clone with `--recursive`. See `BUILDING.md`.
-`tests/run_tests.sh` runs everything on the host, silently (the audio goes to WAV files). `LICENSING.md` says
-where the code comes from. SoundPlant is GPL-3.0-only as a whole (`COPYING`), for its acid engine and 909 models; most of its files are
-MPL-2.0 (`LICENSE`), each on its own.
+SoundPlant is built on [fm1-base](https://github.com/charlesvestal/fm1-base) (git submodule `base/`) and [felucca-bsp](https://github.com/hugelton/felucca-bsp), from [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita (Hügelton Instruments), with X0X's sequencer discipline and Polly's menu paradigm. Clone with `--recursive` and see `BUILDING.md`. `tests/run_tests.sh` runs everything on the host, silently. The original architecture spec is in `docs/superpowers/specs/2026-10-15-xy1-design.md`. `LICENSING.md` documents provenance: SoundPlant is GPL-3.0-only as a whole (`COPYING`), for its acid filter and 909 models; most files are MPL-2.0 (`LICENSE`), each on its own.
 
 ## Credits
 
@@ -312,8 +224,8 @@ MPL-2.0 (`LICENSE`), each on its own.
 <br>
 
 The platform: fm1-base and felucca-bsp (MPL-2.0), from Felucca by Leo Kuroshita (Hügelton Instruments), with his
-permission (felucca-bsp#4). cane and voile: Mutable Instruments Braids by Emilie Gillet (MIT). acid: X0X's 303, from Open303 by Robin Schmidt (MIT), with jc303's Devilfish ranges by midilab (GPL-3.0) and dm-Rat's RAT drive by Dave Mollen (GPL-3.0). The reverb's PlayStation modes: PSXVerb (MIT); lush and lush S after Jon Dattorro's plate (the same design as Mutable Instruments' Clouds and Rings reverbs); shimmer after Chordism. The x drums: after MACHINEDRUM by Omodaka9375 (MIT); sophie: Sophie by Matt Estela (MIT); clang: digisophie (MIT). The factory breaks: free loops by u/FCTRYBEATS,
-with their permission; the plate reverb and the 909 kick, snare and clap: 9W9 by athousanddetails, under MPL-2.0 with his permission; the 909 kit models: 9W9's circuits by athousanddetails (GPL-3.0); the acid engine's and the 909 sampler's speed-ups: Optimist (GPL-3.0); the 909 hat: ER-99's sample by Matthew Cieplak, through 9W9 (GPL-3.0, in the sound bank only); the 909 cymbals (hat, open hat, ride, crash): ER-99's samples by Matthew Cieplak, through 9W9, played by 9W9's sampler (GPL-3.0, in the resource region beside the firmware); the singing bowl (tulle's texture): hollandm on Freesound (CC0); the recorded instruments: Versilian Studios Chamber
+permission (felucca-bsp#4). Physical modeling &amp; DSP lineage: Mutable Instruments Braids by Emilie Gillet (MIT); 303 diode filter from Open303 by Robin Schmidt (MIT), with jc303's Devilfish ranges by midilab (GPL-3.0) and dm-Rat's RAT drive by Dave Mollen (GPL-3.0). The reverb's PlayStation modes: PSXVerb (MIT); lush and lush S after Jon Dattorro's plate; shimmer after Chordism. The x drums: after MACHINEDRUM by Omodaka9375 (MIT); sophie: Sophie by Matt Estela (MIT); clang: digisophie (MIT). The factory breaks: free loops by u/FCTRYBEATS,
+with their permission; the plate reverb and the 909 kick, snare and clap: 9W9 by athousanddetails, under MPL-2.0 with his permission; the 909 kit models: 9W9's circuits by athousanddetails (GPL-3.0); the acid and 909 sampler speed-ups: Optimist (GPL-3.0); the 909 hat and cymbals: ER-99's samples by Matthew Cieplak, through 9W9 (GPL-3.0); the singing bowl: hollandm on Freesound (CC0); the recorded instruments: Versilian Studios Chamber
 Orchestra 2 Community Edition (CC0). The fonts: Barlow and Terminus (SIL OFL 1.1). The second core's lessons: Melodee (keremimo) and Jangada (zednaked).
 Bluetooth MIDI and Bluetooth audio: Optimist's own stack by Henri David (MPL-2.0, in fm1-base), with Android's SBC
 encoder (Apache-2.0) and micro-ecc by Kenneth MacKay (BSD-2-Clause); the radio's start-up tables and calibration
@@ -322,33 +234,13 @@ The idea of a browser emulator: Groove OS.
 
 </details>
 
-SoundPlant's way of working owes a great deal to teenage engineering's OP-XY; SoundPlant is not affiliated with
-teenage engineering.
+SoundPlant's way of working owes a great deal to teenage engineering's OP-XY; SoundPlant is not affiliated with teenage engineering.
 
 <details>
-<summary>How this page is made</summary>
+<summary>How the animated SVG art is made</summary>
 
 <br>
 
-The art on this page is generated, not drawn. `tools/make_readme_art.py` (Python standard library, plus Pillow for the
-demo clip) writes `docs/img/readme-*`, and every motion in it comes from a small physics simulation that the script
-samples into SVG animation keyframes. The plants are cantilever beams with two bending modes, standing on a string
-that is plucked: the pluck is a pulse that runs along it, sways each plant as it passes and comes back upside down from
-the fixed end, because a pulse and its mirror image add to zero there; the letters drop under gravity and squash on each
-impact; the meters ride damped springs, their peak caps falling under gravity; the knobs and buttons use the same
-critically damped spring as the firmware's screen. The rule above the install section is a string drawn as its first
-eight standing waves.
-
-The scope reads the factory WAV files with Python's `wave` module and draws them from a rising zero crossing, with their
-spectra from a Hann-windowed discrete Fourier transform written in the script. The four physics pictures are closed
-forms: a string's standing waves and their sum, a resonant low-pass's response and its ring, a critically damped and an
-under-damped spring, and frequency modulation as wheels whose sizes are Bessel functions. The text is outlined glyph
-paths from the Barlow fonts in `base/assets/fonts/`, so nothing is loaded from outside, and there is no script in any
-of it.
-
-Regenerate with `python3 tools/make_readme_art.py`. The demo clip is built from the frames of a host-simulator run
-(`python3 tools/make_readme_art.py --demo FRAMES_DIR`, 184 PNGs named `f000.png` on). `tests/host/readme_test.py`
-checks that the committed art is what the script writes, and that the links and the one credit to the name SoundPlant
-was forked from are in order.
+Every SVG on this page is generated deterministically by `tools/make_readme_art.py` (Python standard library + Pillow for the APNG clip) using physics simulations (Euler-Bernoulli cantilever plants on a plucked d'Alembert string, damped springs, DFT spectra of real WAVs in `app/samples/`, and Bessel-function FM epicycles) with outlined Barlow glyph paths, zero scripts, and zero external requests. Regenerate with `python3 tools/make_readme_art.py` and verify with `python3 tests/host/readme_test.py`.
 
 </details>

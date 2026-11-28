@@ -53,47 +53,45 @@ import make_site as base_site  # noqa: E402  (fm1-base's: the installer, the bac
 from make_site import product_of, strip_module  # noqa: E402
 
 REPO = "https://github.com/daemon-summoner/fm1-soundplant"
-# the app's look (app/pages.c THEMES[3], "prism"): its eight track inks, and the site's palette from it: dark is the FM-1's
-# screen, near-black with the rainbow, light the same hues deepened on pale paper. Every page of the site wears it
-# (dress()), whatever names its own stylesheet gives the colours, with a header to go between them.
+# SoundPlant's Vivid Cyan (#20DCFF) -> Vibrant Electric Neon Purple (#BD5AFF) identity across the entire site.
 TRACKS = [
-    "#ff4081",
-    "#ff911e",
-    "#ffe628",
-    "#3cff78",
-    "#00e1ff",
-    "#3c78ff",
-    "#a05cff",
-    "#eb40ff",
+    "#20dcff",
+    "#3cb8ff",
+    "#5c94ff",
+    "#8277ff",
+    "#a264ff",
+    "#bd5aff",
+    "#e052f5",
+    "#28ffb2",
 ]
 PALETTE = {
     "light": {
-        "bg": "#f3f4fb",
+        "bg": "#f4f6fd",
         "card": "#ffffff",
-        "now": "#e4e7f7",
-        "rule": "#d2d6ee",
-        "muted": "#545b86",
-        "ink": "#0c0e24",
-        "accent": "#6a2ee8",
+        "now": "#e6ebfa",
+        "rule": "#d3daf2",
+        "muted": "#505a84",
+        "ink": "#090c1d",
+        "accent": "#008ab8",
         "on": "#ffffff",
-        "teal": "#0a7a46",
-        "bad": "#c4162a",
-        "focus": "#2f5fd0",
-        "wave": "#8a90b8",
+        "teal": "#088557",
+        "bad": "#c41634",
+        "focus": "#8a32e8",
+        "wave": "#7c89ba",
     },
     "dark": {
-        "bg": "#06070f",
-        "card": "#0e1022",
-        "now": "#1a1d3a",
-        "rule": "#242850",
-        "muted": "#8e96cd",
-        "ink": "#eef1ff",
-        "accent": "#00e1ff",
+        "bg": "#060710",
+        "card": "#0d1022",
+        "now": "#181c38",
+        "rule": "#242a52",
+        "muted": "#8e9cd6",
+        "ink": "#f0f6ff",
+        "accent": "#20dcff",
         "on": "#04050c",
-        "teal": "#3cff78",
-        "bad": "#ff5a5a",
-        "focus": "#7aa8ff",
-        "wave": "#5560a0",
+        "teal": "#28ffb2",
+        "bad": "#ff4d6d",
+        "focus": "#bd5aff",
+        "wave": "#5a67a8",
     },
 }
 
@@ -121,21 +119,22 @@ def tokens(p):
 
 
 SITE_CSS = """<style>
-:root { --panel-lit: #00e1ff; --panel-lit-ink: #04050c; --panel-lit-white: #b4f6ff; --panel-lit-black: #ec40ff;
-        --panel-dim: #0f6a7a; --panel-dim-white: #cfeaf0; --panel-dim-black: #d9a0e6; }   /* (the FM-1's lights: fm1panel.js; as app/web/emu) */
+:root { --sp-cyan: #20dcff; --sp-purple: #bd5aff; --sp-grad: linear-gradient(100deg, #20dcff 0%%, #6c8eff 50%%, #bd5aff 100%%);
+        --panel-lit: #20dcff; --panel-lit-ink: #04050c; --panel-lit-white: #b8f6ff; --panel-lit-black: #bd5aff;
+        --panel-dim: #11627c; --panel-dim-white: #cceaf4; --panel-dim-black: #9d68cc; }   /* SoundPlant cyan->purple hardware lights */
 :root { %s color-scheme: light; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { %s color-scheme: dark; } }
 :root[data-theme="dark"] { %s color-scheme: dark; }
-.lm-top { max-width: 64rem; margin: 0 auto 28px; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.4rem;
+.lm-top { max-width: 68rem; margin: 0 auto 28px; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.4rem;
           padding: 14px 0 12px; border-bottom: 1px solid var(--rule); font: 600 1rem/1.4 "Barlow", "Helvetica Neue", Arial, sans-serif; }
 .lm-top .lm-brand { display: inline-flex; align-items: center; gap: .55rem; color: var(--ink); text-decoration: none;
-                    font: 700 1.35rem/1 "Barlow Semi Condensed", "Barlow", sans-serif; letter-spacing: .02em; }
+                    font: 700 1.4rem/1 "Barlow Semi Condensed", "Barlow", sans-serif; letter-spacing: .02em; }
 .lm-top .lm-threads { display: inline-flex; gap: 3px; }
 .lm-top .lm-threads i { width: 4px; height: 18px; border-radius: 2px; }
 .lm-top nav { display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; margin-left: auto; }
-.lm-top nav a { color: var(--muted); text-decoration: none; padding: 2px 0; border-bottom: 2px solid transparent; }
+.lm-top nav a { color: var(--muted); text-decoration: none; padding: 2px 0; border-bottom: 2px solid transparent; transition: color .12s, border-color .12s; }
 .lm-top nav a:hover, .lm-top nav a:focus-visible { color: var(--ink); }
-.lm-top nav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+.lm-top nav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--sp-cyan); }
 @media (max-width: 520px) { .lm-top nav { margin-left: 0; width: 100%%; } }
 </style>""" % (
     tokens(PALETTE["light"]),
@@ -184,86 +183,188 @@ LANDING = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SoundPlant</title>
-<meta name="description" content="SoundPlant turns the M-VAVE FM-1 into a pocket groovebox, with eight tracks, a 64-step sequencer with tricks and locks, weave, throws, a conductor and a song.">
+<title>SoundPlant — Generative Pocket Groovebox for the M-VAVE FM-1</title>
+<meta name="description" content="SoundPlant turns the M-VAVE FM-1 into an OP-XY-inspired generative pocket groovebox with the unified Flora synth, 4-mode generative suite, 8-slot history time machine, and bioluminescent Garden Perform Desk.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
 <style>
-:root { --ground: #f4f3f1; --ink: #1c1c20; --muted: #66666e; --rule: #dcdbd8; --card: #ffffff; --accent: #c8306f; color-scheme: light; }
+:root { --sp-cyan: #20dcff; --sp-purple: #bd5aff; --sp-grad: linear-gradient(100deg, #20dcff 0%, #6c8eff 50%, #bd5aff 100%);
+        --ground: #f4f6fd; --ink: #090c1d; --muted: #505a84; --rule: #d3daf2; --card: #ffffff; --accent: #008ab8; color-scheme: light; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --ground: #000; --ink: #ebebee; --muted: #9a9aa2; --rule: #2e2e34; --card: #141418; --accent: #ff5caa; color-scheme: dark; }
+  :root:not([data-theme="light"]) { --ground: #060710; --ink: #f0f6ff; --muted: #8e9cd6; --rule: #242a52; --card: #0d1022; --accent: #20dcff; color-scheme: dark; }
 }
-:root[data-theme="dark"] { --ground: #000; --ink: #ebebee; --muted: #9a9aa2; --rule: #2e2e34; --card: #141418; --accent: #ff5caa; color-scheme: dark; }
-body { background: var(--ground); color: var(--ink); margin: 0; padding-inline: 16px; padding-block: 48px 64px;
-       font: 400 17px/1.6 "Barlow", "Helvetica Neue", Arial, sans-serif; }
-main { max-width: 42rem; margin: 0 auto; }
-h1 { font: 700 3rem/1 "Barlow Semi Condensed", "Barlow", sans-serif; margin: 0 0 .7rem; }
-h2 { font: 700 1.4rem "Barlow Semi Condensed", "Barlow", sans-serif; margin: 2.2rem 0 .6rem; }
-.threads { display: flex; gap: 6px; margin: 0 0 1.4rem; }
-.threads span { flex: 1; height: 6px; border-radius: 3px; }
-.lede { font-size: 1.15rem; margin: 0 0 1.6rem; max-width: 36rem; }
-.video { aspect-ratio: 16 / 9; margin: 0 0 1.4rem; border-radius: 14px; overflow: hidden; border: 1px solid var(--rule); background: #000; }
-.video iframe { width: 100%; height: 100%; border: 0; display: block; }
-.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0 0 1.8rem; }
-.shots img { width: 100%; height: auto; border-radius: 14px; image-rendering: pixelated; border: 1px solid var(--rule); }
-.status { border: 1px solid var(--rule); background: var(--card); border-radius: 14px; padding: 12px 16px; margin: 0 0 1.6rem; }
-.ways { display: grid; gap: 12px; margin: 0 0 1rem; }
+:root[data-theme="dark"] { --ground: #060710; --ink: #f0f6ff; --muted: #8e9cd6; --rule: #242a52; --card: #0d1022; --accent: #20dcff; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--ground); color: var(--ink); margin: 0; padding-inline: 18px; padding-block: 0 72px;
+       font: 400 16.5px/1.55 "Barlow", "Helvetica Neue", Arial, sans-serif; }
+main { max-width: 68rem; margin: 0 auto; }
+.hero { position: relative; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(260px, 340px); gap: 2rem; align-items: center;
+        padding: 2rem 2.2rem; border-radius: 22px; background: var(--card); border: 1px solid var(--rule);
+        box-shadow: 0 0 0 1px rgba(32, 220, 255, .12), 0 24px 64px rgba(0, 0, 0, .28); overflow: hidden; margin-bottom: 1.8rem; }
+.hero::before { content: ""; position: absolute; inset: -40% -20% auto auto; width: 480px; height: 340px; pointer-events: none;
+                background: radial-gradient(circle, rgba(32, 220, 255, .18), rgba(189, 90, 255, .14) 50%, transparent 72%); }
+.eyebrow { display: inline-block; font: 700 .78rem/1 "Barlow Semi Condensed", sans-serif; letter-spacing: .12em; text-transform: uppercase;
+           color: var(--sp-cyan); padding: .35rem .7rem; border-radius: 999px; border: 1px solid rgba(32, 220, 255, .35);
+           background: rgba(32, 220, 255, .08); margin-bottom: .9rem; }
+h1 { font: 700 clamp(2.6rem, 5vw, 3.8rem)/.96 "Barlow Semi Condensed", "Barlow", sans-serif; margin: 0 0 .65rem;
+     background: var(--sp-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.threads { display: flex; gap: 5px; margin: 0 0 1rem; max-width: 22rem; }
+.threads span { flex: 1; height: 5px; border-radius: 3px; }
+.lede { font-size: 1.08rem; margin: 0 0 1.4rem; color: var(--muted); max-width: 44ch; }
+.lede b { color: var(--ink); }
+.ctas { display: flex; flex-wrap: wrap; gap: .65rem; }
+.cta { display: inline-flex; align-items: center; gap: .45rem; text-decoration: none; font: 700 1rem/1 "Barlow Semi Condensed", sans-serif;
+       letter-spacing: .03em; padding: .8rem 1.35rem; border-radius: 999px; border: 1px solid var(--rule);
+       color: var(--ink); background: var(--ground); transition: transform .12s, border-color .15s, box-shadow .15s; }
+.cta:hover { transform: translateY(-1px); border-color: var(--sp-cyan); }
+.cta.primary { background: var(--sp-grad); color: #05060e; border-color: transparent;
+               box-shadow: 0 0 24px rgba(32, 220, 255, .38), 0 0 42px rgba(189, 90, 255, .24); }
+.cta.primary:hover { box-shadow: 0 0 32px rgba(32, 220, 255, .58), 0 0 54px rgba(189, 90, 255, .38); }
+.hero-demo { position: relative; text-align: center; }
+.hero-demo img { width: 100%; max-width: 320px; height: auto; border-radius: 20px; display: block; margin: 0 auto;
+                 box-shadow: 0 0 0 2px rgba(32, 220, 255, .45), 0 0 36px rgba(189, 90, 255, .28), 0 18px 44px rgba(0, 0, 0, .55); }
+.hero-demo small { display: block; margin-top: .55rem; color: var(--muted); font-size: .84rem; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; margin: 0 0 2rem; }
+.stat { padding: .85rem 1rem; border-radius: 14px; background: var(--card); border: 1px solid var(--rule); text-align: center; }
+.stat b { display: block; font: 700 1.65rem/1 "Barlow Semi Condensed", sans-serif;
+          background: var(--sp-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.stat span { font-size: .86rem; color: var(--muted); }
+h2 { font: 700 1.65rem/1.1 "Barlow Semi Condensed", "Barlow", sans-serif; margin: 2.2rem 0 .85rem; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 0 0 1.8rem; }
+.fcard { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 1rem; align-items: center;
+         padding: 1rem; border-radius: 16px; background: var(--card); border: 1px solid var(--rule);
+         transition: border-color .15s, transform .12s; }
+.fcard:hover { border-color: rgba(32, 220, 255, .55); transform: translateY(-1px); }
+.fcard img { width: 120px; height: 120px; border-radius: 12px; image-rendering: pixelated; border: 1px solid var(--rule); display: block; }
+.fcard h3 { font: 700 1.15rem/1.15 "Barlow Semi Condensed", sans-serif; margin: 0 0 .3rem; color: var(--ink); }
+.fcard p { margin: 0; color: var(--muted); font-size: .92rem; line-height: 1.45; }
+.fcard b { color: var(--ink); }
+.status { border: 1px solid rgba(32, 220, 255, .35); background: var(--card); border-radius: 14px; padding: 12px 16px; margin: 0 0 1.4rem; }
+.ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .8rem; margin: 0 0 1.6rem; }
 .ways a { display: block; text-decoration: none; color: var(--ink); background: var(--card); border: 1px solid var(--rule);
-          border-radius: 14px; padding: 14px 18px; }
-.ways a:hover, .ways a:focus-visible { border-color: var(--accent); outline: none; }
-.ways strong { font: 600 1.25rem "Barlow Semi Condensed", "Barlow", sans-serif; color: var(--accent); display: block; }
-.ways span { color: var(--muted); font-size: .95rem; }
-ul.feat { padding-left: 1.2rem; }
-ul.feat li { margin: 0 0 .5rem; }
-p.small { color: var(--muted); font-size: .9rem; }
+          border-radius: 14px; padding: 14px 16px; transition: border-color .15s, transform .12s; }
+.ways a:hover, .ways a:focus-visible { border-color: var(--sp-cyan); transform: translateY(-1px); outline: none; }
+.ways strong { font: 700 1.15rem "Barlow Semi Condensed", "Barlow", sans-serif; color: var(--accent); display: block; margin-bottom: .2rem; }
+.ways span { color: var(--muted); font-size: .9rem; line-height: 1.4; display: block; }
+p.small { color: var(--muted); font-size: .88rem; margin-top: 1.4rem; }
 a { color: var(--accent); }
 code { font-size: .9em; }
+@media (max-width: 820px) {
+  .hero { grid-template-columns: 1fr; padding: 1.4rem; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .grid2 { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .fcard { grid-template-columns: 92px minmax(0, 1fr); gap: .8rem; }
+  .fcard img { width: 92px; height: 92px; }
+}
 </style>
 </head>
 <body>
 <main>
-<h1>SoundPlant</h1>
-<div class="threads" aria-hidden="true">__THREADS__</div>
-<p class="lede">SoundPlant turns your M-VAVE FM-1 into a pocket groovebox. Fill eight tracks with synths, samples,
-chopped-up breaks or drums, and sequence them over 64 steps, with tricks and parameter locks on any step. Then weave
-two patterns together to get a third.</p>
-<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/d84QXnfulRE" title="SoundPlant video" loading="lazy"
-  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
-<div class="shots">
-  <img src="img/screen-beat-playing.png" width="240" height="240" alt="The Steps page on T1, the kit, playing: kick and snare in pink, the playhead lit">
-  <img src="img/screen-arrange.png" width="240" height="240" alt="Arrange: every track's pattern in its own color, the scene number large at the right">
-  <img src="img/screen-weave.png" width="240" height="240" alt="The Steps list with WEAVE WITH COPIED picked, its way set to rhythm">
+<section class="hero">
+  <div>
+    <span class="eyebrow">M-VAVE FM-1 Firmware</span>
+    <h1>SoundPlant</h1>
+    <div class="threads" aria-hidden="true">__THREADS__</div>
+    <p class="lede">An <b>OP-XY-inspired generative pocket groovebox</b>. Every melodic track runs the unified <b>Flora</b> powerhouse synth, paired with a <b>4-mode Generative Suite</b>, <b>9-style Scene &amp; 4-Scene Song Generator</b>, <b>8-slot History Time Machine</b>, and a bioluminescent <b>Garden Perform Desk</b>.</p>
+    <div class="ctas">
+      <a class="cta primary" href="emu/">Try Live in Browser</a>
+      <a class="cta" href="install/">Install on FM-1</a>
+      <a class="cta" href="manual/">Read Manual</a>
+    </div>
+  </div>
+  <div class="hero-demo">
+    <img src="img/readme-demo.png" width="320" height="320" alt="Real SoundPlant firmware running live: bioluminescent Garden Perform Desk, Flora synths (Acid 303, Wavetable, FM 2-OP, Chord), Gen Contour & Timbre lane, and Arrange">
+    <small>Real 44.1 kHz firmware — captured straight from the FM-1 engine</small>
+  </div>
+</section>
+
+<div class="stats" aria-label="Highlights">
+  <div class="stat"><b>6 Worlds</b><span>Unified Flora synth on every track</span></div>
+  <div class="stat"><b>4 Modes</b><span>Seed, Turing, Euclid &amp; Contour Gen</span></div>
+  <div class="stat"><b>9 Styles</b><span>1-press scene &amp; 4-scene Grow Song</span></div>
+  <div class="stat"><b>8× Rewind</b><span>Live rolling generation time machine</span></div>
 </div>
+
 __STATUS__
+
+<h2>Why SoundPlant</h2>
+<div class="grid2">
+  <article class="fcard">
+    <img src="img/screen-flora-303.png" width="240" height="240" alt="Flora Acid 303 engine with diode resonance curve">
+    <div>
+      <h3>Flora Unified Synth + 6 Bespoke UIs</h3>
+      <p>Analog/303, Wavetable, 2-OP FM, 4-voice Chord, 6-material Modal, and Sample/Slice/Grain on <b>every melodic track</b> — with Gen 2, 7 filter models, wavefolder, and 24 continuous LFO targets.</p>
+    </div>
+  </article>
+  <article class="fcard">
+    <img src="img/screen-garden.png" width="240" height="240" alt="Bioluminescent Garden Perform Desk with mycelium roots">
+    <div>
+      <h3>Garden Perform Desk &amp; Mycelium</h3>
+      <p>Eight synth-matched bioluminescent plants linked by pulsing subterranean roots, plus 4 live performance macros: <b>ENERGY</b>, <b>EVOLVE</b>, <b>CHORDS</b> conductor, and <b>BLOOM</b>.</p>
+    </div>
+  </article>
+  <article class="fcard">
+    <img src="img/screen-gen-contour.png" width="240" height="240" alt="Gen Contour live arch curve and gravity-snapped notes">
+    <div>
+      <h3>4-Mode Per-Track Generative Suite</h3>
+      <p>Generate musical phrases live with <b>Seed</b>, <b>Turing</b> shift registers, rotating <b>Euclid</b> polygons, and chord-gravity <b>Contour</b> curves — then lock any track with <b>1-press Freeze</b>.</p>
+    </div>
+  </article>
+  <article class="fcard">
+    <img src="img/screen-garden-history.png" width="240" height="240" alt="Garden 8-slot History Time Machine rewound to H3/4">
+    <div>
+      <h3>8-Slot Rolling History Time Machine</h3>
+      <p>Auto-captures every roll and every 4 bars of live evolution. Turn <b>PRESET</b> on Garden to rewind through your last 8 generations live, audition variations, and hit <b>FREEZE ALL</b>.</p>
+    </div>
+  </article>
+  <article class="fcard">
+    <img src="img/screen-gen-timbre.png" width="240" height="240" alt="Timbre Gen 16-step bipolar automation lane">
+    <div>
+      <h3>Timbre Gen + 9-Style Grow Song</h3>
+      <p>Add 16-step generative cutoff, shaper, decay &amp; pan automation — or pick from <b>9 styles</b> and press <b>GROW SONG</b> for an instant 4-scene <b>Intro → Groove → Break → Peak</b> song.</p>
+    </div>
+  </article>
+  <article class="fcard">
+    <img src="img/screen-flora-wt.png" width="240" height="240" alt="Flora 3D isometric Wavetable mountain">
+    <div>
+      <h3>1-Tap Personality Switching</h3>
+      <p>Switch any track between 9 synth personalities via <code>SYNTH TYPE</code> without wiping FX, sends, LFO, or Gen. Load Serum/Vital wavetables and import Juno-106 or Prophet-5 banks.</p>
+    </div>
+  </article>
+  <article class="fcard">
+    <img src="img/screen-arrange.png" width="240" height="240" alt="Arrange screen with 3-char track synth badges">
+    <div>
+      <h3>64-Step Sequencer, Weave &amp; Throws</h3>
+      <p>Step tricks, per-step parameter locks, dedicated MOD lanes, <b>Weave</b> pattern cross-pollination, 24 momentary <b>Throws</b>, 32 scenes, and full USB / Bluetooth / TRS MIDI.</p>
+    </div>
+  </article>
+  <article class="fcard">
+    <img src="img/screen-flora-chord.png" width="240" height="240" alt="Flora Chord voicing bars and illuminated 2-octave mini keyboard">
+    <div>
+      <h3>Laptop-Ready Studio Emulator</h3>
+      <p>Run the real 44.1 kHz firmware in Chrome, Safari, Edge, or Firefox with <b>Big Screen / Studio Split</b> zoom, a <b>Quick-Hold Modifier Dock</b> for laptop button chords, and fullscreen WebGL Garden.</p>
+    </div>
+  </article>
+</div>
+
+<h2>Web Studio &amp; Tools</h2>
 <nav class="ways" aria-label="Get SoundPlant">
-  <a href="emu/"><strong>Try it in the browser</strong><span>Play it right here, with sound, and watch a night garden grow from your tracks. It runs the same code as the FM-1, so you don't need one.</span></a>
-  <a href="manual/"><strong>Read the manual</strong><span>Start with the ten-minute quick start, then look up any page or gesture.</span></a>
-  <a href="install/"><strong>Install</strong><span>Connect your FM-1 by USB and install from Chrome or Edge. There's nothing to install on your computer.</span></a>
-  <a href="samples/"><strong>Samples</strong><span>Load up to 32 of your own samples onto the FM-1, and rename, reorder or swap them any time.</span></a>
-  <a href="presets/"><strong>Presets</strong><span>Send preset packs to the FM-1's 64 user presets.</span></a>
-  <a href="project/"><strong>Project</strong><span>Edit a backup of your projects on the computer: the tempo, the steps, the scenes and the song.</span></a>
-  <a href="backup/"><strong>Backup</strong><span>Save your projects, presets and samples to a file, and load them back later.</span></a>
-  <a href="export/"><strong>Export</strong><span>Make a WAV of a song or a scene from one of your projects, in your browser.</span></a>
+  <a href="emu/"><strong>Live Emulator</strong><span>Play the real firmware in your browser with Studio Big Screen, Laptop Hold Dock, Preset Lab, and Night Garden.</span></a>
+  <a href="install/"><strong>Web Installer</strong><span>Connect your FM-1 over USB in Chrome or Edge to flash SoundPlant — or restore stock firmware any time.</span></a>
+  <a href="manual/"><strong>Manual</strong><span>Ten-minute quick start, Flora synth guide, Generative Suite, Garden Perform Desk, and every gesture.</span></a>
+  <a href="samples/"><strong>Samples &amp; Wavetables</strong><span>Upload up to 32 custom samples and Serum/Vital wavetables to your FM-1.</span></a>
+  <a href="presets/"><strong>Presets &amp; Converters</strong><span>Send preset packs and convert Juno-106 / Prophet-5 banks straight into Flora.</span></a>
+  <a href="project/"><strong>Project Editor</strong><span>Inspect and edit backed-up projects on desktop: tempo, steps, scenes, and song.</span></a>
+  <a href="backup/"><strong>Backup &amp; Restore</strong><span>Save projects, presets, and samples to a file and restore them whenever you want.</span></a>
+  <a href="export/"><strong>WAV Export</strong><span>Render a full song or scene straight to WAV in your browser via WebAssembly.</span></a>
 __DOWNLOAD__
-  <a href="__REPO__"><strong>Source</strong><span>On GitHub under GPL-3.0 (most files are MPL-2.0). Built on fm1-base and felucca-bsp, which grew out of Felucca by Leo Kuroshita (Hügelton Instruments).</span></a>
+  <a href="__REPO__"><strong>Source on GitHub</strong><span>GPL-3.0 as a whole (most files MPL-2.0). Built on fm1-base and felucca-bsp from Felucca by Leo Kuroshita.</span></a>
 </nav>
 
-<h2>What's in it</h2>
-<ul class="feat">
-  <li><b>Eight tracks</b>, each with eight patterns of up to 64 steps. Give a track one of nine synths: knit (an everyday subtractive voice with supersaw unison, oscillator sync, cross-modulation and an analog knob), rayon (FM, with an optional second pair of operators), jacquard (wavetables), bellows (an organ), tartan (Chordism's chords: four voices a key, morphing), lace (a resonator: bars, bells, bowls, glass and strings, struck, blown or bowed), cane and voile (physical models and voices from Mutable Instruments Braids) or acid (a TB-303 bass line, with accent and slide). Or play the sample bank with sample, chop up breaks with slice, spin it into clouds of grains with tulle, put eleven drums on the black keys with the kit, or play another synth over USB or Bluetooth with midi. Start from 169 factory presets, and save 64 of your own (or bring them in as preset packs).</li>
-  <li>Add <b>tricks</b> to any step: pulse, hold, multiply, ramps, bends, jumps, skips and more. <b>Lock</b> any knob to its own value on any step.</li>
-  <li><b>Weave</b> two patterns together. They can take turns bar by bar or step by step, or one can play its rhythm with the other's notes.</li>
-  <li>Use the <b>players</b> to arpeggiate, to strum a recorded chord from a single key, or to hold notes.</li>
-  <li>Use <b>the conductor</b> to lead your tracks through a key, a scale and a chord progression.</li>
-  <li>Hold a key for a <b>throw</b>: a stutter, an echo, a build-up or another momentary effect, on the drums or the rest of the band. There are twelve for each, and you can record them as you play.</li>
-  <li>Mix it with two <b>send effects</b> (the reverb's modes include the PlayStation's own reverbs), EQ and a compressor on the master. Then arrange it into a <b>song</b> of up to thirty-two <b>scenes</b>.</li>
-  <li>The FM-1 can read its screen aloud with <a href="https://charlesvestal.github.io/fm1-reader/">FM-1 Screen Reader</a>.</li>
-</ul>
-<p class="small">To go back to the official firmware, use "Back to the stock firmware" in the installer, or
-M-VAVE's own updater, M-UPGRADE, from <a href="https://www.m-vave.com/download">m-vave.com/download</a>. SoundPlant
-owes a lot of its way of working to teenage engineering's OP-XY. M-VAVE, FM-1 and OP-XY are trademarks of their
-owners; SoundPlant is not affiliated with any of them.</p>
+<p class="small">To return to stock firmware, use "Back to the stock firmware" in the installer or M-UPGRADE from <a href="https://www.m-vave.com/download">m-vave.com/download</a>. SoundPlant's workflow is inspired by teenage engineering's OP-XY; M-VAVE, FM-1, and OP-XY are trademarks of their owners and SoundPlant is not affiliated with any of them. Also supports <a href="https://charlesvestal.github.io/fm1-reader/">FM-1 Screen Reader</a>.</p>
 </main>
 </body>
 </html>

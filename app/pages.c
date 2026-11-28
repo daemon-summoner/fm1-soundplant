@@ -36,16 +36,20 @@ static const theme_t THEMES[] = {
      RGB(142, 150, 205), RGB(238, 241, 255), RGB(120, 128, 190), RGB(255, 40, 40), RGB(230, 236, 255),
      {RGB(255, 64, 129), RGB(255, 145, 30), RGB(255, 230, 40), RGB(60, 255, 120), RGB(0, 225, 255),
       RGB(60, 120, 255), RGB(160, 92, 255), RGB(235, 64, 255)}, 6, 10, 1},
+    {"flora", RGB(6, 7, 16), RGB(13, 16, 34), RGB(24, 28, 56), RGB(36, 42, 82), RGB(70, 78, 132),
+     RGB(142, 156, 214), RGB(240, 246, 255), RGB(122, 138, 206), RGB(255, 48, 64), RGB(32, 220, 255),
+     {RGB(255, 72, 208), RGB(40, 255, 178), RGB(255, 232, 120), RGB(32, 220, 255), RGB(82, 138, 255),
+      RGB(189, 90, 255), RGB(166, 255, 92), RGB(255, 166, 238)}, 6, 10, 1},
 };
 #define NTHEMES (sizeof THEMES / sizeof THEMES[0])
-#define THEME_PRISM 3
+#define THEME_DEFAULT 4
 #define THEME_SET 0x80u                               /* rsv[1]: a theme picked since 0.11 (before: 0 the default, then the
-                                                       * tape deck, then b/w, now prism; 1 and 2 as they were) */
+                                                       * tape deck, then b/w, then prism, now soundplant; 1 and 2 as they were) */
 #define LARGE_TYPE 0x40u                              /* rsv[1] with THEME_SET: large type (Setup > SEL > LARGE TYPE) */
 static int theme_ix(void)
 {
     uint32_t v = proj.rsv[1];
-    return (int)(v & THEME_SET ? (v & 0x3Fu) % NTHEMES : v == 1u || v == 2u ? v : THEME_PRISM);
+    return (int)(v & THEME_SET ? (v & 0x3Fu) % NTHEMES : v == 1u || v == 2u ? v : THEME_DEFAULT);
 }
 static void theme_step(int d)
 {
@@ -62,7 +66,7 @@ static void large_type_set(int on)
 {
     proj.rsv[1] = (uint8_t)(THEME_SET | (on ? LARGE_TYPE : 0u) | (uint32_t)theme_ix());
 }
-static const theme_t *theme = &THEMES[THEME_PRISM];
+static const theme_t *theme = &THEMES[THEME_DEFAULT];
 #define THEME_OF_PROJ() (&THEMES[theme_ix()])
 #define AUTOSAVE_OFF 4u                              /* proj.rsv[2]: SoundPlant saves only when SAVE is pressed */
 #define LOOP_FREE 8u                                  /* proj.rsv[2]: a loop throw let go drifts (seq.loop_free) */
@@ -234,6 +238,7 @@ static const char PAGE_NAMES[] =
 /* the Garden page's knobs: how often a glitch comes, and the song's seed moved (this session's: not in the project) */
 static const char *const GLITCH_NAME[GG_N] = {"off", "soft", "lively", "wild"};
 static uint8_t garden_glitch = GG_SOFT, garden_seed;
+static gen_hist_t gen_hist;
 static void draw_garden(void);
 static char *s_cat(char *b, const char *s);
 static char *num_s(uint32_t v, char *b);
@@ -447,7 +452,8 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_RO
        A_MOD_LANE, A_MOD_REMOVE, A_MOD_CLEAR, A_MOD_TRK, A_MOD_PG, A_MOD_KNOB, A_MOD_ADD, A_MOD_LEARN,
        A_MOD_KIND, A_MOD_TTRK, A_MOD_TPG, A_MOD_TKNOB, A_MOD_TLEARN, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_LOAD_PROJ, A_POLISH,
        A_GEN_BAKE, A_GEN_RESEED, A_GEN_ANCHOR, A_GEN_SNAP, A_GEN_OCT, A_GEN_MOTION,
-       A_GDN_PLANT, A_GDN_RESEED, A_GDN_ANCHOR, A_GDN_SNAP, A_GDN_PRATE, A_GDN_GLITCH, A_GDN_VSEED,
+       A_GDN_STYLE, A_GDN_PLANT, A_GDN_PLANT_STATIC, A_GDN_GROW_SONG, A_GDN_FREEZE, A_GDN_HIST,
+       A_GDN_RESEED, A_GDN_ANCHOR, A_GDN_SNAP, A_GDN_PRATE, A_GDN_GLITCH, A_GDN_VSEED,
        A_FLORA_TYPE,
        A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4, NACTIONS };   /* (A_SLOT_X*: a slot page's
                                                      * extras, the last: pick_sets; A_GO_FX*: Sends' way to GLO's FX I, FX II) */
@@ -466,7 +472,8 @@ static const char ACTION_NAMES[] =
     "ADD LANE\0LEARN\0SHAPE\0TARGET TRACK\0TARGET PAGE\0TARGET KNOB\0LEARN TARGET\0FX I\0FX II\0OSC 1 LEVEL\0"
     "SWEEP TO\0LOAD PROJECT\0POLISH\0"
     "FREEZE TO PATTERN\0RE-SEED\0ANCHOR SNAPSHOT\0SNAP BACK\0OCTAVE\0TIMBRE MOTION\0"
-    "PLANT ALL\0RE-SEED ALL\0ANCHOR ALL\0SNAP BACK ALL\0CHORD RATE\0GLITCH\0SKY SEED\0"
+    "STYLE\0PLANT ALL\0PLANT STATIC\0GROW SONG\0FREEZE ALL\0HISTORY\0"
+    "RE-SEED ALL\0ANCHOR ALL\0SNAP BACK ALL\0CHORD RATE\0GLITCH\0SKY SEED\0"
     "SYNTH TYPE\0"
     "EXTRA 1\0EXTRA 2\0EXTRA 3\0EXTRA 4";
 #define NFL_TYPE 9
@@ -527,7 +534,7 @@ static int pick_sets(int a)
     case A_USB_HOST: case A_KIT_FILTER: case A_CC_IN: case A_MOTION: case A_GLIDE: case A_MOD_VIEW: case A_CPU:
     case A_MOD_TRK: case A_MOD_PG: case A_MOD_KNOB: case A_MOD_KIND: case A_MOD_TTRK: case A_MOD_TPG: case A_MOD_TKNOB:
     case A_K1LEVEL: case A_KSWTO:
-    case A_GEN_OCT: case A_GEN_MOTION: case A_GDN_PRATE: case A_GDN_GLITCH: case A_GDN_VSEED:
+    case A_GEN_OCT: case A_GEN_MOTION: case A_GDN_STYLE: case A_GDN_HIST: case A_GDN_PRATE: case A_GDN_GLITCH: case A_GDN_VSEED:
         return 1;
     default:
         return 0;
@@ -3370,7 +3377,7 @@ static void page_footer(char *t)
         s_cat(t, "KEYS play");
         break;
     case P_GARDEN:
-        s_cat(t, "SEL plant, anchor, glitch|KEYS play");
+        s_cat(t, "PRESET history|SEL style, plant, song");
         break;
     case P_GEN: case P_GEN2:
         s_cat(t, "PRESET re-seed|SEL freeze, anchor");
@@ -4106,10 +4113,21 @@ static void list_steps(int trk)
  * (the projects moved to GLO's list) */
 static void list_home(int keep)
 {
-    static char scl_t[12], vs_t[8];
+    static char scl_t[12], vs_t[8], ht_t[12];
     if (keep == P_GARDEN) {
-        list_head("garden");
+        list_head("generate");
+        list_p(A_GDN_STYLE, GEN_STYLE_N[pats.gen.style % NGEN_STYLE]);
         list_a(A_GDN_PLANT);
+        list_a(A_GDN_PLANT_STATIC);
+        list_a(A_GDN_GROW_SONG);
+        list_a(A_GDN_FREEZE);
+        list_head("history");
+        if (gen_hist.count) {
+            char *e = num_s((uint32_t)gen_hist.cursor + 1u, s_cat(ht_t, "H"));
+            num_s(gen_hist.count, s_cat(e, "/"));
+        } else
+            s_cat(ht_t, "empty");
+        list_p(A_GDN_HIST, ht_t);
         list_a(A_GDN_RESEED);
         list_a(A_GDN_ANCHOR);
         list_a(A_GDN_SNAP);
@@ -4385,7 +4403,7 @@ static void list_build(void)
     } else if (keep == P_GEN || keep == P_GEN2) {
         if (!is_aux(trk)) {
             const gen_trk_t *g = &pats.gen.trk[trk];
-            static char oct_t[8];
+            static char oct_t[8], gh_t[12];
             list_head("generative");
             if (g->mode != GEN_OFF) {
                 list_a(A_GEN_BAKE);
@@ -4393,6 +4411,11 @@ static void list_build(void)
                 list_a(A_GEN_ANCHOR);
                 if (seq.gen[trk].snap_valid)
                     list_a(A_GEN_SNAP);
+            }
+            if (gen_hist.count) {
+                char *e = num_s((uint32_t)gen_hist.cursor + 1u, s_cat(gh_t, "H"));
+                num_s(gen_hist.count, s_cat(e, "/"));
+                list_p(A_GDN_HIST, gh_t);
             }
             num_i((int)(g->oct <= 4 ? g->oct : 2) - 2, oct_t);
             list_p(A_GEN_OCT, oct_t);

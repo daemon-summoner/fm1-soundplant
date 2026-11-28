@@ -16,6 +16,7 @@ const char *const GEN_TIMBRE_N[NGEN_TIMBRE] = {"off", "cutoff", "decay", "timbre
 const char *const GEN_MOTION_N[NGEN_MOTION] = {"step", "smooth", "bar", "accent"};
 const char *const GEN_PROG_N[NPROG] = {"manual", "pop", "minor", "dorian", "neosoul", "lydian", "acid", "ambient", "jazz"};
 const char *const GEN_PRATE_N[4] = {"1 bar", "2 bars", "4 bars", "8 bars"};
+const char *const GEN_STYLE_N[NGEN_STYLE] = {"any", "house", "techno", "acid", "ambient", "dnb", "synthwave", "lofi", "idm"};
 
 static void zero(void *p, uint32_t n);
 

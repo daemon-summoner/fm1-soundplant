@@ -41,17 +41,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FONTS = ROOT / "base" / "assets" / "fonts"
 
-BG, PANEL, PANEL2, LINE = "#06070f", "#0e1022", "#1a1d3a", "#242850"
-TEXT, MUTED = "#eef1ff", "#8e96cd"
+BG, PANEL, PANEL2, LINE = "#060710", "#0d1022", "#181c38", "#242a52"
+TEXT, MUTED = "#f0f6ff", "#8e9cd6"
+# Vivid Cyan (#20DCFF) -> Electric Blue -> Hyper Violet -> Vibrant Electric Neon Purple (#BD5AFF) + bioluminescent accents
 INKS = (
-    "#ff4081",
-    "#ff911e",
-    "#ffe628",
-    "#3cff78",
-    "#00e1ff",
-    "#3c78ff",
-    "#a05cff",
-    "#eb40ff",
+    "#20dcff",
+    "#3cb8ff",
+    "#5c94ff",
+    "#8277ff",
+    "#a264ff",
+    "#bd5aff",
+    "#e052f5",
+    "#28ffb2",
 )
 FPS = 60
 STEPS = 4  # simulation steps per frame: h = 1/240 s
@@ -820,19 +821,18 @@ def hero():
         HW,
         HH,
         "SoundPlant",
-        "SoundPlant turns the M-VAVE FM-1 into a pocket groovebox: eight tracks, fourteen engines, "
-        "169 factory presets and a 64-step sequencer. Eight plants in the track colours grow along a string under the "
-        "name; a pluck runs along it as a pulse, sways each plant as it passes and comes back upside down from the "
-        "far end, while a pulse crosses the spectrum rule.",
+        "SoundPlant turns the M-VAVE FM-1 into an OP-XY-inspired generative pocket groovebox: eight tracks powered by "
+        "the Flora unified synth, a 4-mode generative suite, an 8-slot history time machine, and a bioluminescent Garden "
+        "Perform Desk. Eight cyan-to-purple plants sway along a plucked string under the name.",
     )
     bold, semi, med = font("Bold"), font("SemiBold"), font("Medium")
     n = round(P * FPS)
     tsp = frames(n)
     ti = frames(round(T_INTRO * FPS))
     d.defs += [
-        rad("gv", [(0, "#a05cff", 0.30), (0.55, "#3c78ff", 0.09), (1, "#06070f", 0)]),
-        rad("gr", [(0, "#ff4081", 0.20), (1, "#06070f", 0)]),
-        rad("gc", [(0, "#00e1ff", 0.18), (1, "#06070f", 0)]),
+        rad("gv", [(0, "#bd5aff", 0.34), (0.55, "#5c94ff", 0.12), (1, "#060710", 0)]),
+        rad("gr", [(0, "#20dcff", 0.24), (1, "#060710", 0)]),
+        rad("gc", [(0, "#bd5aff", 0.24), (1, "#060710", 0)]),
         rad("fade", [(0, "#fff", 1), (0.7, "#fff", 0.55), (1, "#000", 0)]),
         f'<mask id="fm"><rect width="{HW}" height="{HH}" fill="url(#fade)"/></mask>',
         f'<pattern id="dots" width="30" height="30" patternUnits="userSpaceOnUse"><circle cx="15" cy="15" r="1.3" fill="{MUTED}" fill-opacity=".34"/></pattern>',
@@ -965,14 +965,14 @@ def hero():
             + "</g></g>"
         )
 
-    over, ow = semi.run("FIRMWARE FOR THE M-VAVE FM-1", 19, 5.2)
+    over, ow = semi.run("GENERATIVE GROOVEBOX FIRMWARE FOR THE M-VAVE FM-1", 19, 4.6)
     b.append(
         reveal(
             f'<path transform="translate({num((HW - ow) / 2, 1)} 80)" d="{over}" fill="{MUTED}"/>',
             0.6,
         )
     )
-    tag, tw = med.run("Turn your FM-1 into a pocket groovebox.", 36)
+    tag, tw = med.run("An OP-XY-inspired generative synth & groovebox in your pocket.", 33)
     b.append(
         reveal(
             f'<path transform="translate({num((HW - tw) / 2, 1)} 358)" d="{tag}" fill="{TEXT}"/>',
@@ -980,10 +980,10 @@ def hero():
         )
     )
     stats = [
-        ("8", "tracks"),
-        ("14", "engines"),
-        ("169", "factory presets"),
-        ("64", "steps"),
+        ("6", "Flora synth worlds"),
+        ("4", "live Gen modes"),
+        ("9", "song styles"),
+        ("8x", "history rewind"),
     ]
     items, tot = [], 0.0
     for k, (nm, lb) in enumerate(stats):
@@ -1262,18 +1262,18 @@ def button(label, c0, c1):
 
 # ---- feature cards: a knob that is turned by a spring from value to value --------------------------------------------
 CARDS = (
-    ("tracks", "Eight tracks"),
-    ("engines", "Fourteen engines"),
-    ("sequencer", "64-step sequencer"),
-    ("players", "Players"),
-    ("weave", "Weave"),
-    ("throws", "Throws"),
-    ("conductor", "Conductor"),
-    ("effects", "Effects and mixer"),
-    ("song", "Scenes and song"),
-    ("midi", "MIDI"),
-    ("backup", "Backup and presets"),
-    ("samples", "Your samples"),
+    ("flora", "Flora unified synth"),
+    ("visuals", "6 bespoke synth UIs"),
+    ("gen", "4-mode Gen Suite"),
+    ("garden", "Garden Perform Desk"),
+    ("history", "8-slot Time Machine"),
+    ("grow", "9 styles & Grow Song"),
+    ("sequencer", "64-step seq & locks"),
+    ("weave", "Weave & live throws"),
+    ("effects", "Send FX & master bus"),
+    ("midi", "USB, BLE & TRS MIDI"),
+    ("web", "Browser Studio & Emu"),
+    ("samples", "Samples & wavetables"),
 )
 
 
@@ -2592,10 +2592,10 @@ def render_all():
         "readme-physics-fm.svg": physics_fm(),
     }
     for name, c0, c1 in (
-        ("manual", INKS[2], INKS[1]),
-        ("browser", INKS[4], INKS[5]),
-        ("install", INKS[3], INKS[4]),
-        ("releases", INKS[6], INKS[7]),
+        ("browser", "#20dcff", "#bd5aff"),
+        ("install", "#20dcff", "#5c94ff"),
+        ("manual", "#5c94ff", "#bd5aff"),
+        ("releases", "#a264ff", "#e052f5"),
     ):
         label = {
             "manual": "Read the manual",

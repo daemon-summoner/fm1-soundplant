@@ -4,38 +4,110 @@
 <!-- emu-page: name -->
 SoundPlant
 <!-- emu-page: description -->
-Play SoundPlant, a pocket groovebox firmware for the M-VAVE FM-1, in your browser: the same code the FM-1 runs.
+Play SoundPlant — an OP-XY-inspired generative pocket groovebox for the M-VAVE FM-1 — right in your browser.
 <!-- emu-page: head -->
 <style>
-/* SoundPlant's cyan: the lights (fm1panel.js draws them; tools/make_pages.py gives the mirror page the same), a held
-   control, the switch and the focus ring */
-:root { --panel-lit: #00e1ff; --panel-lit-ink: #04050c; --panel-lit-white: #b4f6ff; --panel-lit-black: #ec40ff;
-        --panel-dim: #0f6a7a; --panel-dim-white: #cfeaf0; --panel-dim-black: #d9a0e6; }
+/* SoundPlant's Vivid Cyan (#20DCFF) -> Electric Neon Purple (#BD5AFF) identity */
+:root { --sp-cyan: #20dcff; --sp-purple: #bd5aff; --sp-mint: #28ffb2;
+        --sp-grad: linear-gradient(100deg, #20dcff 0%, #6c8eff 50%, #bd5aff 100%);
+        --panel-lit: #20dcff; --panel-lit-ink: #04050c; --panel-lit-white: #b8f6ff; --panel-lit-black: #bd5aff;
+        --panel-dim: #11627c; --panel-dim-white: #cceaf4; --panel-dim-black: #9d68cc; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --accent: #00e1ff; --teal: #3cff78; }
+  :root:not([data-theme="light"]) { --ground: #060710; --card: #0d1022; --rule: #242a52; --muted: #8e9cd6; --ink: #f0f6ff;
+                                    --accent: #20dcff; --teal: #28ffb2; --focus: #bd5aff; }
 }
-:root[data-theme="dark"] { --accent: #00e1ff; --teal: #3cff78; }
-.held .btnface, .held .keyface { stroke: #00e1ff; }
-.start button { background: #00e1ff; color: #04050c; }
-.hit:focus-visible { outline-color: #00e1ff; }
+:root[data-theme="dark"] { --ground: #060710; --card: #0d1022; --rule: #242a52; --muted: #8e9cd6; --ink: #f0f6ff;
+                           --accent: #20dcff; --teal: #28ffb2; --focus: #bd5aff; }
+main { transition: max-width .2s ease; }
+.emu-hero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .6rem 1.4rem; margin: 0 0 1rem; }
+.emu-hero h1 { font: 700 2.3rem/1 "Barlow Semi Condensed", "Barlow", sans-serif; margin: 0;
+               background: var(--sp-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.emu-hero p { margin: .25rem 0 0; color: var(--muted); max-width: 54ch; }
+.emu-pills { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.emu-pill { font: 600 .82rem/1 "Barlow Semi Condensed", sans-serif; letter-spacing: .04em; text-transform: uppercase;
+            padding: .35rem .65rem; border-radius: 999px; border: 1px solid rgba(32, 220, 255, .35);
+            background: rgba(32, 220, 255, .08); color: var(--accent); }
+.emu-pill.purple { border-color: rgba(189, 90, 255, .4); background: rgba(189, 90, 255, .1); color: var(--sp-purple); }
+.held .btnface, .held .keyface { stroke: #20dcff; stroke-width: 3.5; filter: drop-shadow(0 0 6px rgba(32, 220, 255, .8)); }
+.latched .btnface, .latched .keyface { stroke: #bd5aff; stroke-width: 3.5; filter: drop-shadow(0 0 8px rgba(189, 90, 255, .95)); }
+.start { background: radial-gradient(circle at 50% 45%, rgba(32, 220, 255, .14), rgba(6, 7, 16, .82) 70%); backdrop-filter: blur(4px); }
+.start button { background: var(--sp-grad); color: #05060e; font-weight: 700; padding: .8em 2em;
+                box-shadow: 0 0 28px rgba(32, 220, 255, .45), 0 0 48px rgba(189, 90, 255, .28); transition: transform .12s, box-shadow .15s; }
+.start button:hover { transform: translateY(-1px) scale(1.02); box-shadow: 0 0 36px rgba(32, 220, 255, .65), 0 0 60px rgba(189, 90, 255, .4); }
+.hit:focus-visible { outline-color: #20dcff; }
+/* Big Screen & Studio Split screen scaling (keeps SVG hitboxes 100% aligned with the panel) */
+.device canvas { image-rendering: pixelated; transition: box-shadow .2s; }
+html.emu-big:not(.garden-on) .devicebox { padding-top: 404px; overflow: visible; }
+html.emu-big:not(.garden-on) .device canvas {
+  position: absolute; left: 50%; top: -396px; transform: translateX(-50%);
+  width: 380px; height: 380px; border-radius: 14px; z-index: 6;
+  box-shadow: 0 0 0 2px rgba(32, 220, 255, .65), 0 0 34px rgba(189, 90, 255, .32), 0 18px 42px rgba(0, 0, 0, .65);
+}
+@media (min-width: 980px) {
+  html.emu-studio:not(.garden-on) main { max-width: 1360px; }
+  html.emu-studio:not(.garden-on) .devicebox { padding-left: 448px; overflow: visible; }
+  html.emu-studio:not(.garden-on) .device canvas {
+    position: absolute; left: -440px; top: 50%; transform: translateY(-50%);
+    width: 424px; height: 424px; border-radius: 16px; z-index: 6;
+    box-shadow: 0 0 0 2px rgba(32, 220, 255, .7), 0 0 40px rgba(189, 90, 255, .35), 0 20px 50px rgba(0, 0, 0, .7);
+  }
+}
+@media (max-width: 979px) {
+  html.emu-studio:not(.garden-on) .devicebox { padding-top: min(88vw, 390px); overflow: visible; }
+  html.emu-studio:not(.garden-on) .device canvas {
+    position: absolute; left: 50%; top: calc(-1 * min(88vw, 390px) + 8px); transform: translateX(-50%);
+    width: min(84vw, 372px); height: min(84vw, 372px); border-radius: 14px; z-index: 6;
+    box-shadow: 0 0 0 2px rgba(32, 220, 255, .65), 0 0 34px rgba(189, 90, 255, .32);
+  }
+}
+/* Laptop Hold/Latch Dock + Screen Zoom toolbar */
+.sp-dock { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .6rem; margin: 0 0 .95rem;
+           padding: .65rem .9rem; border-radius: 14px; background: var(--card);
+           border: 1px solid var(--rule); box-shadow: 0 4px 20px rgba(0, 0, 0, .2); }
+.sp-dock-lbl { font: 700 .78rem/1 "Barlow Semi Condensed", sans-serif; letter-spacing: .07em;
+               text-transform: uppercase; color: var(--muted); margin-right: .15rem; }
+.sp-dock button { font: 600 .88rem/1 "Barlow", sans-serif; color: var(--ink); background: var(--ground);
+                  border: 1px solid var(--rule); border-radius: 8px; padding: .42rem .72rem; cursor: pointer;
+                  min-height: 2.1em; transition: border-color .12s, background .12s, color .12s, box-shadow .12s; }
+.sp-dock button:hover { border-color: var(--sp-cyan); }
+.sp-dock button[aria-pressed="true"] { background: rgba(189, 90, 255, .2); color: var(--ink);
+                                       border-color: var(--sp-purple); box-shadow: 0 0 12px rgba(189, 90, 255, .4); }
+.sp-dock button.sp-hold-arm[aria-pressed="true"] { background: var(--sp-grad); color: #05060e; border-color: transparent;
+                                                   box-shadow: 0 0 16px rgba(32, 220, 255, .45); }
+.sp-dock .sp-seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 9px; overflow: hidden; background: var(--ground); }
+.sp-dock .sp-seg button { border: 0; border-radius: 0; background: transparent; padding: .4rem .68rem; }
+.sp-dock .sp-seg button[aria-pressed="true"] { background: var(--sp-cyan); color: #05060e; box-shadow: none; }
+.sp-dock-sep { width: 1px; height: 1.5rem; background: var(--rule); margin: 0 .15rem; }
+.sp-dock-held { font: 600 .84rem/1.2 "Barlow", sans-serif; color: var(--sp-purple); margin-left: auto; }
+.sp-dock-held:empty { display: none; }
+.sp-dock button#sp-release { border-color: rgba(255, 72, 208, .55); color: #ff7ae0; }
+.sp-dock button#sp-release[hidden] { display: none; }
+html.garden-on .sp-dock, html.garden-on .sp-quick { display: none; }
+/* Condensed 2-column Quick-Start cards */
+.sp-quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .65rem; margin: 1.1rem 0 0; }
+.sp-qcard { padding: .75rem .9rem; border-radius: 12px; background: var(--card); border: 1px solid var(--rule); }
+.sp-qcard b { display: block; font: 700 .98rem/1.2 "Barlow Semi Condensed", sans-serif; color: var(--accent); margin: 0 0 .25rem; }
+.sp-qcard p { margin: 0; font-size: .88rem; color: var(--muted); line-height: 1.4; }
 .help p, .help ul { color: var(--muted); }
 /* the Night Garden (garden.js): the canvas fills the window, the FM-1 docks in the corner and stays playable, and the
    page's other parts step aside while html.garden-on */
+#garden-open { background: linear-gradient(100deg, rgba(32, 220, 255, .14), rgba(189, 90, 255, .18)); border-color: rgba(32, 220, 255, .55); }
 #garden-open[disabled] { opacity: .55; cursor: not-allowed; }
 .garden { position: fixed; inset: 0; z-index: 10; background: #06070f; color: #ebebf5; font: 600 .92rem/1.3 "Barlow", "Helvetica Neue", Arial, sans-serif;
-          --ink: #ebebf5; --muted: #a9adc8; --card: rgba(255, 255, 255, .09); --ground: #06070f; --focus: #79adff; --bad: #ff8a73; }
+          --ink: #ebebf5; --muted: #a9adc8; --card: rgba(255, 255, 255, .09); --ground: #06070f; --focus: #bd5aff; --bad: #ff8a73; }
 .garden[hidden] { display: none; }
 .garden canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: #06070f; }
 .garden.idle { cursor: none; }
 .garden-top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; flex-direction: column; gap: .6rem; }
 .garden-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; transition: opacity .5s; }
 .garden.idle .garden-bar:not(:focus-within) { opacity: 0; }
-.garden-title { font: 700 1.15rem/1 "Barlow Semi Condensed", "Barlow", sans-serif; letter-spacing: .04em; margin-right: .4rem; text-shadow: 0 0 12px #00e1ff; }
-.garden-bar button, .garden-bar .garden-int { font: inherit; color: var(--ink); background: rgba(6, 7, 15, .6); border: 1px solid rgba(235, 235, 245, .35);
-              border-radius: 8px; padding: .3em .8em; min-height: 2.2em; cursor: pointer; backdrop-filter: blur(6px); }
+.garden-title { font: 700 1.15rem/1 "Barlow Semi Condensed", "Barlow", sans-serif; letter-spacing: .04em; margin-right: .4rem;
+                text-shadow: 0 0 14px #20dcff, 0 0 24px rgba(189, 90, 255, .55); }
+.garden-bar button, .garden-bar .garden-int { font: inherit; color: var(--ink); background: rgba(6, 7, 15, .65); border: 1px solid rgba(32, 220, 255, .32);
+              border-radius: 8px; padding: .3em .8em; min-height: 2.2em; cursor: pointer; backdrop-filter: blur(8px); }
 .garden-bar .garden-int { display: inline-flex; padding: 0; gap: 0; overflow: hidden; cursor: default; }
 .garden-bar .garden-int button { border: 0; border-radius: 0; background: transparent; backdrop-filter: none; }
-.garden-bar button[aria-pressed="true"] { background: #00e1ff; color: #04050c; border-color: #00e1ff; }
+.garden-bar button[aria-pressed="true"] { background: var(--sp-grad); color: #04050c; border-color: transparent; }
 .garden-bar button:disabled { opacity: .45; cursor: not-allowed; }
 .garden-bar button[hidden] { display: none; }
 .garden-bar #garden-close { margin-left: auto; }
@@ -96,7 +168,7 @@ html.garden-on.garden-screen-pop .device canvas { position: fixed; left: auto; t
 .demos fieldset:disabled .demo { opacity: .55; cursor: not-allowed; }
 .demos-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0 0; }
 .demos button { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--muted); border-radius: 8px; padding: .3em .8em; cursor: pointer; min-height: 2.2em; }
-.demos button.primary { background: #00e1ff; color: #04050c; border-color: #00e1ff; }
+.demos button.primary { background: var(--sp-grad); color: #04050c; border-color: transparent; font-weight: 700; }
 .demos button:disabled { opacity: .5; cursor: not-allowed; }
 .demos [hidden] { display: none; }
 .demos-confirm { margin: .8rem 0 0; padding: .7rem .9rem; border: 1px solid var(--accent); border-radius: 10px; }
@@ -142,14 +214,56 @@ html.garden-on .presets { display: none; }
 <!-- emu-page: header -->
 <!-- emu-page: top -->
 <!-- (in the main part: the site's own header is the page's banner, tools/make_pages.py dress) -->
-<header>
-  <h1>SoundPlant</h1>
-  <p>a pocket groovebox for the FM-1, in the browser: the same code the FM-1 runs</p>
+<header class="emu-hero">
+  <div>
+    <h1>SoundPlant Live Emulator</h1>
+    <p>The real M-VAVE FM-1 firmware running at 44.1 kHz in WebAssembly — Flora powerhouse synth on every track, 4-mode generative suite, and 8-slot history time machine.</p>
+  </div>
+  <div class="emu-pills" aria-hidden="true">
+    <span class="emu-pill">Flora Synth</span>
+    <span class="emu-pill purple">Generative Suite</span>
+    <span class="emu-pill">Big Screen Ready</span>
+  </div>
 </header>
+<div class="sp-dock" id="sp-dock" role="toolbar" aria-label="Screen size and button hold helpers">
+  <span class="sp-dock-lbl">Screen</span>
+  <span class="sp-seg" role="group" aria-label="Screen size">
+    <button type="button" data-screen="panel" aria-pressed="true">Panel</button>
+    <button type="button" data-screen="big" aria-pressed="false">Big</button>
+    <button type="button" data-screen="studio" aria-pressed="false">Studio</button>
+  </span>
+  <span class="sp-dock-sep" aria-hidden="true"></span>
+  <span class="sp-dock-lbl">Hold</span>
+  <button type="button" class="sp-hold-arm" id="sp-hold-mode" aria-pressed="false" title="Click any button or step key to hold it down while you press other buttons or turn knobs">Hold Any</button>
+  <button type="button" data-hold-btn="HOME" aria-pressed="false" title="Hold HOME (Shift): press REC to undo, PLAY to redo, White 1-3 to load">HOME</button>
+  <button type="button" data-hold-btn="SEQ" aria-pressed="false" title="Hold SEQ: play notes to load a chord, or turn PRESET to swap sounds">SEQ</button>
+  <button type="button" data-hold-btn="REC" aria-pressed="false" title="Hold REC: live record, or REC+OCT to clear steps">REC</button>
+  <button type="button" data-hold-btn="SEL" aria-pressed="false" title="Hold SEL: open quick list or help">SEL</button>
+  <span class="sp-dock-held" id="sp-held-status" role="status"></span>
+  <button type="button" id="sp-release" hidden>Release all</button>
+</div>
 <!-- emu-page: bar -->
-<button type="button" id="garden-open" aria-pressed="false" aria-describedby="garden-why" disabled>Garden</button>
-<span id="garden-why" class="sr">Open the night garden: a plant for each track that moves with what the track plays. Available once the emulator is on.</span>
+<button type="button" id="garden-open" aria-pressed="false" aria-describedby="garden-why" disabled>Night Garden</button>
+<span id="garden-why" class="sr">Open the fullscreen WebGL Night Garden: a plant for each track that moves with what the track plays. Available once the emulator is on.</span>
 <!-- emu-page: end -->
+<div class="sp-quick" aria-label="Quick start gestures">
+  <div class="sp-qcard">
+    <b>1. Instant Generative Groove</b>
+    <p>Press <b>HOME</b>, turn <b>SELECT</b> twice to <b>Garden</b>, press <b>SEL</b> → pick <b>STYLE</b> → <b>PLANT ALL</b> (or <b>GROW SONG</b> for 4 scenes), then hit <kbd>Space</kbd>.</p>
+  </div>
+  <div class="sp-qcard">
+    <b>2. Rewind &amp; Freeze Magic</b>
+    <p>On <b>Garden</b>, turn <b>PRESETS</b> (or <kbd>,</kbd>/<kbd>.</kbd>) to scrub the last 8 generations live. Hear a keeper? <b>SEL → FREEZE ALL</b> locks it to patterns.</p>
+  </div>
+  <div class="sp-qcard">
+    <b>3. Morph Any Track's Synth</b>
+    <p>Turn <b>ALGORITHM</b> (<kbd>[</kbd>/<kbd>]</kbd>) to pick a track → <b>EDIT → SEL → SYNTH TYPE</b> to jump between Acid 303, Wavetable, FM 2-OP, Chord, Modal, or Grain.</p>
+  </div>
+  <div class="sp-qcard">
+    <b>4. Laptop Button Chords</b>
+    <p>Click <b>Hold Any</b> (or <kbd>Shift</kbd>-click / right-click) to pin any modifier or step key down, then click other buttons or drag knobs for parameter locks.</p>
+  </div>
+</div>
 <section class="demos" id="demos" aria-labelledby="demos-h">
   <h2 id="demos-h">Demo songs</h2>
   <p id="demos-intro">Songs in different styles, made with SoundPlant's own sounds. One loads into the FM-1 above and replaces your three projects and your presets; Undo puts them back. <span id="demos-off">Switch the FM-1 on to pick one.</span></p>
@@ -196,6 +310,28 @@ html.garden-on .presets { display: none; }
   <div id="presets-list"></div>
 </section>
 <script type="module">
+(() => {
+  const dock = document.getElementById("sp-dock"), root = document.documentElement;
+  if (!dock) return;
+  const btns = [...dock.querySelectorAll("[data-screen]")];
+  const KEY = "soundplant-emu-screen";
+  let mode = "panel";
+  try {
+    const s = localStorage.getItem(KEY);
+    if (s === "panel" || s === "big" || s === "studio") mode = s;
+    else if (window.innerWidth >= 1080) mode = "studio";
+  } catch {}
+  const set = (m) => {
+    mode = m;
+    root.classList.toggle("emu-big", m === "big");
+    root.classList.toggle("emu-studio", m === "studio");
+    for (const b of btns) b.setAttribute("aria-pressed", b.dataset.screen === m ? "true" : "false");
+    try { localStorage.setItem(KEY, m); } catch {}
+    window.dispatchEvent(new Event("resize"));
+  };
+  for (const b of btns) b.addEventListener("click", () => set(b.dataset.screen));
+  set(mode);
+})();
 import("./presets.js").then((lab) => lab.start()).catch((e) => {
   const text = `The presets could not be listed: ${e && e.message || e}`;
   document.getElementById("presets-error").textContent = text;
@@ -248,7 +384,7 @@ import("./presets.js").then((lab) => lab.start()).catch((e) => {
       <li>White keys 1–8: <kbd>Q</kbd>–<kbd>I</kbd>, 9–16: <kbd>A</kbd>–<kbd>K</kbd>. Black keys 1–11: <kbd>1</kbd>–<kbd>0</kbd>, <kbd>-</kbd>.</li>
       <li>Hold <kbd>Esc</kbd> for HOME (the shift key), <kbd>/</kbd> for SEQ (held: play the notes a step will take).</li>
       <li><kbd>Space</kbd> PLAY, <kbd>Enter</kbd> REC, <kbd>Z</kbd> / <kbd>X</kbd> OCT− / OCT+.</li>
-      <li><kbd>↑</kbd> <kbd>↓</kbd> turn SELECT.</li>
+      <li><kbd>↑</kbd> <kbd>↓</kbd> turn SELECT; <kbd>[</kbd> <kbd>]</kbd> turn ALGORITHM (track); <kbd>,</kbd> <kbd>.</kbd> turn PRESETS (history / next sound).</li>
       <li><kbd>Tab</kbd> moves through the knobs, buttons and keys; there <kbd>Space</kbd> or <kbd>Enter</kbd> presses the one you are on, and the arrow keys turn a knob.</li>
     </ul>
   </div>

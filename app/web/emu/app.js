@@ -22,11 +22,11 @@ function moveStore() {
 }
 
 // what each control does, on hover and for a screen reader (the Buttons list below the panel says the same)
-const TIP = { FX: "Sends and effects", SEL: "The page's list: copy, paste, weave, presets", ENV: "Envelope and filter",
-  LFO: "LFO", EDIT: "The sound", GLO: "Mix, master and setup", HOME: "Arrange; held, the shift key", SAVE: "Save",
-  ARP: "Players: arp, strum, hold", SEQ: "Steps; held, play the notes a step takes", PLAY: "Start / stop",
-  REC: "Held: record; stopped, a tap: step record", "OCT-": "An octave down", "OCT+": "An octave up", SELECT: "Page",
-  ALGORITHM: "Track", PRESETS: "Next sound", MASTER: "Volume" };
+const TIP = { FX: "Sends and insert FX", SEL: "Page menu: style, plant, freeze, synth type, copy/paste", ENV: "Envelope and 7-mode filter",
+  LFO: "Per-track source-aware LFO", EDIT: "Flora synth engine & 6 bespoke UIs", GLO: "Mix, master EQ/FX and setup", HOME: "Arrange, Song, and Garden Perform Desk (hold = shift)", SAVE: "Save",
+  ARP: "Players, Weave, and 4-mode Gen Suite", SEQ: "64-step sequencer (hold to enter chords)", PLAY: "Start / stop",
+  REC: "Held: live record; tap stopped: step record", "OCT-": "Octave down", "OCT+": "Octave up", SELECT: "Page",
+  ALGORITHM: "Track", PRESETS: "History rewind (Garden) / Re-seed (Gen) / Next sound", MASTER: "Volume" };
 function tips() {
   for (const [n, b] of Object.entries(buttons)) if (TIP[n]) { b.hit.title = TIP[n]; b.hit.setAttribute("aria-description", TIP[n]); }
   for (const [n, k] of Object.entries(knobs)) {
@@ -63,6 +63,16 @@ function keyboard() {
     if (focus.keeps(e.key, hit !== null)) return;   // reached with Tab: presses it
     if (e.code === "ArrowUp" || e.code === "ArrowDown") {
       turn(knobs.SELECT, e.code === "ArrowUp" ? 1 : -1);
+      e.preventDefault(); e.stopPropagation();
+      return;
+    }
+    if (e.code === "BracketLeft" || e.code === "BracketRight") {
+      turn(knobs.ALGORITHM, e.code === "BracketRight" ? 1 : -1);
+      e.preventDefault(); e.stopPropagation();
+      return;
+    }
+    if (e.code === "Comma" || e.code === "Period") {
+      turn(knobs.PRESETS, e.code === "Period" ? 1 : -1);
       e.preventDefault(); e.stopPropagation();
       return;
     }
@@ -299,10 +309,136 @@ function presetLab(ctx) {
     .catch((e) => ctx.status("The Preset lab could not start: " + (e && e.message || e)));
 }
 
+// Laptop-friendly Hold/Latch modifier dock + "Hold Any" click-to-latch mode
+// (Screen zoom Panel / Big / Studio is initialized immediately on page load in page.html)
+function studioControls() {
+  const dock = document.getElementById("sp-dock");
+  if (!dock) return;
+  const holdModeBtn = document.getElementById("sp-hold-mode");
+  const modBtns = [...dock.querySelectorAll("[data-hold-btn]")];
+  const statusEl = document.getElementById("sp-held-status");
+  const releaseBtn = document.getElementById("sp-release");
+
+  let holdArm = false;
+  const dockBtns = new Set(); // button labels held via the dock
+  const dockKeys = new Set(); // key indices held via Hold Any
+
+  const refreshHoldUI = () => {
+    const names = [];
+    for (const lbl of Object.keys(buttons)) {
+      const b = buttons[lbl];
+      const isHeld = dockBtns.has(lbl) || b.g.classList.contains("latched");
+      if (isHeld) names.push(lbl);
+    }
+    keys.forEach((k, i) => {
+      if (dockKeys.has(i) || (k && k.g.classList.contains("latched"))) names.push(k.name.replace("White key ", "W").replace("Black key ", "B"));
+    });
+    for (const b of modBtns) b.setAttribute("aria-pressed", dockBtns.has(b.dataset.holdBtn) ? "true" : "false");
+    holdModeBtn.setAttribute("aria-pressed", holdArm ? "true" : "false");
+    statusEl.textContent = names.length ? `Holding: ${names.join(" + ")}` : "";
+    releaseBtn.hidden = names.length === 0;
+  };
+
+  const toggleMod = (lbl) => {
+    const b = buttons[lbl];
+    if (!b) return;
+    const id = "sp_dock_b_" + b.bit;
+    if (dockBtns.has(lbl)) {
+      dockBtns.delete(lbl);
+      b.g.classList.remove("latched");
+      letGo(id);
+    } else {
+      dockBtns.add(lbl);
+      holdDown(id, "btn", b.bit);
+      b.g.classList.add("latched");
+    }
+    refreshHoldUI();
+  };
+
+  const releaseAll = () => {
+    for (const lbl of [...dockBtns]) {
+      const b = buttons[lbl];
+      if (b) { b.g.classList.remove("latched"); letGo("sp_dock_b_" + b.bit); }
+    }
+    dockBtns.clear();
+    for (const i of [...dockKeys]) {
+      if (keys[i]) keys[i].g.classList.remove("latched");
+      letGo("sp_dock_k_" + i);
+    }
+    dockKeys.clear();
+    // Also release any Shift-click / right-click latches by simulating a click on latched hits
+    for (const b of Object.values(buttons)) {
+      if (b.g.classList.contains("latched")) b.hit.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+    }
+    keys.forEach((k) => {
+      if (k && k.g.classList.contains("latched")) k.hit.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+    });
+    holdArm = false;
+    refreshHoldUI();
+  };
+
+  for (const b of modBtns) b.addEventListener("click", () => toggleMod(b.dataset.holdBtn));
+  holdModeBtn.addEventListener("click", () => { holdArm = !holdArm; refreshHoldUI(); });
+  releaseBtn.addEventListener("click", releaseAll);
+
+  // When "Hold Any" is armed, clicking any panel button or step key latches it down cleanly
+  controls.addEventListener("pointerdown", (e) => {
+    const hit = e.target && e.target.closest ? e.target.closest(".hit") : null;
+    if (!hit || hit.classList.contains("knob")) return;
+    // Check if clicking an already dock-held button/key -> release it!
+    for (const [lbl, b] of Object.entries(buttons)) {
+      if (b.hit === hit) {
+        if (dockBtns.has(lbl)) {
+          e.preventDefault(); e.stopImmediatePropagation();
+          toggleMod(lbl);
+          return;
+        }
+        if (holdArm && e.button === 0 && !e.shiftKey) {
+          e.preventDefault(); e.stopImmediatePropagation();
+          toggleMod(lbl);
+          return;
+        }
+      }
+    }
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      if (k && k.hit === hit) {
+        const id = "sp_dock_k_" + i;
+        if (dockKeys.has(i)) {
+          e.preventDefault(); e.stopImmediatePropagation();
+          dockKeys.delete(i);
+          k.g.classList.remove("latched");
+          letGo(id);
+          refreshHoldUI();
+          return;
+        }
+        if (holdArm && e.button === 0 && !e.shiftKey) {
+          e.preventDefault(); e.stopImmediatePropagation();
+          dockKeys.add(i);
+          holdDown(id, "key", i);
+          k.g.classList.add("latched");
+          refreshHoldUI();
+          return;
+        }
+      }
+    }
+    // Keep status badge synced after Shift-click / right-click
+    queueMicrotask(refreshHoldUI);
+  }, true);
+
+  // Re-apply visual .latched highlight after syncButtons/syncKeys runs (guarded to avoid observer loops)
+  const mo = new MutationObserver(() => {
+    for (const lbl of dockBtns) if (buttons[lbl] && !buttons[lbl].g.classList.contains("latched")) buttons[lbl].g.classList.add("latched");
+    for (const i of dockKeys) if (keys[i] && !keys[i].g.classList.contains("latched")) keys[i].g.classList.add("latched");
+  });
+  mo.observe(svg, { subtree: true, attributes: true, attributeFilter: ["class"] });
+}
+
 export function attach(ctx) {
   moveStore();
   tips();
   keyboard();
+  studioControls();
   gardenButton(ctx);
   demoPicker(ctx);
   presetLab(ctx);

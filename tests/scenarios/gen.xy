@@ -49,8 +49,10 @@ wait 100
 tap HOME
 turn SELECT 2
 expect page Garden
-# PLANT ALL via SEL: seeds a full groove across tracks
+# Pick STYLE = acid, then PLANT ALL to generate a full live evolving acid scene
 tap SEL
+row STYLE
+turn ALGO 3 30
 row PLANT ALL
 tap SEL
 wait 100
@@ -63,6 +65,23 @@ tap PLAY
 bars 2
 wait 40
 shot garden_perform.png
+# Plant a second roll, rewind History with PRESET encoder, then FREEZE ALL and GROW SONG
+tap PLAY
+tap SEL
+row PLANT ALL
+tap SEL
+wait 60
+turn PRESET -1
+wait 60
+shot garden_history_rewind.png
+tap SEL
+row FREEZE ALL
+tap SEL
+wait 60
+tap SEL
+row GROW SONG
+tap SEL
+wait 60
 # ANCHOR ALL and SNAP BACK ALL via SEL
 tap SEL
 row ANCHOR ALL
@@ -72,13 +91,22 @@ tap SEL
 row SNAP BACK ALL
 tap SEL
 wait 60
-tap PLAY
 wait 100
 # Per-track Flora specialized synth personalities via EDIT -> SEL -> SYNTH TYPE + source-aware LFO
-# Track 2 starts on Flora (wtable = type 2); cycle through fm 2-op, chord, modal, grain, analog, acid 303, wtable
+# After acid GROW SONG, Track 2 is acid 303 (type 1); cycle through wtable, fm 2-op, chord, modal, grain
 expect trk 2
 tap EDIT
 expect page Engine
+expect par2.1 0
+wait 60
+shot flora_acid303.png
+tap SEL
+row SYNTH TYPE
+turn ALGO 1 30
+tap SEL
+expect par2.1 1
+wait 60
+shot flora_wtable.png
 tap SEL
 row SYNTH TYPE
 turn ALGO 1 30
@@ -107,26 +135,12 @@ tap SEL
 expect par2.1 5
 wait 60
 shot flora_grain.png
-tap SEL
-row SYNTH TYPE
-turn ALGO 2 30
-tap SEL
-expect par2.1 0
-wait 60
-shot flora_acid303.png
-tap SEL
-row SYNTH TYPE
-turn ALGO 1 30
-tap SEL
-expect par2.1 1
-wait 60
-shot flora_wtable.png
 # Verify independent per-track LFO opens cleanly with Flora synth-type badge and continuous target
 tap LFO
 expect page LFO
 spin K4 1
 wait 60
-shot flora_lfo_wtable.png
+shot flora_lfo_grain.png
 # Check Arrange screen synth-type badges across tracks
 tap HOME
 expect page Arrange

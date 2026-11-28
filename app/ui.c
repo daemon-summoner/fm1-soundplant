@@ -3242,6 +3242,87 @@ static void knob(int k, int32_t e)               /* a knob turned by hand: what 
     knob_hand = 0;
     cc_hand = was;
 }
+static void apply_flora_type(int trk, int ft)    /* switch Flora track directly into a specialized synth personality */
+{
+    static const uint8_t SRC_OF[NFL_TYPE] = {
+        FL_ANALOG, FL_ANALOG, FL_WT, FL_FM, FL_CHORD, FL_MODAL, FL_SAMPLE, FL_SAMPLE, FL_SAMPLE};
+    static const uint8_t DEF_K[NFL_TYPE][3] = {
+        {64, 18, 3}, {64, 0, 1}, {2, 48, 24}, {1, 56, 64}, {3, 64, 48},
+        {1, 68, 36}, {0, 0, 0},  {12, 64, FSM_SLICE8}, {0, 42, FSM_GRAIN}};
+    if (trk < 0 || trk >= NTRK || ft < 0 || ft >= NFL_TYPE)
+        return;
+    if (!is_flora(trk))
+        set_tp(trk, TP_ENGINE, EG_FLORA);
+    set_tp(trk, TP_E1, SRC_OF[ft]);
+    set_tp(trk, TP_E2, DEF_K[ft][0]);
+    set_tp(trk, TP_E3, DEF_K[ft][1]);
+    set_tp(trk, TP_E4, DEF_K[ft][2]);
+    if (ft == 1) {                               /* acid 303: diode-ladder filter + legato + resonant env */
+        set_tp(trk, TP_FTYPE, FT_ACID);
+        set_tp(trk, TP_CUT, 48);
+        set_tp(trk, TP_RES, 86);
+        set_tp(trk, TP_FENV, 114);
+        set_tp(trk, TP_VMODE, VM_LEGATO);
+        set_tp(trk, TP_PORTA, 24);
+    } else if (proj.trk[trk].par[TP_FTYPE] == FT_ACID) {
+        set_tp(trk, TP_FTYPE, FT_LP24);
+    }
+    if (ft == 7)                                 /* slice 8: free from conductor */
+        set_tp(trk, TP_BRAIN, 0);
+}
+static void gen_collect_ftypes(uint8_t out[NTRK])
+{
+    for (int t = 0; t < NTRK; t++)
+        out[t] = is_flora(t) ? flora_type_id(proj.trk[t].par) : 0xFFu;
+}
+static void gen_hist_snapshot(void)
+{
+    uint8_t ft[NTRK];
+    gen_collect_ftypes(ft);
+    seq_gen_hist_push(&gen_hist, &seq, ft, seq.mute);
+}
+static void gen_hist_go(int delta)
+{
+    uint8_t ft[NTRK];
+    uint16_t mute = seq.mute;
+    if (!gen_hist.count) {
+        say_no("NO HISTORY", "plant or re-seed first");
+        return;
+    }
+    if (!seq_gen_hist_step(&gen_hist, &seq, delta, ft, &mute)) {
+        char hb[16], *e = num_s((uint32_t)gen_hist.cursor + 1u, s_cat(hb, "H"));
+        num_s(gen_hist.count, s_cat(e, "/"));
+        say("HISTORY", hb);
+        return;
+    }
+    for (int t = 0; t < NTRK; t++)
+        if (ft[t] < NFL_TYPE && is_flora(t) && flora_type_id(proj.trk[t].par) != ft[t])
+            apply_flora_type(t, ft[t]);
+    seq.mute = mute;
+    pats.scene[cur_scene()].mute = mute;
+    mark_dirty();
+    {
+        char hb[16], *e = num_s((uint32_t)gen_hist.cursor + 1u, s_cat(hb, "H"));
+        num_s(gen_hist.count, s_cat(e, "/"));
+        say("HISTORY", hb);
+    }
+}
+static void gen_hist_auto_tick(void)             /* silently capture live evolving generations every 4 bars */
+{
+    if (!playing() || !pats.gen.evolve)
+        return;
+    int any = 0;
+    for (int t = 0; t < NTRK && !any; t++)
+        any = pats.gen.trk[t].mode != GEN_OFF;
+    if (!any)
+        return;
+    uint8_t q = (uint8_t)((seq.step_tick >> 6) & 255u);
+    if (q != gen_hist.last_auto_q) {
+        gen_hist.last_auto_q = q;
+        gen_hist_snapshot();
+    }
+}
+
 static void presets(int32_t e)
 {
     int trk = sel_trk(), d = e > 0 ? 1 : -1;
@@ -3301,17 +3382,23 @@ static void presets(int32_t e)
     case P_GEN: case P_GEN2:
         if (!is_aux(trk)) {
             gen_trk_t *g = &pats.gen.trk[trk];
+            gen_hist_snapshot();
             g->seed = (uint8_t)((g->seed + d + 128) & 127);
             seq_gen_cmd(&seq, trk, GCMD_REINIT);
+            gen_hist_snapshot();
             mark_dirty();
             num_s(g->seed, s_cat(t, "#"));
             say("SEED", t);
         }
         break;
     case P_GARDEN:
-        pats.gen.prog = (uint8_t)((pats.gen.prog + d + NPROG) % NPROG);
-        mark_dirty();
-        say("CHORDS", GEN_PROG_N[pats.gen.prog]);
+        if (gen_hist.count > 0) {
+            gen_hist_go(d);
+        } else {
+            pats.gen.prog = (uint8_t)((pats.gen.prog + d + NPROG) % NPROG);
+            mark_dirty();
+            say("CHORDS", GEN_PROG_N[pats.gen.prog]);
+        }
         break;
     case P_MOD: {                                /* the lane picked: its next shape (round: step, linear, ease in,
                                                   * ease out, smooth) */
@@ -3536,6 +3623,13 @@ static void list_change_do(int32_t e)
                 g->trate = (uint8_t)clampi((int)g->trate + d, 0, NGEN_MOTION - 1);
                 mark_dirty();
             }
+            break;
+        case A_GDN_STYLE:
+            pats.gen.style = (uint8_t)((pats.gen.style + d + NGEN_STYLE) % NGEN_STYLE);
+            mark_dirty();
+            break;
+        case A_GDN_HIST:
+            gen_hist_go(d);
             break;
         case A_GDN_PRATE:
             pats.gen.prog_rate = (uint8_t)clampi((int)pats.gen.prog_rate + d, 0, 3);
@@ -4538,6 +4632,7 @@ static void new_proj(int slot)                   /* slot < 0: the first free one
     engine_transport(0);
     engine_panic();
     project_defaults();
+    seq_gen_hist_init(&gen_hist);
     project_random_sounds(plat_ms() * 2654435761u ^ proj_seed++);   /* a band of its own each time */
     after_load();
     ui.dirty = 1;
@@ -4828,7 +4923,9 @@ static void action_run(int a)
     }
     case A_GEN_RESEED:
         if (!is_aux(sel_trk())) {
+            gen_hist_snapshot();
             seq_gen_cmd(&seq, sel_trk(), GCMD_RESEED);
+            gen_hist_snapshot();
             mark_dirty();
             say("RE-SEEDED", TRACK_NAME[sel_trk()]);
         }
@@ -4845,8 +4942,59 @@ static void action_run(int a)
             say("SNAP BACK", TRACK_NAME[sel_trk()]);
         }
         break;
-    case A_GDN_PLANT: {
+    case A_GDN_PLANT:
+    case A_GDN_PLANT_STATIC: {
+        static uint32_t g_roll = 1u;
+        uint8_t ftypes[NTRK];
+        uint16_t mute = seq.mute;
+        int st = pats.gen.style % NGEN_STYLE;
+        gen_hist_snapshot();
+        undo_arr();
+        g_roll = g_roll * 1664525u + 1013904223u + plat_ms();
+        seq_gen_style_seed(&seq, st, g_roll, ftypes, &mute);
+        for (int t = 0; t < NTRK; t++)
+            if (ftypes[t] < NFL_TYPE && !is_drum(t))
+                apply_flora_type(t, ftypes[t]);
+        seq.mute = mute;
+        pats.scene[cur_scene()].mute = mute;
+        if (a == A_GDN_PLANT_STATIC) {
+            for (int t = 0; t < NTRK; t++)
+                if (pats.gen.trk[t].mode != GEN_OFF)
+                    seq_gen_bake_pat(&seq, t, cur_pat(t), 0, 1);
+            gen_hist_snapshot();
+            mark_dirty();
+            say("STATIC SCENE", GEN_STYLE_N[st]);
+        } else {
+            gen_hist_snapshot();
+            mark_dirty();
+            say("PLANTED", GEN_STYLE_N[st]);
+        }
+        break;
+    }
+    case A_GDN_GROW_SONG: {
+        static uint32_t s_roll = 7u;
+        uint8_t ftypes[NTRK];
+        int st = pats.gen.style % NGEN_STYLE;
+        gen_hist_snapshot();
+        undo_arr();
+        s_roll = s_roll * 1664525u + 1013904223u + plat_ms();
+        if (seq_gen_grow_song(&seq, st, s_roll, ftypes)) {
+            for (int t = 0; t < NTRK; t++)
+                if (ftypes[t] < NFL_TYPE && !is_drum(t))
+                    apply_flora_type(t, ftypes[t]);
+            seq.song_on = 1;
+            seq.song_pos = 0;
+            seq.song_rep = 0;
+            engine_scene(0, 0);
+            gen_hist_snapshot();
+            mark_dirty();
+            say("4-SCENE SONG", GEN_STYLE_N[st]);
+        }
+        break;
+    }
+    case A_GDN_FREEZE: {
         int cnt = 0;
+        gen_hist_snapshot();
         undo_arr();
         for (int t = 0; t < NTRK; t++)
             if (pats.gen.trk[t].mode != GEN_OFF)
@@ -4855,16 +5003,18 @@ static void action_run(int a)
             char t[16];
             mark_dirty();
             s_cat(num_s((uint32_t)cnt, t), " tracks");
-            say("PLANTED", t);
+            say("FROZEN", t);
         } else {
-            say_no("NO GEN ACTIVE", "use Gen page");
+            say_no("NO GEN ACTIVE", "plant a scene first");
         }
         break;
     }
     case A_GDN_RESEED:
+        gen_hist_snapshot();
         for (int t = 0; t < NTRK; t++)
             if (pats.gen.trk[t].mode != GEN_OFF)
                 seq_gen_cmd(&seq, t, GCMD_RESEED);
+        gen_hist_snapshot();
         mark_dirty();
         say("RE-SEEDED", "all tracks");
         break;
@@ -4954,31 +5104,9 @@ static void action_run(int a)
     case A_DUP_BAR: act_dup_bar(); break;
     case A_DOUBLE: act_double(); break;
     case A_EUCLID: act_euclid(); break;
-    case A_FLORA_TYPE: {                         /* switch Flora track directly into a specialized synth personality */
-        static const uint8_t SRC_OF[NFL_TYPE] = {
-            FL_ANALOG, FL_ANALOG, FL_WT, FL_FM, FL_CHORD, FL_MODAL, FL_SAMPLE, FL_SAMPLE, FL_SAMPLE};
-        static const uint8_t DEF_K[NFL_TYPE][3] = {
-            {64, 18, 3}, {64, 0, 1}, {2, 48, 24}, {1, 56, 64}, {3, 64, 48},
-            {1, 68, 36}, {0, 0, 0},  {12, 64, FSM_SLICE8}, {0, 42, FSM_GRAIN}};
-        int trk = sel_trk(), ft = ui.pick_ftype % NFL_TYPE;
-        if (!is_flora(trk))
-            set_tp(trk, TP_ENGINE, EG_FLORA);
-        set_tp(trk, TP_E1, SRC_OF[ft]);
-        set_tp(trk, TP_E2, DEF_K[ft][0]);
-        set_tp(trk, TP_E3, DEF_K[ft][1]);
-        set_tp(trk, TP_E4, DEF_K[ft][2]);
-        if (ft == 1) {                           /* acid 303: diode-ladder filter + legato + resonant env */
-            set_tp(trk, TP_FTYPE, FT_ACID);
-            set_tp(trk, TP_CUT, 48);
-            set_tp(trk, TP_RES, 86);
-            set_tp(trk, TP_FENV, 114);
-            set_tp(trk, TP_VMODE, VM_LEGATO);
-            set_tp(trk, TP_PORTA, 24);
-        } else if (proj.trk[trk].par[TP_FTYPE] == FT_ACID) {
-            set_tp(trk, TP_FTYPE, FT_LP24);
-        }
-        if (ft == 7)                             /* slice 8: free from conductor */
-            set_tp(trk, TP_BRAIN, 0);
+    case A_FLORA_TYPE: {
+        int ft = ui.pick_ftype % NFL_TYPE;
+        apply_flora_type(sel_trk(), ft);
         say("SYNTH TYPE", FL_TYPE_N[ft]);
         break;
     }
@@ -6223,6 +6351,7 @@ void ui_frame(void)
         seq.wv_live = ui.wv_held;
     }
     autosave();
+    gen_hist_auto_tick();
     mod_take();                                  /* (MOD VIEW: the engine's values for this frame's pictures) */
     draw_header();
     draw_rule();
