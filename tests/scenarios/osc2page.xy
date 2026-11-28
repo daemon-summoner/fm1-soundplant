@@ -31,8 +31,10 @@ shot osc2_pulse.png
 spin K1 1
 expect par3.o2wave 4
 spin K1 1
-expect par3.o2wave 4
-spin K1 -2
+expect par3.o2wave 5
+spin K1 1
+expect par3.o2wave 5
+spin K1 -3
 expect par3.o2wave 2
 # tune (K2): +7 st
 spin K2 1

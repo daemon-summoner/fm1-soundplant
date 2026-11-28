@@ -1,0 +1,279 @@
+# SoundPlant demo: dnb_liquid, 172 BPM. Euphoric liquid Drum & Bass in Bb major: DX7 EP, warm rolling sub, chopped classic break.
+bpm 172
+knob 9 e1 0
+knob 9 e2 10
+knob 9 e3 0
+
+# ---- the sounds
+knob 1 d1.model 0
+knob 1 d1.k1 64
+knob 1 d1.k2 36
+knob 1 d1.k3 82
+knob 1 d1.volume 84
+knob 1 d2.model 1
+knob 1 d2.k1 82
+knob 1 d2.k2 42
+knob 1 d2.k3 76
+knob 1 d2.volume 78
+knob 1 d2.send2 24
+knob 1 d3.model 26
+knob 1 d3.k1 64
+knob 1 d3.k2 32
+knob 1 d3.volume 54
+knob 1 d4.model 27
+knob 1 d4.k1 64
+knob 1 d4.k2 54
+knob 1 d4.volume 52
+knob 1 d5.model 4
+knob 1 d5.volume 58
+knob 1 d6.model 28
+knob 1 d6.k1 68
+knob 1 d6.volume 48
+knob 1 level 80
+preset 2 sub flora
+param 2 oct 2
+knob 2 brain 2
+knob 2 vmode legato
+knob 2 porta 24
+knob 2 ltype pump
+knob 2 lspeed track_1
+knob 2 lamt 30
+knob 2 level 96
+preset 3 break_16 flora
+param 3 oct 2
+knob 3 brain no
+knob 3 e2 12
+knob 3 level 80
+knob 3 send2 14
+preset 4 dx7_ep flora
+param 4 oct 2
+knob 4 brain 2
+knob 4 ctype off
+knob 4 pan 36
+knob 4 send1 26
+knob 4 send2 42
+knob 4 level 84
+preset 5 wt_drift flora
+param 5 oct 2
+knob 5 brain 2
+knob 5 pan 88
+knob 5 send2 54
+knob 5 level 72
+preset 6 bamboo flora
+param 6 oct 2
+knob 6 brain 2
+knob 6 pan 62
+knob 6 send1 36
+knob 6 send2 50
+knob 6 level 80
+preset 7 glass_wt flora
+param 7 oct 2
+knob 7 brain 2
+knob 7 pan 24
+knob 7 send1 38
+knob 7 send2 40
+knob 7 level 74
+preset 8 marimba flora
+param 8 oct 2
+knob 8 brain 2
+knob 8 pan 96
+knob 8 send1 32
+knob 8 send2 34
+knob 8 level 76
+knob 11 engine delay
+knob 11 e1 108
+knob 11 e3 50
+knob 11 e4 66
+knob 12 engine lush
+knob 12 e2 82
+knob 12 e3 68
+mst lo 62
+mst hi 64
+mst comp 48
+mst pump 20
+mst pumpby kick
+mst release 66
+mst level 84
+groove swing
+
+# ---- patterns
+pat 1 1 64 1 50
+hits 1 1 5 x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.
+hits 1 1 6 x...x...x...x...x...x...x...x...x...x...x...x...x...x...x...x...
+pat 1 2 64 1 50
+hits 1 2 1 X.........X.....X.........X.....X.........X.....X.....x...X.....
+hits 1 2 2 ....X.......X.......X.......X.......X.......X.......X.......X...
+hits 1 2 3 x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.
+hits 1 2 5 .g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o.g.o
+hits 1 2 6 x...x...x...x...x...x...x...x...x...x...x...x...x...x...x...x...
+pat 2 1 64 1 75
+notes 2 1 1 10 118 31
+notes 2 1 11 6 112 38
+notes 2 1 17 10 118 27
+notes 2 1 27 6 112 34
+notes 2 1 33 10 118 34
+notes 2 1 43 6 114 36
+notes 2 1 49 10 118 29
+notes 2 1 59 6 114 33
+pat 2 2 64 1 75
+notes 2 2 1 14 116 36
+notes 2 2 17 14 116 29
+notes 2 2 33 14 116 38
+notes 2 2 49 14 118 31
+pat 3 1 64 1 100
+notes 3 1 1 2 102 53
+notes 3 1 3 2 86 55
+notes 3 1 5 2 102 57
+notes 3 1 7 2 86 58
+notes 3 1 9 2 102 59
+notes 3 1 11 2 86 60
+notes 3 1 13 2 102 61
+notes 3 1 15 2 86 63
+notes 3 1 17 2 102 53
+notes 3 1 19 2 86 55
+notes 3 1 21 2 102 57
+notes 3 1 23 2 86 58
+notes 3 1 25 2 102 59
+notes 3 1 27 2 86 60
+notes 3 1 29 2 102 61
+notes 3 1 31 2 86 63
+notes 3 1 33 2 102 53
+notes 3 1 35 2 86 55
+notes 3 1 37 2 102 57
+notes 3 1 39 2 86 58
+notes 3 1 41 2 102 59
+notes 3 1 43 2 86 60
+notes 3 1 45 2 102 61
+notes 3 1 47 2 86 63
+notes 3 1 49 2 102 53
+notes 3 1 51 2 86 55
+notes 3 1 53 2 102 57
+notes 3 1 55 2 86 58
+notes 3 1 57 2 102 59
+notes 3 1 59 2 86 60
+notes 3 1 61 2 102 61
+notes 3 1 63 2 86 63
+pat 4 1 64 1 65
+notes 4 1 1 6 94 55 58 69
+notes 4 1 11 6 94 55 58 69
+notes 4 1 17 6 94 51 55 65
+notes 4 1 27 6 94 51 55 65
+notes 4 1 33 6 94 58 62 72
+notes 4 1 43 6 94 58 62 72
+notes 4 1 49 6 94 53 57 67
+notes 4 1 59 6 94 53 57 67
+pat 4 2 64 1 75
+notes 4 2 1 6 94 48 51 62
+notes 4 2 11 6 94 48 51 62
+notes 4 2 17 6 94 53 57 63
+notes 4 2 27 6 94 53 57 63
+notes 4 2 33 6 94 50 53 60
+notes 4 2 43 6 94 50 53 60
+notes 4 2 49 6 94 55 59 65
+notes 4 2 59 6 94 55 59 65
+pat 5 1 64 1 85
+notes 5 1 1 14 82 55 58 69
+notes 5 1 17 14 82 51 55 65
+notes 5 1 33 14 82 58 62 72
+notes 5 1 49 14 82 53 57 67
+pat 5 2 64 1 85
+notes 5 2 1 14 84 48 51 62
+notes 5 2 17 14 84 53 57 63
+notes 5 2 33 14 84 50 53 60
+notes 5 2 49 14 84 55 59 65
+pat 6 1 64 1 60
+notes 6 1 1 5 104 74
+notes 6 1 7 4 98 77
+notes 6 1 11 5 108 79
+notes 6 1 17 5 106 77
+notes 6 1 23 4 98 74
+notes 6 1 27 5 104 70
+notes 6 1 33 5 108 72
+notes 6 1 39 4 102 74
+notes 6 1 43 6 112 77
+notes 6 1 49 6 108 79
+notes 6 1 55 4 102 81
+notes 6 1 59 6 114 77
+pat 7 1 64 1 50
+notes 7 1 1 1.5 94 67
+notes 7 1 5 1.5 94 70
+notes 7 1 9 1.5 94 74
+notes 7 1 13 1.5 94 77
+notes 7 1 17 1.5 94 63
+notes 7 1 21 1.5 94 67
+notes 7 1 25 1.5 94 70
+notes 7 1 29 1.5 94 74
+notes 7 1 33 1.5 94 70
+notes 7 1 37 1.5 94 74
+notes 7 1 41 1.5 94 77
+notes 7 1 45 1.5 94 81
+notes 7 1 49 1.5 94 65
+notes 7 1 53 1.5 94 69
+notes 7 1 57 1.5 94 72
+notes 7 1 61 1.5 94 79
+pat 8 1 64 1 45
+notes 8 1 4 1.5 92 74
+notes 8 1 10 1.5 86 79
+notes 8 1 15 1.5 90 81
+notes 8 1 20 1.5 92 70
+notes 8 1 26 1.5 88 77
+notes 8 1 31 1.5 90 79
+notes 8 1 36 1.5 94 74
+notes 8 1 42 1.5 88 77
+notes 8 1 47 1.5 92 84
+notes 8 1 52 1.5 94 72
+notes 8 1 58 1.5 90 79
+notes 8 1 63 1.5 92 81
+pat 9 2 4 16 100
+notes 9 2 1 1 100 72
+notes 9 2 2 1 100 72
+notes 9 2 3 1 100 72
+notes 9 2 4 1 100 72
+pat 10 2 64 1 50
+notes 10 2 57 4 100 5
+notes 10 2 61 4 100 20
+
+# ---- scenes & song
+# intro: lush DX7 EP + wavetable pad
+scenedef 1 1 1 1 1 1 1 1 1 1 1
+scenemute 1 xxx..xxx..
+# tease: rolling ride + glass arp + EP
+scenedef 2 1 1 1 1 1 1 1 1 1 1
+scenemute 2 .xx..x.x..
+# drop 1A: liquid 2-step + classic break + sub glide
+scenedef 3 2 1 1 1 1 1 1 1 1 1
+scenemute 3 .....xxx..
+# drop 1B: soaring flute hook + glass arp
+scenedef 4 2 1 1 1 1 1 1 1 1 2
+scenemute 4 ........x.
+# surprise: smooth jazz-chord modulation bridge
+scenedef 5 1 2 1 2 2 1 1 1 1 1
+scenemute 5 ..x..xxx..
+# bridge build: jazz chords + marimba + riser
+scenedef 6 2 2 1 2 2 1 1 1 1 2
+scenemute 6 ..x...x...
+# drop 2: full liquid euphoria (all 8 tracks!)
+scenedef 7 2 1 1 1 1 1 1 1 1 1
+scenemute 7 ..........
+# soaring +2 st key-lifted final drop!
+knob 9 e3 9
+scenedef 8 2 1 1 1 1 1 1 1 2 2
+scenemute 8 ..........
+knob 9 e3 0
+# outro: DX7 EP + glass arp + shimmer
+scenedef 9 1 1 1 1 1 1 1 1 1 1
+scenemute 9 .xx..x.x..
+song 1:12 2:8 3:16 4:16 5:12 6:8 7:16 8:16 9:12
+songloop 0
+expect lanes <65
+
+# ---- play the song (HOME, SELECT to the Song page, PLAY)
+tap HOME
+turn SELECT 1
+stats reset
+wav soundplant_demo_dnb_liquid.wav
+tap PLAY
+bars 116
+wait 3000
+wavstop
+stats

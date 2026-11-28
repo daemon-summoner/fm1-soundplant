@@ -1,0 +1,360 @@
+# SoundPlant demo: acid_rave, 134 BPM. Warehouse acid rave in E Phrygian: locked diode 303, rave stabs, 909 kit.
+bpm 134
+knob 9 e1 0
+knob 9 e2 4
+knob 9 e3 3
+
+# ---- the sounds
+knob 1 d1.model 21
+knob 1 d1.k1 38
+knob 1 d1.k2 56
+knob 1 d1.k3 40
+knob 1 d1.volume 84
+knob 1 d2.model 22
+knob 1 d2.k2 44
+knob 1 d2.k3 72
+knob 1 d2.volume 74
+knob 1 d2.send2 22
+knob 1 d3.model 26
+knob 1 d3.k1 64
+knob 1 d3.k2 66
+knob 1 d3.volume 58
+knob 1 d4.model 27
+knob 1 d4.k1 64
+knob 1 d4.k2 60
+knob 1 d4.volume 74
+knob 1 d5.model 25
+knob 1 d5.k1 66
+knob 1 d5.volume 74
+knob 1 d5.send2 26
+knob 1 d6.model 23
+knob 1 d6.volume 60
+knob 1 d7.model 24
+knob 1 d7.volume 62
+knob 1 d7.send1 28
+knob 1 level 84
+preset 2 acid_303 flora
+param 2 oct 2
+knob 2 brain no
+knob 2 res 96
+knob 2 ltype pump
+knob 2 lspeed track_1
+knob 2 lamt 42
+knob 2 send1 20
+knob 2 level 94
+preset 3 acid_sqr flora
+param 3 oct 2
+knob 3 brain no
+knob 3 pan 88
+knob 3 send1 30
+knob 3 send2 20
+knob 3 level 78
+preset 4 rave_stab flora
+param 4 oct 2
+knob 4 brain no
+knob 4 pan 32
+knob 4 send1 36
+knob 4 send2 34
+knob 4 level 84
+preset 5 moog_bass flora
+param 5 oct 2
+knob 5 brain no
+knob 5 cut 44
+knob 5 ltype pump
+knob 5 lspeed track_1
+knob 5 lamt 48
+knob 5 level 80
+preset 6 vocal_pad flora
+param 6 oct 2
+knob 6 brain no
+knob 6 pan 48
+knob 6 send2 54
+knob 6 level 78
+preset 7 tabla flora
+param 7 oct 2
+knob 7 brain no
+knob 7 pan 92
+knob 7 send1 32
+knob 7 level 80
+preset 8 zap flora
+param 8 oct 2
+knob 8 brain no
+knob 8 pan 26
+knob 8 send1 42
+knob 8 send2 32
+knob 8 level 74
+knob 11 engine delay
+knob 11 e1 108
+knob 11 e3 54
+knob 11 e4 58
+knob 12 engine hall
+knob 12 e2 80
+knob 12 e3 56
+mst lo 64
+mst hi 64
+mst comp 56
+mst pump 30
+mst pumpby kick
+mst release 66
+mst level 82
+groove swing
+
+# ---- patterns
+pat 1 1 64 1 50 4
+hits 1 1 1 X...X...X...X...X...X...X...X...X...X...X...X...X...X...X...X.
+hits 1 1 4 ..o...o...o...o...o...o...o...o...o...o...o...o...o...o...o...o.
+hits 1 1 7 ...g.......g.......g.......g.......g.......g.......g.......g....
+pat 1 2 64 1 50 4
+hits 1 2 1 X...X...X...X...X...X...X...X...X...X...X...X...X...X...X...X.
+hits 1 2 5 ....X.......X.......X.......X.......X.......X.......X.......X...
+hits 1 2 4 ..o...o...o...o...o...o...o...o...o...o...o...o...o...o...o...o.
+hits 1 2 3 g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.g.
+hits 1 2 2 ..........................................................2.4.68
+pat 1 3 64 1 50 4
+hits 1 3 2 ....x.......x...x...x...x...x...x.x.x.x.x.x.x.x.1234567812345678
+hits 1 3 4 ..o...o...o...o...o...o...o...o.................................
+pat 2 1 64 1 50 4
+notes 2 1 1 0.7 122 40
+notes 2 1 2 0.7 88 40
+notes 2 1 4 1.2 120 52
+notes 2 1 6 0.7 94 41
+notes 2 1 7 1.2 118 43
+notes 2 1 9 0.7 122 40
+notes 2 1 11 0.7 96 47
+notes 2 1 13 1.2 124 53
+notes 2 1 15 0.7 100 52
+notes 2 1 17 0.7 122 40
+notes 2 1 18 0.7 88 40
+notes 2 1 20 1.2 120 52
+notes 2 1 22 0.7 94 41
+notes 2 1 23 1.2 118 43
+notes 2 1 25 0.7 122 40
+notes 2 1 27 0.7 96 47
+notes 2 1 29 1.2 124 53
+notes 2 1 31 0.7 100 52
+notes 2 1 33 0.7 122 40
+notes 2 1 34 0.7 88 40
+notes 2 1 36 1.2 120 52
+notes 2 1 38 0.7 94 41
+notes 2 1 39 1.2 118 43
+notes 2 1 41 0.7 122 40
+notes 2 1 43 0.7 96 47
+notes 2 1 45 1.2 124 53
+notes 2 1 47 0.7 100 52
+notes 2 1 49 0.7 122 40
+notes 2 1 50 0.7 88 40
+notes 2 1 52 1.2 120 52
+notes 2 1 54 0.7 94 41
+notes 2 1 55 1.2 118 43
+notes 2 1 57 0.7 122 40
+notes 2 1 59 0.7 96 47
+notes 2 1 61 1.2 124 53
+notes 2 1 63 0.7 100 52
+lock 2 1 1 cut 34
+lock 2 1 5 cut 37
+lock 2 1 9 cut 41
+lock 2 1 13 cut 44
+lock 2 1 17 cut 48
+lock 2 1 21 cut 51
+lock 2 1 25 cut 55
+lock 2 1 29 cut 58
+lock 2 1 33 cut 62
+lock 2 1 37 cut 65
+lock 2 1 41 cut 69
+lock 2 1 45 cut 72
+lock 2 1 49 cut 76
+lock 2 1 53 cut 79
+lock 2 1 57 cut 83
+lock 2 1 61 cut 86
+pat 2 2 64 1 50 4
+notes 2 2 1 0.7 122 40
+notes 2 2 2 0.7 88 40
+notes 2 2 4 1.2 120 52
+notes 2 2 6 0.7 94 41
+notes 2 2 7 1.2 118 43
+notes 2 2 9 0.7 122 40
+notes 2 2 11 0.7 96 47
+notes 2 2 13 1.2 124 53
+notes 2 2 15 0.7 100 52
+notes 2 2 17 0.7 122 40
+notes 2 2 18 0.7 88 40
+notes 2 2 20 1.2 120 52
+notes 2 2 22 0.7 94 41
+notes 2 2 23 1.2 118 43
+notes 2 2 25 0.7 122 40
+notes 2 2 27 0.7 96 47
+notes 2 2 29 1.2 124 53
+notes 2 2 31 0.7 100 52
+notes 2 2 33 0.7 122 41
+notes 2 2 34 0.7 88 41
+notes 2 2 36 1.2 120 53
+notes 2 2 38 0.7 94 42
+notes 2 2 39 1.2 118 44
+notes 2 2 41 0.7 122 41
+notes 2 2 43 0.7 96 48
+notes 2 2 45 1.2 124 54
+notes 2 2 47 0.7 100 53
+notes 2 2 49 0.7 122 43
+notes 2 2 50 0.7 88 43
+notes 2 2 52 1.2 120 55
+notes 2 2 54 0.7 94 44
+notes 2 2 55 1.2 118 46
+notes 2 2 57 0.7 122 43
+notes 2 2 59 0.7 96 50
+notes 2 2 61 1.2 124 56
+notes 2 2 63 0.7 100 55
+lock 2 2 1 cut 58
+lock 2 2 5 cut 62
+lock 2 2 9 cut 66
+lock 2 2 13 cut 70
+lock 2 2 17 cut 74
+lock 2 2 21 cut 78
+lock 2 2 25 cut 82
+lock 2 2 29 cut 86
+lock 2 2 33 cut 90
+lock 2 2 37 cut 94
+lock 2 2 41 cut 98
+lock 2 2 45 cut 102
+lock 2 2 49 cut 106
+lock 2 2 53 cut 110
+lock 2 2 57 cut 114
+lock 2 2 61 cut 118
+lock 2 2 1 res 84
+lock 2 2 9 res 89
+lock 2 2 17 res 94
+lock 2 2 25 res 99
+lock 2 2 33 res 103
+lock 2 2 41 res 108
+lock 2 2 49 res 113
+lock 2 2 57 res 118
+pat 3 1 64 1 45 4
+notes 3 1 3 1 108 59
+notes 3 1 8 1.2 114 65
+notes 3 1 12 1 104 64
+notes 3 1 16 1 110 67
+notes 3 1 19 1 108 59
+notes 3 1 24 1.2 114 65
+notes 3 1 28 1 104 64
+notes 3 1 32 1 110 67
+notes 3 1 35 1 108 59
+notes 3 1 40 1.2 114 65
+notes 3 1 44 1 104 64
+notes 3 1 48 1 110 67
+notes 3 1 51 1 108 59
+notes 3 1 56 1.2 114 65
+notes 3 1 60 1 104 64
+notes 3 1 64 1 110 67
+lock 3 1 1 cut 44
+lock 3 1 9 cut 52
+lock 3 1 17 cut 61
+lock 3 1 25 cut 69
+lock 3 1 33 cut 77
+lock 3 1 41 cut 85
+lock 3 1 49 cut 94
+lock 3 1 57 cut 102
+pat 4 1 64 1 50 4
+notes 4 1 1 2 114 64
+notes 4 1 4 2 104 64
+notes 4 1 7 2 116 65
+notes 4 1 11 2 108 64
+notes 4 1 17 2 114 64
+notes 4 1 20 2 104 67
+notes 4 1 23 2 118 65
+notes 4 1 29 2 110 62
+notes 4 1 33 2 114 64
+notes 4 1 36 2 104 64
+notes 4 1 39 2 116 69
+notes 4 1 43 2 108 67
+notes 4 1 49 2 116 65
+notes 4 1 52 2 108 64
+notes 4 1 55 2 118 62
+notes 4 1 61 2 112 59
+pat 5 1 64 1 60 4
+notes 5 1 3 2 106 40
+notes 5 1 7 2 112 40
+notes 5 1 11 2 106 40
+notes 5 1 15 2 114 40
+notes 5 1 19 2 106 40
+notes 5 1 23 2 112 40
+notes 5 1 27 2 106 40
+notes 5 1 31 2 114 40
+notes 5 1 35 2 106 41
+notes 5 1 39 2 112 41
+notes 5 1 43 2 106 41
+notes 5 1 47 2 114 41
+notes 5 1 51 2 106 38
+notes 5 1 55 2 112 38
+notes 5 1 59 2 106 38
+notes 5 1 63 2 114 38
+pat 6 1 64 1 85
+notes 6 1 1 15 86 52 59 67
+notes 6 1 17 15 86 53 60 69
+notes 6 1 33 15 86 50 57 65
+notes 6 1 49 15 86 52 59 64
+pat 7 1 64 1 40 4
+notes 7 1 2 1 96 64
+notes 7 1 6 1 88 71
+notes 7 1 10 1 98 65
+notes 7 1 14 1 92 67
+notes 7 1 18 1 96 64
+notes 7 1 22 1 88 71
+notes 7 1 26 1 98 65
+notes 7 1 30 1 92 67
+notes 7 1 34 1 96 64
+notes 7 1 38 1 88 71
+notes 7 1 42 1 98 65
+notes 7 1 46 1 92 67
+notes 7 1 50 1 96 64
+notes 7 1 54 1 88 71
+notes 7 1 58 1 98 65
+notes 7 1 62 1 92 67
+pat 8 1 64 1 40
+notes 8 1 15 1 104 76
+notes 8 1 31 1 108 83
+notes 8 1 47 1 104 77
+notes 8 1 63 2 114 88
+pat 10 2 64 1 50
+notes 10 2 57 4 100 5
+notes 10 2 61 4 100 2
+pat 10 3 64 1 50
+notes 10 3 61 4 100 1
+
+# ---- scenes & song
+# intro: 909 kick + squelching 303 + modular tabla
+scenedef 1 1 1 1 1 1 1 1 1 1 1
+scenemute 1 ..xxxx.x..
+# groove 1: rave stabs enter + 909 claps + stutter
+scenedef 2 2 1 1 1 1 1 1 1 1 2
+scenemute 2 ..x.xx.x..
+# peak 1: twin 303s + Moog sub + rave stabs!
+scenedef 3 2 1 1 1 1 1 1 1 1 1
+scenemute 3 .....x.x..
+# surprise: euphoric beatless vocal pad + zaps
+scenedef 4 1 1 1 1 1 1 1 1 1 1
+scenemute 4 xxxx..x...
+# surprise: 16-bar unfiltered screaming 303 acid solo!
+scenedef 5 1 2 1 1 1 1 1 1 1 1
+scenemute 5 ..xxxx.x..
+# build: 909 snare roll + twin 303s + 1-beat silence
+scenedef 6 3 2 1 1 1 1 1 1 1 3
+scenemute 6 ....x.....
+# warehouse explosion: all 8 tracks raging!
+scenedef 7 2 2 1 1 1 1 1 1 1 1
+scenemute 7 ..........
+# outro: 303 + 909 kick cool-down
+scenedef 8 1 1 1 1 1 1 1 1 1 1
+scenemute 8 ..xxxx.x..
+song 1:8 2:12 3:16 4:8 5:16 6:4 7:20 8:8
+songloop 0
+expect lanes <65
+
+# ---- play the song (HOME, SELECT to the Song page, PLAY)
+tap HOME
+turn SELECT 1
+stats reset
+wav soundplant_demo_acid_rave.wav
+tap PLAY
+bars 92
+wait 3000
+wavstop
+stats

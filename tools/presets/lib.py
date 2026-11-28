@@ -10,7 +10,7 @@ KNOBS = {                                             # synth.c EG_KNOB, in orde
     "midi": ["cc", "cc", "cc", "cc"],
 }
 SOURCES = ["analog", "wavetable", "fm", "chord", "modal", "sample"]   # synth.h FL_*
-G2MODES = ["off", "analog", "sub", "noise", "x-mod"]  # synth.h FG2_*
+G2MODES = ["off", "analog", "sub", "noise", "x-mod", "chip"]  # synth.h FG2_*
 ENVDSTS = ["timbre", "pitch", "shape", "gen 2"]       # synth.h FMD_*
 SUBS = ["sine", "square", "low square", "low pulse"]  # synth.h KS_*
 MODES = ["poly", "mono", "legato", "retrig"]          # VM_*

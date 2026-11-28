@@ -5556,7 +5556,28 @@ static void pic_flora(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
                 y = (float)(int32_t)r * (1.0f / 2147483648.0f);
             } else if (g2m == FG2_XMOD) {
                 float c = fm_sin_turns((float)x / (float)w * 2.0f), mo = fm_sin_turns(ph);
-                y = sh < 0.33f ? c * mo : sh < 0.67f ? fm_clampf(c * (1.0f + 1.5f * mo), -1.0f, 1.0f) : (fr < 0.5f ? c : -c);
+                if (sh < 0.33f) {
+                    y = c * mo;
+                } else if (sh < 0.67f) {
+                    y = fm_clampf(c * (1.0f + 1.5f * mo), -1.0f, 1.0f);
+                } else {
+                    float mp = (float)x / (float)w * 2.0f, mfr = mp - fm_floorf(mp);
+                    float sp = mfr * (1.0f + lv * 3.5f) * ratio;
+                    y = 2.0f * (sp - fm_floorf(sp)) - 1.0f;
+                }
+            } else if (g2m == FG2_CHIP) {
+                if (sh < 0.25f) {
+                    float tri = fr < 0.5f ? 4.0f * fr - 1.0f : 3.0f - 4.0f * fr;
+                    y = fm_floorf(tri * 7.5f + 0.5f) * (1.0f / 7.5f);
+                } else if (sh < 0.50f) {
+                    y = fr < (0.125f + (sh - 0.25f) * 0.5f) ? 0.9f : -0.9f;
+                } else if (sh < 0.75f) {
+                    uint32_t k = (uint32_t)(ph * 8.0f);
+                    y = (((k * 2654435761u) >> 28) & 1u) ? 0.85f : -0.85f;
+                } else {
+                    float s = fm_sin_turns((float)x / (float)w * 2.0f);
+                    y = fm_floorf(s * 4.5f + 0.5f) * (1.0f / 4.5f);
+                }
             } else {
                 y = flora_wave_y(fr, sh);
             }

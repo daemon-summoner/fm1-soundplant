@@ -31,7 +31,7 @@ enum { EG_FLORA, EG_DRUMLINE, EG_MIDI, NENGINE };
 /* EG_FLORA Gen 1 sources (TP_E1) */
 enum { FL_ANALOG, FL_WT, FL_FM, FL_CHORD, FL_MODAL, FL_SAMPLE, NFL_SRC };
 /* EG_FLORA Gen 2 modes (TP_O2WAVE) */
-enum { FG2_OFF, FG2_ANALOG, FG2_SUB, FG2_NOISE, FG2_XMOD, NFG2 };
+enum { FG2_OFF, FG2_ANALOG, FG2_SUB, FG2_NOISE, FG2_XMOD, FG2_CHIP, NFG2 };
 /* EG_FLORA Env>Mod destinations (TP_KCROSS) */
 enum { FMD_TIMBRE, FMD_PITCH, FMD_SHAPE, FMD_GEN2, NFMD };
 /* EG_FLORA Sample playback modes (TP_E4 when TP_E1 == FL_SAMPLE) */
@@ -55,7 +55,7 @@ static inline int fl_slice_count(int mode) { return mode == FSM_SLICE16 ? 16 : 8
 extern const char *const EG_NAME[NENGINE];         /* "flora", "kit", "midi" */
 extern const char *const EG_KNOB[NENGINE][4];      /* each engine's default four knob names */
 extern const char *const FL_SRC_N[NFL_SRC];        /* "analog", "wavetable", "fm", "chord", "modal", "sample" */
-extern const char *const FG2_N[NFG2];              /* "off", "analog", "sub", "noise", "x-mod" */
+extern const char *const FG2_N[NFG2];              /* "off", "analog", "sub", "noise", "x-mod", "chip" */
 
 /* a drumline key's parameters */
 enum { DP_MODEL, DP_K1, DP_K2, DP_K3, DP_K4, DP_RANDOM, DP_PAN, DP_VOLUME, DP_MODE,

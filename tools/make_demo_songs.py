@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "base" / "tools"))
 from boot_pack import FILTERS  # noqa: E402  (the decoder's LZMA settings: lc 1, lp 1, pb 1, an end marker)
 
-BUILTIN = ("house", "synthwave", "afterglow")  # the songs, in LOAD PROJECT's order (1 to 3): ids of tools/make_demos.py's DEMO_LIST
+BUILTIN = ("trap", "chiptune", "electronica")  # the songs, in LOAD PROJECT's order (1 to 3): ids of tools/make_demos.py's DEMO_LIST
 
 SONG_LIMIT = 3584
 TOTAL_LIMIT = 10752

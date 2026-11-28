@@ -1,0 +1,330 @@
+# SoundPlant demo: dnb_neuro, 174 BPM. Snarling neurofunk Drum & Bass in F minor: X-Mod wavetable reese & 16-slice break.
+bpm 174
+knob 9 e1 0
+knob 9 e2 5
+knob 9 e3 1
+
+# ---- the sounds
+knob 1 d1.model 11
+knob 1 d1.k1 58
+knob 1 d1.k2 26
+knob 1 d1.k3 96
+knob 1 d1.volume 88
+knob 1 d2.model 12
+knob 1 d2.k1 80
+knob 1 d2.k2 34
+knob 1 d2.k3 96
+knob 1 d2.volume 86
+knob 1 d2.send2 20
+knob 1 d3.model 26
+knob 1 d3.k1 72
+knob 1 d3.k2 30
+knob 1 d3.volume 56
+knob 1 d4.model 27
+knob 1 d4.k1 74
+knob 1 d4.k2 54
+knob 1 d4.volume 54
+knob 1 d5.model 14
+knob 1 d5.k1 74
+knob 1 d5.volume 70
+knob 1 d5.send2 26
+knob 1 d6.model 28
+knob 1 d6.k1 64
+knob 1 d6.volume 50
+knob 1 level 82
+preset 2 neuro_reese flora
+param 2 oct 2
+knob 2 brain 2
+knob 2 ltype pump
+knob 2 lspeed track_1
+knob 2 lamt 34
+knob 2 level 92
+preset 3 break_16 flora
+param 3 oct 2
+knob 3 brain no
+knob 3 e2 14
+knob 3 level 84
+knob 3 send2 10
+preset 4 fm_bell flora
+param 4 oct 2
+knob 4 brain 2
+knob 4 pan 32
+knob 4 send1 42
+knob 4 send2 44
+knob 4 level 78
+preset 5 wt_drift flora
+param 5 oct 2
+knob 5 brain 2
+knob 5 pan 88
+knob 5 send2 52
+knob 5 level 72
+preset 6 acid_303 flora
+param 6 oct 2
+knob 6 brain 2
+knob 6 pan 76
+knob 6 send1 34
+knob 6 level 78
+preset 7 wt_glitch flora
+param 7 oct 2
+knob 7 brain no
+knob 7 pan 24
+knob 7 send1 36
+knob 7 send2 36
+knob 7 level 72
+preset 8 sub flora
+param 8 oct 2
+knob 8 brain 2
+knob 8 level 88
+knob 11 engine delay
+knob 11 e1 108
+knob 11 e3 48
+knob 11 e4 60
+knob 12 engine hall
+knob 12 e2 76
+knob 12 e3 54
+mst lo 64
+mst hi 64
+mst comp 56
+mst pump 22
+mst pumpby kick
+mst release 66
+mst level 82
+groove swing
+
+# ---- patterns
+pat 1 1 64 1 50
+hits 1 1 3 x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.x.g.
+hits 1 1 6 x...x...x...x...x...x...x...x...x...x...x...x...x...x...x...x...
+pat 1 2 64 1 50
+hits 1 2 1 X.........X.....X.........X.....X.........X.....X.....x...X.....
+hits 1 2 2 ....X.......X.......X.......X.......X.......X.......X.......X...
+hits 1 2 3 x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.
+hits 1 2 4 ..............o...............................o.................
+hits 1 2 6 x...x...x...x...x...x...x...x...x...x...x...x...x...x...x...x...
+pat 1 3 64 1 50
+hits 1 3 1 X...........x...X...............X...........x...X.........x.....
+hits 1 3 2 ........X...............X...............X...............X.......
+hits 1 3 5 ........o...............o...............o...............o.......
+hits 1 3 3 x.g.x.g.x.g.x.xxx.g.x.g.x.g.x.g.x.g.x.g.x.g.x.xxx.g.x.g.x.g.xxxx
+pat 1 4 64 1 50
+hits 1 4 2 ....x.......x...x...x...x...x...x.x.x.x.x.x.x.x.1234567812345678
+hits 1 4 6 x...x...x...x...x...x...x...x...x.x.x.x.x.x.x.x.................
+pat 2 1 64 1 65
+notes 2 1 1 7 122 41
+notes 2 1 9 5 114 42
+notes 2 1 14 3 118 41
+notes 2 1 17 7 122 41
+notes 2 1 25 4 116 44
+notes 2 1 29 4 120 43
+notes 2 1 33 7 122 39
+notes 2 1 41 5 116 41
+notes 2 1 46 3 118 42
+notes 2 1 49 6 122 36
+notes 2 1 55 4 118 37
+notes 2 1 59 6 124 36
+lock 2 1 1 e3 20
+lock 2 1 5 e3 26
+lock 2 1 9 e3 32
+lock 2 1 13 e3 38
+lock 2 1 17 e3 44
+lock 2 1 21 e3 50
+lock 2 1 25 e3 56
+lock 2 1 29 e3 62
+lock 2 1 33 e3 68
+lock 2 1 37 e3 74
+lock 2 1 41 e3 80
+lock 2 1 45 e3 86
+lock 2 1 49 e3 92
+lock 2 1 53 e3 98
+lock 2 1 57 e3 104
+lock 2 1 61 e3 110
+lock 2 1 1 cut 48
+lock 2 1 9 cut 55
+lock 2 1 17 cut 62
+lock 2 1 25 cut 69
+lock 2 1 33 cut 75
+lock 2 1 41 cut 82
+lock 2 1 49 cut 89
+lock 2 1 57 cut 96
+pat 2 2 64 1 65
+notes 2 2 1 3 124 41
+notes 2 2 4 3 118 53
+notes 2 2 7 4 122 42
+notes 2 2 11 5 118 41
+notes 2 2 17 3 124 41
+notes 2 2 20 3 118 48
+notes 2 2 23 4 122 47
+notes 2 2 27 5 120 44
+notes 2 2 33 4 124 37
+notes 2 2 37 4 118 49
+notes 2 2 41 4 122 48
+notes 2 2 45 4 118 46
+notes 2 2 49 3 124 36
+notes 2 2 52 3 118 43
+notes 2 2 55 4 122 42
+notes 2 2 59 6 124 41
+lock 2 2 1 e4 36
+lock 2 2 5 e4 41
+lock 2 2 9 e4 47
+lock 2 2 13 e4 52
+lock 2 2 17 e4 57
+lock 2 2 21 e4 63
+lock 2 2 25 e4 68
+lock 2 2 29 e4 73
+lock 2 2 33 e4 79
+lock 2 2 37 e4 84
+lock 2 2 41 e4 89
+lock 2 2 45 e4 95
+lock 2 2 49 e4 100
+lock 2 2 53 e4 105
+lock 2 2 57 e4 111
+lock 2 2 61 e4 116
+pat 3 1 64 1 100
+notes 3 1 1 2 108 53
+notes 3 1 3 2 92 55
+notes 3 1 5 2 108 57
+notes 3 1 7 2 92 58
+notes 3 1 9 2 108 59
+notes 3 1 11 2 92 60
+notes 3 1 13 2 108 61
+notes 3 1 15 2 92 63
+notes 3 1 17 2 108 59
+notes 3 1 19 2 92 60
+notes 3 1 21 2 108 61
+notes 3 1 23 2 92 63
+notes 3 1 25 2 108 53
+notes 3 1 27 2 92 55
+notes 3 1 29 2 108 57
+notes 3 1 31 2 92 59
+notes 3 1 33 2 108 53
+notes 3 1 35 2 92 55
+notes 3 1 37 2 108 57
+notes 3 1 39 2 92 59
+notes 3 1 41 2 108 61
+notes 3 1 43 2 92 63
+notes 3 1 45 2 108 65
+notes 3 1 47 2 92 67
+notes 3 1 49 2 108 61
+notes 3 1 51 2 92 63
+notes 3 1 53 2 108 65
+notes 3 1 55 2 92 67
+notes 3 1 57 2 108 53
+notes 3 1 59 2 92 55
+notes 3 1 61 2 108 57
+notes 3 1 63 2 92 59
+pat 4 1 64 1 50
+notes 4 1 1 3 108 77
+notes 4 1 4 3 98 80
+notes 4 1 7 4 112 84
+notes 4 1 11 4 104 85
+notes 4 1 17 3 108 84
+notes 4 1 21 3 100 80
+notes 4 1 25 5 110 79
+notes 4 1 33 3 108 75
+notes 4 1 36 3 100 79
+notes 4 1 39 4 112 82
+notes 4 1 43 4 104 80
+notes 4 1 49 4 110 79
+notes 4 1 53 4 104 77
+notes 4 1 57 6 114 72
+pat 5 1 64 1 85
+notes 5 1 1 15 84 53 60 68
+notes 5 1 17 15 84 49 56 65
+notes 5 1 33 15 84 51 58 67
+notes 5 1 49 15 84 48 55 64
+pat 6 1 64 1 45
+notes 6 1 1 1.5 112 53
+notes 6 1 3 1.5 98 65
+notes 6 1 6 1.5 106 56
+notes 6 1 9 1.5 114 60
+notes 6 1 12 1.5 104 54
+notes 6 1 15 1.5 110 53
+notes 6 1 17 1.5 112 53
+notes 6 1 19 1.5 100 60
+notes 6 1 22 1.5 108 61
+notes 6 1 25 1.5 116 60
+notes 6 1 28 1.5 104 56
+notes 6 1 31 1.5 108 55
+notes 6 1 33 1.5 112 51
+notes 6 1 35 1.5 100 63
+notes 6 1 38 1.5 106 55
+notes 6 1 41 1.5 114 58
+notes 6 1 44 1.5 104 56
+notes 6 1 47 1.5 108 55
+notes 6 1 49 1.5 114 48
+notes 6 1 51 1.5 104 55
+notes 6 1 54 1.5 110 54
+notes 6 1 57 1.5 118 53
+notes 6 1 60 1.5 108 60
+notes 6 1 63 1.5 114 65
+lock 6 1 1 cut 42
+lock 6 1 9 cut 49
+lock 6 1 17 cut 57
+lock 6 1 25 cut 64
+lock 6 1 33 cut 72
+lock 6 1 41 cut 79
+lock 6 1 49 cut 87
+lock 6 1 57 cut 94
+pat 7 1 64 1 45
+notes 7 1 15 2 102 77
+notes 7 1 31 2 108 84
+notes 7 1 47 2 104 75
+notes 7 1 61 3 112 89
+pat 8 1 64 1 80
+notes 8 1 1 14 116 29
+notes 8 1 17 14 114 25
+notes 8 1 33 14 114 27
+notes 8 1 49 14 118 24
+pat 10 2 64 1 50
+notes 10 2 57 4 100 5
+notes 10 2 61 4 100 2
+pat 10 3 64 1 50
+notes 10 3 61 4 100 1
+pat 10 4 64 1 50
+notes 10 4 57 8 100 8
+
+# ---- scenes & song
+# intro: sci-fi FM bells + dark wt pad + sub
+scenedef 1 1 1 1 1 1 1 1 1 1 1
+scenemute 1 xxx..xx...
+# build 1: DnB snare roll + glitch hits + 1-beat mute
+scenedef 2 4 1 1 1 1 1 1 1 1 3
+scenemute 2 .xx..x.x..
+# drop 1A: neuro wavetable reese + 16-slice break!
+scenedef 3 2 1 1 1 1 1 1 1 1 1
+scenemute 3 ....xxx...
+# drop 1B: 303 counter-riff + glitch FX + stutter
+scenedef 4 2 1 1 1 1 1 1 1 1 2
+scenemute 4 ....x..x..
+# surprise: heavy half-time neuro-step switch + warble!
+scenedef 5 3 1 1 1 1 1 1 1 1 4
+scenemute 5 ..x..xx...
+# ambient eye of the storm: bells + pad + deep sub
+scenedef 6 1 1 1 1 1 1 1 1 1 1
+scenemute 6 xxx..xx...
+# build 2: double-drop teaser + snare riser
+scenedef 7 4 2 1 1 1 1 1 1 1 2
+scenemute 7 ..x...x...
+# DOUBLE DROP: snarling reese switch-up + 303 + break!
+scenedef 8 2 2 1 1 1 1 1 1 1 1
+scenemute 8 .......x..
+# peak mayhem: all 8 tracks raging!
+scenedef 9 2 2 1 1 1 1 1 1 1 2
+scenemute 9 ..........
+# outro: hats + bells + deep sub dissolve
+scenedef 10 1 1 1 1 1 1 1 1 1 1
+scenemute 10 .xx..xx...
+song 1:12 2:8 3:16 4:16 5:12 6:8 7:8 8:16 9:12 10:8
+songloop 0
+expect lanes <65
+
+# ---- play the song (HOME, SELECT to the Song page, PLAY)
+tap HOME
+turn SELECT 1
+stats reset
+wav soundplant_demo_dnb_neuro.wav
+tap PLAY
+bars 116
+wait 3000
+wavstop
+stats

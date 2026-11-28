@@ -1,0 +1,484 @@
+# SoundPlant demo: chiptune, 152 BPM. Hard digital NES/GB/C64 SID chiptune adventure in E minor (built-in #2).
+bpm 152
+knob 9 e1 0
+knob 9 e2 4
+knob 9 e3 1
+
+# ---- the sounds
+knob 1 d1.model 11
+knob 1 d1.k1 64
+knob 1 d1.k2 28
+knob 1 d1.k3 96
+knob 1 d1.volume 84
+knob 1 d2.model 18
+knob 1 d2.k1 82
+knob 1 d2.k2 36
+knob 1 d2.volume 78
+knob 1 d3.model 18
+knob 1 d3.k1 118
+knob 1 d3.k2 14
+knob 1 d3.volume 58
+knob 1 d4.model 18
+knob 1 d4.k1 108
+knob 1 d4.k2 42
+knob 1 d4.volume 52
+knob 1 d5.model 14
+knob 1 d5.k1 88
+knob 1 d5.volume 70
+knob 1 d6.model 17
+knob 1 d6.k1 74
+knob 1 d6.volume 66
+knob 1 d7.model 17
+knob 1 d7.k1 92
+knob 1 d7.volume 64
+knob 1 ctype crush
+knob 1 camt 34
+knob 1 ctone 84
+knob 1 cmix 72
+knob 1 level 80
+preset 2 nes_tri flora
+param 2 oct 2
+knob 2 brain 2
+knob 2 level 94
+preset 3 nes_pulse flora
+param 3 oct 2
+knob 3 brain 2
+knob 3 pan 56
+knob 3 send1 22
+knob 3 send2 16
+knob 3 level 84
+preset 4 sid_arp flora
+param 4 oct 2
+knob 4 brain 2
+knob 4 pan 30
+knob 4 send1 28
+knob 4 send2 20
+knob 4 level 76
+preset 5 nes_pulse flora
+param 5 oct 2
+knob 5 brain 2
+knob 5 e2 104
+knob 5 o2shape 54
+knob 5 pan 96
+knob 5 send1 24
+knob 5 send2 18
+knob 5 level 76
+preset 6 8bit_bell flora
+param 6 oct 2
+knob 6 brain 2
+knob 6 pan 40
+knob 6 send1 36
+knob 6 send2 38
+knob 6 level 78
+preset 7 juno_pwm flora
+param 7 oct 2
+knob 7 brain 2
+knob 7 e4 2
+knob 7 o2wave chip
+knob 7 o2shape 106
+knob 7 x2 54
+knob 7 pan 86
+knob 7 send2 32
+knob 7 level 70
+preset 8 chip_noise flora
+param 8 oct 2
+knob 8 brain no
+knob 8 pan 74
+knob 8 send1 24
+knob 8 level 68
+knob 11 engine delay
+knob 11 e1 96
+knob 11 e3 40
+knob 11 e4 74
+knob 12 engine plate
+knob 12 e2 56
+knob 12 e3 72
+mst lo 60
+mst hi 68
+mst comp 50
+mst pump 18
+mst pumpby kick
+mst release 66
+mst level 82
+groove swing
+
+# ---- patterns
+pat 1 1 64 1 50
+hits 1 1 1 X...x...X...x...X...x...X..x....X...x...X...x...X...x...X..x..x.
+hits 1 1 2 ....X.......X.......X.......X.......X.......X.......X.......X...
+hits 1 1 3 x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.
+hits 1 1 4 ..............o...............................o.................
+pat 1 2 64 1 50
+hits 1 2 1 X.....x.X...x...X.....x.X..x..x.X.....x.X...x...X.....x.X.......
+hits 1 2 2 ....X.......X.......X.......X.......X.......X.......X.......X.x.
+hits 1 2 3 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx....
+hits 1 2 6 ............................................................x.x.
+hits 1 2 7 ..............................................................x.
+pat 1 3 64 1 50
+hits 1 3 1 X.x.X.x.X.x.X.x.X.x.X.x.X.x.X.x.X.x.X.x.X.x.X.x.X.x.X.x.X.x.X.x.
+hits 1 3 2 ....X.......X.......X.......X.......X.......X.......X.......X.x.
+hits 1 3 5 ....o.......o.......o.......o.......o.......o.......o.......o...
+hits 1 3 3 x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.xxxx
+pat 1 4 64 1 50
+hits 1 4 3 x...g...x...g...x...g...x...g...x...g...x...g...x...g...x...g...
+hits 1 4 6 ........o...............o...............o...............o.......
+pat 2 1 64 1 55
+notes 2 1 1 1.5 124 40
+notes 2 1 3 1.5 112 52
+notes 2 1 5 1.5 120 40
+notes 2 1 7 1.5 112 52
+notes 2 1 9 1.5 118 47
+notes 2 1 11 1.5 112 52
+notes 2 1 13 1.5 122 40
+notes 2 1 15 1.5 116 52
+notes 2 1 17 1.5 124 36
+notes 2 1 19 1.5 112 48
+notes 2 1 21 1.5 120 36
+notes 2 1 23 1.5 112 48
+notes 2 1 25 1.5 118 43
+notes 2 1 27 1.5 112 48
+notes 2 1 29 1.5 122 36
+notes 2 1 31 1.5 116 48
+notes 2 1 33 1.5 124 38
+notes 2 1 35 1.5 112 50
+notes 2 1 37 1.5 120 38
+notes 2 1 39 1.5 112 50
+notes 2 1 41 1.5 118 45
+notes 2 1 43 1.5 112 50
+notes 2 1 45 1.5 122 38
+notes 2 1 47 1.5 116 50
+notes 2 1 49 1.5 124 35
+notes 2 1 51 1.5 112 47
+notes 2 1 53 1.5 120 35
+notes 2 1 55 1.5 112 47
+notes 2 1 57 1.5 118 42
+notes 2 1 59 1.5 112 47
+notes 2 1 61 1.5 122 35
+notes 2 1 63 1.5 116 47
+pat 2 2 64 1 55
+notes 2 2 1 1 127 40
+notes 2 2 2 1 114 40
+notes 2 2 3 1 120 52
+notes 2 2 5 1 124 40
+notes 2 2 7 1 118 43
+notes 2 2 9 1 126 40
+notes 2 2 11 1 120 52
+notes 2 2 13 1 122 47
+notes 2 2 15 1 122 50
+notes 2 2 17 1 127 43
+notes 2 2 18 1 114 43
+notes 2 2 19 1 120 55
+notes 2 2 21 1 124 43
+notes 2 2 23 1 118 46
+notes 2 2 25 1 126 43
+notes 2 2 27 1 120 55
+notes 2 2 29 1 122 50
+notes 2 2 31 1 122 53
+notes 2 2 33 1 127 45
+notes 2 2 34 1 114 45
+notes 2 2 35 1 120 57
+notes 2 2 37 1 124 45
+notes 2 2 39 1 118 48
+notes 2 2 41 1 126 45
+notes 2 2 43 1 120 57
+notes 2 2 45 1 122 52
+notes 2 2 47 1 122 55
+notes 2 2 49 1 127 47
+notes 2 2 50 1 114 47
+notes 2 2 51 1 120 59
+notes 2 2 53 1 124 47
+notes 2 2 55 1 118 50
+notes 2 2 57 1 126 47
+notes 2 2 59 1 120 59
+notes 2 2 61 1 122 54
+notes 2 2 63 1 122 57
+pat 2 3 64 1 70
+notes 2 3 1 6 98 36
+notes 2 3 9 6 90 43
+notes 2 3 17 6 98 38
+notes 2 3 25 6 90 45
+notes 2 3 33 6 98 40
+notes 2 3 41 6 90 47
+notes 2 3 49 6 98 35
+notes 2 3 57 6 90 42
+pat 3 1 64 1 50
+notes 3 1 1 1.5 114 76
+notes 3 1 3 1.5 104 79
+notes 3 1 5 2 118 83
+notes 3 1 7 1.5 108 81
+notes 3 1 9 2 116 79
+notes 3 1 11 1.5 104 78
+notes 3 1 13 3 118 76
+notes 3 1 17 1.5 114 72
+notes 3 1 19 1.5 104 76
+notes 3 1 21 2 118 79
+notes 3 1 23 1.5 108 83
+notes 3 1 25 2 116 81
+notes 3 1 27 1.5 104 79
+notes 3 1 29 3 114 76
+notes 3 1 33 1.5 114 74
+notes 3 1 35 1.5 106 78
+notes 3 1 37 2 118 81
+notes 3 1 39 1.5 110 84
+notes 3 1 41 2 120 83
+notes 3 1 43 1.5 108 81
+notes 3 1 45 3 114 78
+notes 3 1 49 1.5 116 83
+notes 3 1 51 1.5 108 81
+notes 3 1 53 1.5 114 79
+notes 3 1 55 1.5 108 78
+notes 3 1 57 2 118 75
+notes 3 1 59 2 112 78
+notes 3 1 61 4 120 83
+pat 3 2 64 1 50
+notes 3 2 1 1 116 88
+notes 3 2 3 1 108 86
+notes 3 2 5 2 118 83
+notes 3 2 7 1 108 79
+notes 3 2 9 2 116 81
+notes 3 2 11 1 108 83
+notes 3 2 13 3 120 88
+notes 3 2 17 1 114 79
+notes 3 2 19 1 106 81
+notes 3 2 21 2 118 83
+notes 3 2 23 1 108 84
+notes 3 2 25 2 116 83
+notes 3 2 27 1 106 81
+notes 3 2 29 3 114 79
+notes 3 2 33 1.5 116 78
+notes 3 2 35 1.5 108 81
+notes 3 2 37 2 120 86
+notes 3 2 39 1.5 112 84
+notes 3 2 41 2 118 83
+notes 3 2 43 1.5 108 81
+notes 3 2 45 3 114 79
+notes 3 2 49 1.5 118 78
+notes 3 2 51 1.5 110 79
+notes 3 2 53 1.5 114 81
+notes 3 2 55 1.5 110 83
+notes 3 2 57 2 120 87
+notes 3 2 61 4 122 88
+pat 3 3 64 1 50
+notes 3 3 1 1 118 76
+notes 3 3 2 1 106 79
+notes 3 3 3 1 112 83
+notes 3 3 4 1 106 88
+notes 3 3 5 1 118 87
+notes 3 3 7 2 114 83
+notes 3 3 9 1 116 84
+notes 3 3 11 2 112 81
+notes 3 3 13 3 118 79
+notes 3 3 17 1 118 79
+notes 3 3 18 1 106 82
+notes 3 3 19 1 112 86
+notes 3 3 20 1 106 91
+notes 3 3 21 1 118 89
+notes 3 3 23 2 114 86
+notes 3 3 25 1 116 87
+notes 3 3 27 2 112 84
+notes 3 3 29 3 118 82
+notes 3 3 33 1 118 81
+notes 3 3 35 1 112 84
+notes 3 3 37 1 118 88
+notes 3 3 39 2 114 86
+notes 3 3 41 1 116 84
+notes 3 3 43 2 112 83
+notes 3 3 45 3 118 81
+notes 3 3 49 1 120 83
+notes 3 3 50 1 110 87
+notes 3 3 51 1 116 90
+notes 3 3 53 2 120 93
+notes 3 3 55 2 116 91
+notes 3 3 57 2 118 90
+notes 3 3 59 2 114 87
+notes 3 3 61 4 122 83
+pat 4 1 64 1 40
+notes 4 1 1 0.8 98 64
+notes 4 1 3 0.8 80 67
+notes 4 1 5 0.8 98 71
+notes 4 1 7 0.8 80 76
+notes 4 1 9 0.8 98 71
+notes 4 1 11 0.8 80 67
+notes 4 1 13 0.8 98 76
+notes 4 1 15 0.8 80 71
+notes 4 1 17 0.8 98 60
+notes 4 1 19 0.8 80 64
+notes 4 1 21 0.8 98 67
+notes 4 1 23 0.8 80 72
+notes 4 1 25 0.8 98 67
+notes 4 1 27 0.8 80 64
+notes 4 1 29 0.8 98 72
+notes 4 1 31 0.8 80 67
+notes 4 1 33 0.8 98 62
+notes 4 1 35 0.8 80 66
+notes 4 1 37 0.8 98 69
+notes 4 1 39 0.8 80 74
+notes 4 1 41 0.8 98 69
+notes 4 1 43 0.8 80 66
+notes 4 1 45 0.8 98 74
+notes 4 1 47 0.8 80 69
+notes 4 1 49 0.8 98 59
+notes 4 1 51 0.8 80 63
+notes 4 1 53 0.8 98 66
+notes 4 1 55 0.8 80 71
+notes 4 1 57 0.8 98 66
+notes 4 1 59 0.8 80 63
+notes 4 1 61 0.8 98 71
+notes 4 1 63 0.8 80 66
+pat 4 2 64 1 40
+notes 4 2 1 0.8 102 64
+notes 4 2 3 0.8 84 67
+notes 4 2 5 0.8 102 71
+notes 4 2 7 0.8 84 75
+notes 4 2 9 0.8 102 71
+notes 4 2 11 0.8 84 67
+notes 4 2 13 0.8 102 75
+notes 4 2 15 0.8 84 71
+notes 4 2 17 0.8 102 67
+notes 4 2 19 0.8 84 70
+notes 4 2 21 0.8 102 74
+notes 4 2 23 0.8 84 79
+notes 4 2 25 0.8 102 74
+notes 4 2 27 0.8 84 70
+notes 4 2 29 0.8 102 79
+notes 4 2 31 0.8 84 74
+notes 4 2 33 0.8 102 69
+notes 4 2 35 0.8 84 72
+notes 4 2 37 0.8 102 76
+notes 4 2 39 0.8 84 81
+notes 4 2 41 0.8 102 76
+notes 4 2 43 0.8 84 72
+notes 4 2 45 0.8 102 81
+notes 4 2 47 0.8 84 76
+notes 4 2 49 0.8 102 71
+notes 4 2 51 0.8 84 75
+notes 4 2 53 0.8 102 78
+notes 4 2 55 0.8 84 83
+notes 4 2 57 0.8 102 78
+notes 4 2 59 0.8 84 75
+notes 4 2 61 0.8 102 83
+notes 4 2 63 0.8 84 78
+pat 5 1 64 1 50
+notes 5 1 1 1.5 98 71
+notes 5 1 3 1.5 92 76
+notes 5 1 5 2 102 79
+notes 5 1 7 1.5 94 78
+notes 5 1 9 2 100 76
+notes 5 1 11 1.5 90 74
+notes 5 1 13 3 102 71
+notes 5 1 17 1.5 98 67
+notes 5 1 19 1.5 92 72
+notes 5 1 21 2 102 76
+notes 5 1 23 1.5 94 79
+notes 5 1 25 2 100 78
+notes 5 1 27 1.5 90 76
+notes 5 1 29 3 100 72
+notes 5 1 33 1.5 98 69
+notes 5 1 35 1.5 92 74
+notes 5 1 37 2 102 78
+notes 5 1 39 1.5 94 81
+notes 5 1 41 2 104 79
+notes 5 1 43 1.5 94 78
+notes 5 1 45 3 100 74
+notes 5 1 49 1.5 102 78
+notes 5 1 51 1.5 94 76
+notes 5 1 53 1.5 98 75
+notes 5 1 55 1.5 94 73
+notes 5 1 57 2 102 71
+notes 5 1 59 2 96 75
+notes 5 1 61 4 106 78
+pat 6 1 64 1 50
+notes 6 1 1 3 102 76
+notes 6 1 5 3 94 83
+notes 6 1 9 4 104 79
+notes 6 1 13 3 96 78
+notes 6 1 17 3 102 74
+notes 6 1 21 3 94 81
+notes 6 1 25 4 104 78
+notes 6 1 29 3 96 76
+notes 6 1 33 3 102 72
+notes 6 1 37 3 96 79
+notes 6 1 41 4 106 76
+notes 6 1 45 3 94 74
+notes 6 1 49 4 104 71
+notes 6 1 53 4 98 75
+notes 6 1 57 6 106 78
+pat 7 1 64 1 80
+notes 7 1 1 15 84 52 59 67
+notes 7 1 17 15 84 48 55 64
+notes 7 1 33 15 84 50 57 66
+notes 7 1 49 15 84 47 54 63
+lock 7 1 1 cut 52
+lock 7 1 9 cut 59
+lock 7 1 17 cut 67
+lock 7 1 25 cut 74
+lock 7 1 33 cut 82
+lock 7 1 41 cut 89
+lock 7 1 49 cut 97
+lock 7 1 57 cut 104
+pat 8 1 64 1 40
+notes 8 1 15 1 92 76
+notes 8 1 16 1 98 83
+notes 8 1 31 1 92 79
+notes 8 1 32 1 100 88
+notes 8 1 47 1 94 81
+notes 8 1 48 1 102 86
+notes 8 1 61 1 98 83
+notes 8 1 62 1 104 88
+notes 8 1 63 1 108 91
+notes 8 1 64 1 114 95
+pat 9 2 4 16 100
+notes 9 2 1 1 100 67
+notes 9 2 2 1 100 67
+notes 9 2 3 1 100 67
+notes 9 2 4 1 100 67
+pat 10 2 64 1 50
+notes 10 2 57 4 100 5
+notes 10 2 61 4 100 2
+pat 10 3 64 1 50
+notes 10 3 61 4 100 26
+
+# ---- scenes & song
+# intro: NES triangle + blazing SID arp
+scenedef 1 1 1 1 1 1 1 1 1 1 1
+scenemute 1 x.x.xxxx..
+# stage 1A: hero 12.5% pulse lead + chip drums + lasers
+scenedef 2 1 1 1 1 1 1 1 1 1 1
+scenemute 2 ....xxx...
+# stage 1B: twin-pulse harmony + SID pad + fill
+scenedef 3 2 1 1 1 1 1 1 1 1 2
+scenemute 3 .....x.x..
+# chorus 1: soaring high-octave hero hook!
+scenedef 4 2 1 2 1 1 1 1 1 1 3
+scenemute 4 .....x....
+# surprise: quiet RPG town 8-bit music-box break
+scenedef 5 4 3 1 1 1 1 1 1 1 1
+scenemute 5 ..xxx..x..
+# surprise: BOSS BATTLE double-kick shred!
+scenedef 6 3 2 3 2 1 1 1 1 1 2
+scenemute 6 ....xx....
+# BOSS PHASE 2: +3 semitone key-change modulation!
+knob 9 e3 9
+scenedef 7 3 2 3 2 1 1 1 1 2 2
+scenemute 7 .....x....
+knob 9 e3 1
+# final stage: triumphant all-8-tracks reprise!
+scenedef 8 2 1 2 1 1 1 1 1 1 1
+scenemute 8 ..........
+# victory outro: 8-bit bell + SID arp
+scenedef 9 1 1 1 1 1 1 1 1 1 1
+scenemute 9 ..x.xx.x..
+song 1:8 2:12 3:12 4:16 5:12 6:12 7:12 8:12 9:8
+songloop 0
+expect lanes <65
+
+# ---- play the song (HOME, SELECT to the Song page, PLAY)
+tap HOME
+turn SELECT 1
+stats reset
+wav soundplant_demo_chiptune.wav
+tap PLAY
+bars 104
+wait 3000
+wavstop
+stats

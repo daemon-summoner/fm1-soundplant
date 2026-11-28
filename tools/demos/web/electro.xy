@@ -1,0 +1,287 @@
+# SoundPlant demo: electro, 126 BPM. Crunchy Detroit/Kraftwerk electrofunk in A minor: wavefolder bass, DX7 slap, vocoder chords, ring-mod break.
+bpm 126
+knob 9 e1 0
+knob 9 e2 9
+knob 9 e3 1
+
+# ---- the sounds
+knob 1 d1.model 0
+knob 1 d1.k1 48
+knob 1 d1.k2 66
+knob 1 d1.k3 92
+knob 1 d1.volume 88
+knob 1 d2.model 1
+knob 1 d2.k1 74
+knob 1 d2.k2 44
+knob 1 d2.k3 82
+knob 1 d2.volume 82
+knob 1 d2.send2 24
+knob 1 d3.model 2
+knob 1 d3.k1 104
+knob 1 d3.k2 20
+knob 1 d3.volume 62
+knob 1 d4.model 2
+knob 1 d4.k1 100
+knob 1 d4.k2 56
+knob 1 d4.volume 58
+knob 1 d5.model 3
+knob 1 d5.volume 78
+knob 1 d5.send2 28
+knob 1 d6.model 9
+knob 1 d6.k1 82
+knob 1 d6.k2 54
+knob 1 d6.volume 70
+knob 1 d6.send1 22
+knob 1 d7.model 8
+knob 1 d7.k1 62
+knob 1 d7.volume 70
+knob 1 d8.model 8
+knob 1 d8.k1 84
+knob 1 d8.volume 68
+knob 1 level 84
+preset 2 fold_bass flora
+param 2 oct 2
+knob 2 brain 2
+knob 2 level 94
+preset 3 clav flora
+param 3 oct 2
+knob 3 brain 2
+knob 3 pan 36
+knob 3 send1 26
+knob 3 level 82
+preset 4 sync_lead flora
+param 4 oct 2
+knob 4 brain 2
+knob 4 pan 70
+knob 4 send1 30
+knob 4 send2 26
+knob 4 level 84
+preset 5 cond_stab flora
+param 5 oct 2
+knob 5 brain 2
+knob 5 pan 92
+knob 5 send1 32
+knob 5 send2 28
+knob 5 level 80
+preset 6 ring_sci flora
+param 6 oct 2
+knob 6 brain 2
+knob 6 pan 30
+knob 6 send1 40
+knob 6 send2 44
+knob 6 level 76
+preset 7 brass_stab flora
+param 7 oct 2
+knob 7 brain 2
+knob 7 e4 2
+knob 7 pan 84
+knob 7 send1 20
+knob 7 send2 28
+knob 7 level 82
+preset 8 zap flora
+param 8 oct 2
+knob 8 brain no
+knob 8 pan 24
+knob 8 send1 38
+knob 8 send2 26
+knob 8 level 74
+knob 11 engine delay
+knob 11 e1 108
+knob 11 e3 46
+knob 11 e4 68
+knob 12 engine plate
+knob 12 e2 68
+knob 12 e3 66
+mst lo 62
+mst hi 66
+mst comp 54
+mst pump 24
+mst pumpby kick
+mst release 66
+mst level 84
+groove swing
+
+# ---- patterns
+pat 1 1 64 1 50
+hits 1 1 1 X.....X...X.....X.....X.....X...X.....X...X.....X.....X.........
+hits 1 1 2 ....X.......X.......X.......X.......X.......X.......X.......X...
+hits 1 1 5 ....o.......o.......o.......o.......o.......o.......o.......o...
+hits 1 1 3 x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.
+hits 1 1 6 x..x..x...x..x..x..x..x...x..x..x..x..x...x..x..x..x..x...x..x..
+hits 1 1 8 ..........................................................x.o...
+hits 1 1 7 ..............................................................x.
+pat 2 1 64 1 55
+notes 2 1 1 2 126 33
+notes 2 1 4 1.5 116 33
+notes 2 1 7 2 122 45
+notes 2 1 10 1.5 118 43
+notes 2 1 11 2 122 45
+notes 2 1 14 2 120 40
+notes 2 1 17 2 126 33
+notes 2 1 20 1.5 116 33
+notes 2 1 23 2 122 45
+notes 2 1 26 1.5 118 43
+notes 2 1 27 2 122 45
+notes 2 1 30 2 120 40
+notes 2 1 33 2 126 29
+notes 2 1 36 1.5 116 29
+notes 2 1 39 2 122 41
+notes 2 1 42 1.5 118 39
+notes 2 1 43 2 122 41
+notes 2 1 46 2 120 36
+notes 2 1 49 2 126 28
+notes 2 1 52 1.5 116 28
+notes 2 1 55 2 122 40
+notes 2 1 58 1.5 118 38
+notes 2 1 59 2 122 40
+notes 2 1 62 2 120 35
+lock 2 1 1 ksync 56
+lock 2 1 9 ksync 65
+lock 2 1 17 ksync 74
+lock 2 1 25 ksync 83
+lock 2 1 33 ksync 91
+lock 2 1 41 ksync 100
+lock 2 1 49 ksync 109
+lock 2 1 57 ksync 118
+pat 3 1 64 1 40
+notes 3 1 3 1 104 57
+notes 3 1 5 1 96 60
+notes 3 1 7 1 108 62
+notes 3 1 9 1 102 64
+notes 3 1 12 1 106 67
+notes 3 1 15 1 100 64
+notes 3 1 19 1 104 57
+notes 3 1 21 1 96 60
+notes 3 1 23 1 108 64
+notes 3 1 25 1 102 62
+notes 3 1 28 1 106 60
+notes 3 1 31 1 100 55
+notes 3 1 35 1 104 53
+notes 3 1 37 1 98 57
+notes 3 1 39 1 108 60
+notes 3 1 41 1 102 62
+notes 3 1 44 1 106 60
+notes 3 1 47 1 100 57
+notes 3 1 51 1 106 52
+notes 3 1 53 1 98 56
+notes 3 1 55 1 110 59
+notes 3 1 57 1 104 62
+notes 3 1 60 1 108 59
+notes 3 1 63 1 104 56
+pat 4 1 64 1 50
+notes 4 1 1 2 114 69
+notes 4 1 4 1.5 108 72
+notes 4 1 7 2 118 76
+notes 4 1 10 1.5 110 74
+notes 4 1 13 3 116 72
+notes 4 1 17 2 114 69
+notes 4 1 20 1.5 108 67
+notes 4 1 23 2 118 69
+notes 4 1 27 4 116 76
+notes 4 1 33 2 116 77
+notes 4 1 36 1.5 108 76
+notes 4 1 39 2 118 74
+notes 4 1 42 1.5 110 72
+notes 4 1 45 3 116 69
+notes 4 1 49 2 118 71
+notes 4 1 52 1.5 110 74
+notes 4 1 55 2 120 76
+notes 4 1 58 2 114 80
+notes 4 1 61 4 122 76
+lock 4 1 1 x2 52
+lock 4 1 9 x2 61
+lock 4 1 17 x2 70
+lock 4 1 25 x2 79
+lock 4 1 33 x2 89
+lock 4 1 41 x2 98
+lock 4 1 49 x2 107
+lock 4 1 57 x2 116
+pat 5 1 64 1 50
+notes 5 1 1 2 98 69
+notes 5 1 7 2 98 69
+notes 5 1 13 2 98 69
+notes 5 1 17 2 98 69
+notes 5 1 23 2 98 69
+notes 5 1 29 2 98 69
+notes 5 1 33 2 98 65
+notes 5 1 39 2 98 65
+notes 5 1 45 2 98 65
+notes 5 1 49 2 98 64
+notes 5 1 55 2 98 64
+notes 5 1 61 2 98 64
+pat 6 1 64 1 55
+notes 6 1 1 2 100 69
+notes 6 1 5 2 100 76
+notes 6 1 9 2 100 72
+notes 6 1 13 2 100 79
+notes 6 1 17 2 100 69
+notes 6 1 21 2 100 76
+notes 6 1 25 2 100 74
+notes 6 1 29 2 100 72
+notes 6 1 33 2 100 65
+notes 6 1 37 2 100 72
+notes 6 1 41 2 100 69
+notes 6 1 45 2 100 76
+notes 6 1 49 2 100 64
+notes 6 1 53 2 100 71
+notes 6 1 57 2 100 68
+notes 6 1 61 2 100 74
+pat 7 1 64 1 50
+notes 7 1 1 3 108 57 64 69
+notes 7 1 15 2 102 55 62 67
+notes 7 1 33 3 108 53 60 65
+notes 7 1 49 4 112 52 59 68
+notes 7 1 59 3 108 52 59 64
+pat 8 1 64 1 40
+notes 8 1 16 1 106 81
+notes 8 1 32 1 108 88
+notes 8 1 48 1 104 77
+notes 8 1 62 1 108 83
+notes 8 1 64 1 114 88
+pat 9 2 4 16 100
+notes 9 2 1 1 100 71
+notes 9 2 2 1 100 71
+notes 9 2 3 1 100 71
+notes 9 2 4 1 100 71
+pat 10 2 64 1 50
+notes 10 2 57 4 100 5
+notes 10 2 61 4 100 2
+
+# ---- scenes & song
+# intro: 808 electro break + wavefolder bass
+scenedef 1 1 1 1 1 1 1 1 1 1 1
+scenemute 1 ..xxxx.x..
+# verse: clavinet + vocoder stabs + laser zaps
+scenedef 2 1 1 1 1 1 1 1 1 1 1
+scenemute 2 ...x.xx...
+# chorus 1: sync lead + funk brass + stutter!
+scenedef 3 1 1 1 1 1 1 1 1 1 2
+scenemute 3 .....x....
+# surprise: robotic ring-mod breakdown + bass + zaps
+scenedef 4 1 1 1 1 1 1 1 1 1 1
+scenemute 4 x.xxx.x...
+# drop 2: full Detroit electrofunk jam (all 8 tracks!)
+scenedef 5 1 1 1 1 1 1 1 1 1 2
+scenemute 5 ..........
+# funky +2 st key-lifted finale!
+knob 9 e3 9
+scenedef 6 1 1 1 1 1 1 1 1 2 2
+scenemute 6 ..........
+knob 9 e3 1
+# outro: wavefolder bass + 808 cowbell + sync echo
+scenedef 7 1 1 1 1 1 1 1 1 1 1
+scenemute 7 ..x.xx.x..
+song 1:8 2:12 3:16 4:12 5:16 6:12 7:8
+songloop 0
+expect lanes <65
+
+# ---- play the song (HOME, SELECT to the Song page, PLAY)
+tap HOME
+turn SELECT 1
+stats reset
+wav soundplant_demo_electro.wav
+tap PLAY
+bars 84
+wait 3000
+wavstop
+stats

@@ -53,7 +53,7 @@ const char *const EG_KNOB[NENGINE][4] = {
     {"cc", "cc", "cc", "cc"}};
 
 const char *const FL_SRC_N[NFL_SRC] = {"analog", "wtable", "fm", "chord", "modal", "sample"};
-const char *const FG2_N[NFG2] = {"off", "analog", "sub", "noise", "x-mod"};
+const char *const FG2_N[NFG2] = {"off", "analog", "sub", "noise", "x-mod", "chip"};
 static const char *const FMD_N[NFMD] = {"timbre", "pitch", "shape", "gen 2"};
 static const char *const FSM_N[NFSM] = {"one-shot", "loop", "reverse", "slice 8", "slice 16", "grain"};
 static const char *const FL_MAT_N[NFL_MAT] = {"string", "marimba", "glass", "bell", "pipe", "drum"};
@@ -841,7 +841,7 @@ static void flora_prep(voice_t *v, float bpm, float load_pred)
         }
     }
     /* Gen 2 increment (cached in ex[16]) */
-    if (c->g2_mode == FG2_ANALOG || c->g2_mode == FG2_XMOD || c->g2_mode == FG2_SUB) {
+    if (c->g2_mode == FG2_ANALOG || c->g2_mode == FG2_XMOD || c->g2_mode == FG2_SUB || c->g2_mode == FG2_CHIP) {
         float semi = c->g2_tune;
         if (c->g2_mode == FG2_SUB)
             semi -= c->g2_shape >= 0.75f ? 24.0f : 12.0f;
@@ -995,6 +995,7 @@ static __attribute__((noinline)) void fl_fm_run(voice_t *v, float *xl, float *xr
     v->o[2] = fbv;
     v->o[3] = cpr;
     v->o[6] = tp;
+    v->o[7] = fm_flush(v->o[7] * 0.945f); /* crisp ~50 ms DX7 14:1 tine attack decay */
 }
 
 static __attribute__((noinline)) void fl_chord_run(voice_t *v, float *xl, float *xr, int m, float pmul,
@@ -1380,26 +1381,107 @@ static void flora_run(voice_t *v, float *xl, float *xr, int m)
                 const float sh = c->g2_shape;
                 if (c->g2_mode == FG2_XMOD) {
                     const int xtype = sh < 0.33f ? 0 : sh < 0.67f ? 1 : 2;
-                    for (int i = 0; i < m; i++) {
-                        p2 = step1(p2, d2);
-                        float mo = sin_q7(p2);
-                        if (xtype == 0) {
-                            float k = 1.0f - g2l + g2l * mo * 1.45f;
-                            xl[i] *= k;
+                    if (xtype == 2) {
+                        /* True Prophet-5 / Oberheim Oscillator Hard Sync: master wraps reset slave */
+                        const float dm = fm_clampf(c->freq * INV_SR * pmul * (c->drift ? kan_f(v, 0) : 1.0f), 1e-6f, 0.45f);
+                        const float ds = fm_clampf(d2 * fm_exp2f(g2l * 2.5f), dm, 0.45f);
+                        const float ids = 1.0f / ds, ratio = ds / dm;
+                        const float dry = 1.0f - 0.55f * g2l, wet = 0.78f * g2l;
+                        float pm = v->o2_nz;
+                        for (int i = 0; i < m; i++) {
+                            pm += dm;
+                            if (pm >= 1.0f) {
+                                pm -= 1.0f;
+                                p2 = pm * ratio;
+                                p2 -= fm_floorf(p2);
+                            } else {
+                                p2 = step1(p2, ds);
+                            }
+                            float sy = 2.0f * p2 - 1.0f - blep(p2, ds, ids);
+                            xl[i] = xl[i] * dry + sy * wet;
                             if (stereo)
-                                xr[i] *= k;
-                        } else if (xtype == 1) {
-                            float k = 1.0f + g2l * 1.8f * mo;
-                            xl[i] = soft3(xl[i] * k);
-                            if (stereo)
-                                xr[i] = soft3(xr[i] * k);
-                        } else {
-                            float g = p2 < (0.15f + 0.7f * (1.0f - g2l)) ? 1.0f : -1.0f;
-                            float k = 1.0f - g2l * 0.75f + g2l * 0.75f * g;
-                            xl[i] = soft3(xl[i] * k * (1.0f + 0.6f * g2l));
-                            if (stereo)
-                                xr[i] = soft3(xr[i] * k * (1.0f + 0.6f * g2l));
+                                xr[i] = xr[i] * dry + sy * wet;
                         }
+                        v->o2_nz = pm;
+                    } else {
+                        for (int i = 0; i < m; i++) {
+                            p2 = step1(p2, d2);
+                            float mo = sin_q7(p2);
+                            if (xtype == 0) {
+                                float k = 1.0f - g2l + g2l * mo * 1.45f;
+                                xl[i] *= k;
+                                if (stereo)
+                                    xr[i] *= k;
+                            } else {
+                                float k = 1.0f + g2l * 1.8f * mo;
+                                xl[i] = soft3(xl[i] * k);
+                                if (stereo)
+                                    xr[i] = soft3(xr[i] * k);
+                            }
+                        }
+                    }
+                } else if (c->g2_mode == FG2_CHIP) {
+                    /* Hard Digital Chiptunes: 0..31 NES 4-bit tri, 32..63 GB 12.5-25% pulse, 64..95 SID LFSR, 96..127 bit-quantizer */
+                    if (sh < 0.25f) {
+                        const float g = g2l * 0.90f;
+                        for (int i = 0; i < m; i++) {
+                            p2 = step1(p2, d2);
+                            float tri = p2 < 0.5f ? 4.0f * p2 - 1.0f : 3.0f - 4.0f * p2;
+                            float s = fm_floorf(tri * 7.5f + 0.5f) * (1.0f / 7.5f) * g;
+                            xl[i] += s;
+                            if (stereo)
+                                xr[i] += s;
+                        }
+                    } else if (sh < 0.50f) {
+                        const float duty = 0.125f + (sh - 0.25f) * 0.5f;
+                        const float g = g2l * 0.72f;
+                        for (int i = 0; i < m; i++) {
+                            p2 = step1(p2, d2);
+                            float s = (p2 < duty ? 1.0f : -1.0f) * g;
+                            xl[i] += s;
+                            if (stereo)
+                                xr[i] += s;
+                        }
+                    } else if (sh < 0.75f) {
+                        const float dclk = fm_minf(d2 * 8.0f, 0.49f);
+                        const float g = g2l * 0.62f;
+                        float hold = v->o2_nz;
+                        uint32_t lfsr = (v->rng & 0x7Fu) ? (v->rng & 0x7Fu) : 0x5Au;
+                        for (int i = 0; i < m; i++) {
+                            p2 += dclk;
+                            if (p2 >= 1.0f) {
+                                p2 -= 1.0f;
+                                uint32_t bit = ((lfsr >> 6) ^ (lfsr >> 5)) & 1u;
+                                lfsr = ((lfsr << 1) | bit) & 0x7Fu;
+                                hold = (lfsr & 1u) ? 1.0f : -1.0f;
+                            }
+                            float s = hold * g;
+                            xl[i] += s;
+                            if (stereo)
+                                xr[i] += s;
+                        }
+                        v->rng = (v->rng & ~0x7Fu) | lfsr;
+                        v->o2_nz = hold;
+                    } else {
+                        /* Raw 4-bit/8-bit digital quantizer & rate decimator on Gen 1 */
+                        const float levels = 3.0f + (1.0f - g2l) * 13.0f;
+                        const float inv_l = 1.0f / levels;
+                        const float rate = fm_clampf(1.0f / (1.0f + fm_maxf(0.0f, 24.0f - c->g2_tune) * 0.45f), 0.04f, 1.0f);
+                        float hl = v->o2_nz, hr = v->o2_env;
+                        for (int i = 0; i < m; i++) {
+                            p2 += rate;
+                            if (p2 >= 1.0f) {
+                                p2 -= 1.0f;
+                                hl = fm_floorf(fm_clampf(xl[i], -1.0f, 1.0f) * levels + 0.5f) * inv_l;
+                                if (stereo)
+                                    hr = fm_floorf(fm_clampf(xr[i], -1.0f, 1.0f) * levels + 0.5f) * inv_l;
+                            }
+                            xl[i] += (hl - xl[i]) * g2l;
+                            if (stereo)
+                                xr[i] += (hr - xr[i]) * g2l;
+                        }
+                        v->o2_nz = fm_flush(hl);
+                        v->o2_env = fm_flush(hr);
                     }
                 } else {
                     const float w2 = c->g2_mode == FG2_SUB ? (sh < 0.25f ? 0.0f : sh < 0.5f ? 0.25f : sh < 0.75f ? 0.75f : 0.90f) : sh;

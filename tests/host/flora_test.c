@@ -149,6 +149,38 @@ int main(void)
         check(msg, nans == 0 && rms > 0.02f && pk < 3.5f);
     }
 
+    /* 4b. FG2_CHIP 4 sub-modes (NES tri, GB pulse, SID LFSR, 4-bit quantizer) & Prophet Hard Sync */
+    {
+        static const uint8_t chip_sh[4] = {12, 40, 78, 114};
+        for (int m = 0; m < 4; m++) {
+            init_fresh();
+            par[0][TP_O2WAVE] = FG2_CHIP;
+            par[0][TP_O2SHAPE] = chip_sh[m];
+            par[0][TP_X1] = 64;
+            par[0][TP_X2] = 108;
+            par[0][TP_X4] = 80; /* stereo */
+            synth_note_on(S, 0, 57, 115, 0, 1);
+            float pk, rms;
+            int nans;
+            render_blocks(25, &pk, &rms, &nans, 0);
+            char msg[80];
+            snprintf(msg, sizeof msg, "FG2_CHIP sub-mode %d (shape=%u) clean (rms=%.3f pk=%.3f)", m, chip_sh[m], (double)rms, (double)pk);
+            check(msg, nans == 0 && rms > 0.02f && pk < 3.5f);
+        }
+        init_fresh();
+        par[0][TP_O2WAVE] = FG2_XMOD;
+        par[0][TP_O2SHAPE] = 112; /* Prophet-5 Hard Sync */
+        par[0][TP_X1] = 71;
+        par[0][TP_X2] = 96;
+        par[0][TP_KSWEEP] = 116;
+        par[0][TP_KCROSS] = FMD_GEN2;
+        synth_note_on(S, 0, 52, 115, 0, 1);
+        float pk, rms;
+        int nans;
+        render_blocks(30, &pk, &rms, &nans, 0);
+        check("FG2_XMOD Prophet Hard Sync sweep clean", nans == 0 && rms > 0.02f && pk < 3.5f);
+    }
+
     /* 5. All Filter Types including FT_ACID (mono and stereo) */
     for (int ft = 0; ft < NFT; ft++) {
         init_fresh();
