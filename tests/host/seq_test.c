@@ -1064,7 +1064,7 @@ static void t_lock_lane_order(void)
         run(20 * L16);
         CHECK(S.scene == 1 && S.ppat[0] == 1);
         e = last_lock(0, TP_CUT);
-        CHECK(e && e->b == (order == 2 ? LOCK_NONE : 77) && e->t + 2 >= 16 * L16 + 8);
+        CHECK(e && e->b == (int)(order == 2 ? LOCK_NONE : 77) && e->t + 2 >= 16 * L16 + 8);
     }
     printf("ok %s\n", cur);
 }

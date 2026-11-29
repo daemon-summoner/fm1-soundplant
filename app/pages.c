@@ -3230,8 +3230,16 @@ static void draw_tag(void)
             text_c(r + 9, cap_y(2, 20, &FONT_XS), &FONT_XS, q, b == ui.bar || b == pb ? K_BG : K_TEXT);
         }
         x = 8;
-        if (nm[0])
-            x = text_fit(x, cap_y(0, TAG_H, &FONT_S), &FONT_S, nm, 80, K_TEXT) + 8;
+        if (nm[0]) {
+            int32_t nw = r - 6 - x;
+            if (hd[0]) {
+                int32_t leave = nw - text_w(&FONT_S, hd) - 8;
+                nw = leave > 80 ? leave : 80;
+                if (nw > r - 6 - x)
+                    nw = r - 6 - x;
+            }
+            x = text_fit(x, cap_y(0, TAG_H, &FONT_S), &FONT_S, nm, nw, K_TEXT) + 8;
+        }
         if (hd[0])
             text_fit(x, cap_y(0, TAG_H, &FONT_S), &FONT_S, hd, r - 6 - x, K_DIM);
         cv_blit(0, TAG_Y);
@@ -7406,7 +7414,7 @@ static void draw_master(void)
     uint8_t ms[NMS];
     const uint8_t *m = mod_shown(MODT_MST, proj.master, ms, NMS);   /* (MOD VIEW: as the MOD lanes play them) */
     uint32_t h = hash_u(hash_u(2166136261u, 0x3Au), (uint32_t)pg | ((uint32_t)pats.glitch.bus_flavor << 4) | ((uint32_t)pats.glitch.bus_ab << 8));
-    int32_t x0 = 16, y0 = 17, w = 208, hh = 78, cy = y0 + hh / 2;
+    int32_t x0 = 16, y0 = LARGE ? 20 : 17, w = 208, hh = LARGE ? 74 : 78, cy = y0 + hh / 2;
     int pv = pg == 2 ? (int)(eng_pump_db * (float)(hh - 10) / 24.0f)   /* the pump's duck, now (pixels) */
                      : (int)(eng_clip * (float)(hh - 10));   /* how deep CLIP is clipping, now (its ceiling: all) */
     int8_t sc[SC_N];
@@ -8226,20 +8234,21 @@ static void draw_chord(void)
         /* Top bar: Chord Bank + BIG live chord readout + split tracks */
         char hdr[32];
         s_cat(s_cat(hdr, CBANK_N[c->bank % NCBANK]), c->on == CS_OFF ? " (off)" : "");
-        cv_text(10, 4, &FONT_XS, hdr, K_DIM);
+        cv_text(10, LARGE ? 2 : 4, &FONT_XS, hdr, K_DIM);
         {
             char rt[24], *e = rt;
             e = s_cat(e, "L:");
             e = s_cat(e, TRACK_NAME[c->ch_trk % NTRK]);
             e = s_cat(e, " R:");
             s_cat(e, TRACK_NAME[c->mel_trk % NTRK]);
-            text_r(230, 4, &FONT_XS, rt, K_DIM);
+            text_r(230, LARGE ? 2 : 4, &FONT_XS, rt, K_DIM);
         }
         /* Live Chord Badge */
         if (cname[0]) {
-            cv_text(10, 18, &FONT_M, cname, K_NOW);
+            cv_text(10, 18, LARGE ? &FONT_B : &FONT_M, cname, K_NOW);
         } else {
-            cv_text(10, 22, &FONT_S, c->on == CS_OFF ? "turn SPLIT on to play" : "hold left key for chord", K_DIM);
+            cv_text(10, LARGE ? 20 : 22, LARGE ? &FONT_XS : &FONT_S,
+                    c->on == CS_OFF ? "turn SPLIT on to play" : "hold left key for chord", K_DIM);
         }
         /* Active Hold-to-Embellish Modifier Badges */
         {
@@ -8266,10 +8275,10 @@ static void draw_chord(void)
             int on = (int)((seq.cs.keys_down >> key) & 1u);
             int is_lh = (c->on == CS_FULL) || (k < 7);
             uint16_t col = on ? K_NOW : is_lh ? K_PANEL2 : K_PANEL;
-            cv_round(x, 40, 13, 42, 2, col);
+            cv_round(x, 41, 13, 40, 2, col);
             if (k < 7) {
                 static const char *const RN[7] = {"1", "2", "3", "4", "5", "6", "7"};
-                text_c(x + 6, 84, &FONT_XS, RN[k], on ? K_TEXT : K_DIM);
+                text_c(x + 6, 83, &FONT_XS, RN[k], on ? K_TEXT : K_DIM);
             }
         }
         for (int k = 0; k < 11; k++) {
@@ -8277,10 +8286,10 @@ static void draw_chord(void)
             int on = (int)((seq.cs.keys_down >> key) & 1u);
             int32_t wi = 0;
             while (WHITE_K[wi] < key) wi++;
-            cv_frame(8 + wi * 14 - 5, 40, 10, 26, 2, K_DIM, on ? K_TEXT : K_BG);
+            cv_frame(8 + wi * 14 - 5, 41, 10, 25, 2, K_DIM, on ? K_TEXT : K_BG);
         }
         if (c->on != CS_FULL)
-            cv_rect(8 + 7 * 14 - 1, 37, 2, 52, K_NOW);
+            cv_rect(8 + 7 * 14 - 1, 39, 2, 48, K_NOW);
         /* Footer status pills */
         cv_text(10, 99, &FONT_XS, c->l_nbr == CN_SLASH ? "nbr: slash bass" : "nbr: rhythm chop", K_DIM);
         text_r(230, 99, &FONT_XS, c->on == CS_ARP ? "R: chord arp" : c->on == CS_FULL ? "full 14-chord" : "R: gravity mel", K_DIM);
