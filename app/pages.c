@@ -3232,13 +3232,15 @@ static void draw_tag(void)
         x = 8;
         if (nm[0]) {
             int32_t nw = r - 6 - x;
+            const felucca_font_t *nf;
             if (hd[0]) {
                 int32_t leave = nw - text_w(&FONT_S, hd) - 8;
                 nw = leave > 80 ? leave : 80;
                 if (nw > r - 6 - x)
                     nw = r - 6 - x;
             }
-            x = text_fit(x, cap_y(0, TAG_H, &FONT_S), &FONT_S, nm, nw, K_TEXT) + 8;
+            nf = text_w(&FONT_S, nm) <= nw ? &FONT_S : &FONT_XS;
+            x = text_fit(x, cap_y(0, TAG_H, nf), nf, nm, nw, K_TEXT) + 8;
         }
         if (hd[0])
             text_fit(x, cap_y(0, TAG_H, &FONT_S), &FONT_S, hd, r - 6 - x, K_DIM);
