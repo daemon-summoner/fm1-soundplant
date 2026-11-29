@@ -272,6 +272,100 @@ int main(void)
         check("dual-core voice split (0..8 + 8..16) bit-exact with single-core", eq);
     }
 
+    /* 9. Voice-reuse regression: FL_SAMPLE (long sample) -> FL_ANALOG must never leak end-frame into synth_voice_cost */
+    {
+        int bowl = 0, max_cost_pre = 0, max_cost_post = 0, nans = 0;
+        float pk = 0.0f, rms = 0.0f;
+        uint32_t max_len = 0;
+        for (int i = 0; i < smp_factory(); i++) {
+            const smp_t *sm = smp_get(i);
+            if (sm && sm->n > max_len) { max_len = sm->n; bowl = i; }
+        }
+        init_fresh();
+        par[0][TP_E1] = FL_SAMPLE;
+        par[0][TP_E2] = (uint8_t)bowl;
+        par[0][TP_E3] = 0;
+        par[0][TP_E4] = FSM_ONESHOT;
+        par[0][TP_A] = 0;
+        par[0][TP_R] = 0;
+        synth_note_on(S, 0, 60, 110, 0, 1);
+        render_blocks(4, &pk, &rms, &nans, 0);
+        synth_note_off(S, 0, 1);
+        for (int b = 0; b < 40 && synth_sounding(S, 0, NVOICE); b++)
+            render_blocks(1, &pk, &rms, &nans, 0);
+        /* Reuse the same voice slot immediately for FL_ANALOG (unison 3) and inspect cost BEFORE rendering */
+        sound_default(par[0], EG_FLORA);
+        par[0][TP_E1] = FL_ANALOG;
+        par[0][TP_E4] = 3;
+        synth_note_on(S, 0, 60, 110, 0, 2);
+        for (int vi = 0; vi < NVOICE; vi++) {
+            int c = synth_voice_cost(S, vi);
+            if (c > max_cost_pre) max_cost_pre = c;
+        }
+        render_blocks(8, &pk, &rms, &nans, 0);
+        for (int vi = 0; vi < NVOICE; vi++) {
+            int c = synth_voice_cost(S, vi);
+            if (c > max_cost_post) max_cost_post = c;
+        }
+        char msg[112];
+        snprintf(msg, sizeof msg, "FL_SAMPLE(%u frames) -> FL_ANALOG voice-reuse cost bounded (%d / %d)",
+                 max_len, max_cost_pre, max_cost_post);
+        check(msg, max_len > 10000 && nans == 0 && max_cost_pre >= 4 && max_cost_pre <= 12 &&
+                   max_cost_post >= 4 && max_cost_post <= 12);
+    }
+
+    /* 10. 8-track full-engine polyphonic soak & voice-stealing stress across all 6 FL_* sources */
+    {
+        static const uint8_t src_for[8] = {FL_ANALOG, FL_WT, FL_FM, FL_CHORD, FL_MODAL, FL_SAMPLE, FL_ANALOG, FL_WT};
+        static const uint8_t ins_for[8] = {EF_DRIVE, EF_TAPE, EF_TILT, EF_AUTOWAH, EF_RAT, EF_OFF, EF_DRIVE, EF_TILT};
+        int nans = 0, worst_cost = 0, total_nans = 0;
+        float worst_pk = 0.0f;
+        init_fresh();
+        for (int t = 0; t < NTRK; t++) {
+            par[t][TP_E1] = src_for[t];
+            par[t][TP_E2] = (uint8_t)(t == 5 ? 5 : (t % 4));
+            par[t][TP_E3] = 64;
+            par[t][TP_E4] = (uint8_t)(t == 5 ? FSM_LOOP : (t == 0 ? 5 : 48));
+            par[t][TP_O2WAVE] = (uint8_t)(1 + (t % (NFG2 - 1)));
+            par[t][TP_X2] = 72;
+            par[t][TP_X3] = 48;
+            par[t][TP_X4] = 80;
+            par[t][TP_S1TYPE] = ins_for[t];
+            par[t][TP_S1MIX] = ins_for[t] ? 70 : 0;
+            par[t][TP_A] = 4;
+            par[t][TP_R] = 28;
+        }
+        for (int step = 0; step < 32; step++) {
+            int t = step & 7;
+            int note = 36 + ((step * 7) % 36);
+            synth_note_on(S, t, note, 108, 0, step + 1);
+            if (step >= 3)
+                synth_note_off(S, (step - 3) & 7, step - 2);
+            /* Sweep filter cutoff & timbre live while playing */
+            par[t][TP_CUT] = (uint8_t)(24 + ((step * 19) % 100));
+            par[t][TP_RES] = (uint8_t)(20 + ((step * 23) % 80));
+            for (int vi = 0; vi < NVOICE; vi++) {
+                int c = synth_voice_cost(S, vi);
+                if (c > worst_cost) worst_cost = c;
+            }
+            float pk, rms;
+            render_blocks(5, &pk, &rms, &nans, 0);
+            total_nans += nans;
+            if (pk > worst_pk) worst_pk = pk;
+        }
+        synth_all_off(S, -1);
+        for (int b = 0; b < 400 && synth_sounding(S, 0, NVOICE); b++) {
+            float pk, rms;
+            render_blocks(1, &pk, &rms, &nans, 0);
+            total_nans += nans;
+        }
+        int still_on = synth_sounding(S, 0, NVOICE);
+        char msg[112];
+        snprintf(msg, sizeof msg, "8-track soak & voice stealing: finite, pk=%.2f, max_cost=%d, silence=%d",
+                 (double)worst_pk, worst_cost, !still_on);
+        check(msg, total_nans == 0 && worst_pk > 0.05f && worst_pk < 8.0f && worst_cost <= 16 && !still_on);
+    }
+
     printf("%s\n", bad ? "FLORA TESTS FAILED" : "flora tests passed");
     return bad ? 1 : 0;
 }

@@ -1,0 +1,118 @@
+# Automated pre-release firmware soak: exercises all 3 built-in flash songs, live Boutique Master Bus switching + A/B
+# bypass while playing, multi-page UI navigation under active playback (catching layout audit / GFX defects), live
+# scene/mute changes, flash write failure recovery, and corrupt backup refusal.
+wait 300
+listen
+# 1. Load each of the 3 built-in flash demos, verify demorule, audible playback without clipping, and clean UI sweep
+tap GLO
+tap SEL
+row LOAD PROJECT
+wait 40
+turn ALGO 3
+rowdemo 1
+tap SEL
+wait 600
+expect demo 1
+demorule
+peakreset
+tap PLAY
+wait 600
+expect playing 1
+expect peak_db_min -36
+expect peak_db_max 0
+# Cycle all 5 Boutique Master Bus flavors and A/B bypass live while playing
+mst bus boutique
+wait 150
+expect mst.bus 1
+expect mst.ab 1
+mst ab bypass
+wait 120
+expect mst.ab 0
+mst ab active
+mst bus glue
+wait 120
+mst bus punch
+wait 120
+mst bus tape
+wait 120
+mst bus clean
+wait 120
+mst bus boutique
+wait 120
+# Navigate across main views while playing so layout audit verifies live-rendered screens
+tap ARP
+wait 80
+tap FX
+wait 80
+tap GLO
+wait 80
+tap HOME
+wait 80
+tap PLAY
+wait 200
+expect playing 0
+expect tkmiss 0
+# Load built-in demo 2 and verify playback + demorule
+tap GLO
+tap SEL
+row LOAD PROJECT
+wait 40
+turn ALGO 1
+rowdemo 2
+tap SEL
+wait 600
+expect demo 2
+demorule
+peakreset
+tap PLAY
+wait 1200
+expect peak_db_min -36
+expect peak_db_max 0
+tap PLAY
+wait 150
+# Load built-in demo 3 and verify playback + demorule
+tap GLO
+tap SEL
+row LOAD PROJECT
+wait 40
+turn ALGO 1
+rowdemo 3
+tap SEL
+wait 600
+expect demo 3
+demorule
+peakreset
+tap PLAY
+wait 1200
+expect peak_db_min -36
+expect peak_db_max 0
+tap PLAY
+wait 150
+# 2. Flash write failure recovery: a failed save must stay dirty and recover cleanly once flash works again
+projnew
+bpm 133
+mst bus punch
+step 2 1 1 60 112
+step 2 1 5 67 112
+flash_fail 1
+tap SAVE
+wait 150
+expect dirty 1
+flash_fail 0
+tap SAVE
+wait 150
+expect dirty 0
+reboot
+wait 300
+expect tempo 133
+expect mst.bus 3
+expect note 2 1 1 60
+expect note 2 1 5 67
+# 3. Corrupt backup refusal: damaged backup must fail restore without clobbering the saved project
+backup out:soak.bkp
+backup_damage out:soak.bkp
+restore out:soak.bkp
+expect restore_rc >0
+expect tempo 133
+expect mst.bus 3
+expect tkmiss 0

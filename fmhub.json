@@ -1,0 +1,11 @@
+{
+  "what": "8-track pocket groovebox with the unified Flora synth (53 presets, 10 kits), Chord Studio split keyboard and progression generator, 24-key MIDI Glitch Lab, Boutique master bus, Night Garden visualizer, Bluetooth and 10-channel USB audio, and custom samples/wavetables.",
+  "author": "daemon-summoner",
+  "kinds": ["groove", "synth", "drums", "chords"],
+  "image": "docs/img/fmhub-card.png",
+  "color": "#5eead4",
+  "play": "https://daemon-summoner.github.io/fm1-soundplant/emu/",
+  "editor": "https://daemon-summoner.github.io/fm1-soundplant/project/",
+  "cheat": "https://daemon-summoner.github.io/fm1-soundplant/manual/",
+  "sounds": "licensed: 9W9/ER-99 909 samples by athousanddetails and Matthew Cieplak (MPL-2.0/GPL-3.0), Versilian Chamber Orchestra 2 CE and Freesound bowl by hollandm (CC0), u/FCTRYBEATS breaks (free); see LICENSING.md"
+}

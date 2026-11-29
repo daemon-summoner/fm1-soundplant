@@ -88,7 +88,47 @@ shot master_bus_bypass.png
 mst bus punch
 wait 40
 shot master_bus_punch.png
-# Verify project save & reload preserves Format 38 Chord Studio + Glitch Lab + Bus Flavor config
+# Verify project save, reboot, backup & restore preserve Format 38 Chord Studio + Glitch Lab + Bus Flavor config
+mst ab active
 projsave 1 ChordGlitch
 expect dirty 0
+backup out:chord_glitch.bkp
+reboot
+wait 300
+expect dirty 0
+expect mst.bus 3
+expect mst.ab 1
+expect chord.on 1
+expect chord.bank 2
+expect chord.complex 2
+expect chord.vlead 1
+expect chord.chtrk 3
+expect chord.meltrk 4
+expect glitch.mode 1
+# Overwrite Format 38 settings in flash, reboot to prove overwrite stuck, then restore backup & verify exact recovery
+projnew
+mst bus tape
+mst ab bypass
+chordstudio on 0
+projsave 1 Overwritten
+expect dirty 0
+reboot
+wait 300
+expect mst.bus 4
+expect mst.ab 0
+expect chord.on 0
+restore out:chord_glitch.bkp
+expect restore_rc 0
 wait 100
+reboot
+wait 300
+expect mst.bus 3
+expect mst.ab 1
+expect chord.on 1
+expect chord.bank 2
+expect chord.complex 2
+expect chord.vlead 1
+expect chord.chtrk 3
+expect chord.meltrk 4
+expect glitch.mode 1
+expect dirty 0

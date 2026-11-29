@@ -693,6 +693,28 @@ int app_expect(const char *what, int *got)
         *got = (int)tk_fast;
     else if (!strcmp(what, "clip"))                 /* how deep CLIP clips now, % of its knee (Master EQ's column) */
         *got = (int)(eng_clip * 100.0f + 0.5f);
+    else if (!strcmp(what, "mst.bus"))
+        *got = pats.glitch.bus_flavor;
+    else if (!strcmp(what, "mst.ab"))
+        *got = pats.glitch.bus_ab;
+    else if (!strcmp(what, "chord.on"))
+        *got = pats.chord.on;
+    else if (!strcmp(what, "chord.bank"))
+        *got = pats.chord.bank;
+    else if (!strcmp(what, "chord.complex"))
+        *got = pats.chord.complex;
+    else if (!strcmp(what, "chord.vlead"))
+        *got = pats.chord.vlead;
+    else if (!strcmp(what, "chord.chtrk"))
+        *got = pats.chord.ch_trk + 1;
+    else if (!strcmp(what, "chord.meltrk"))
+        *got = pats.chord.mel_trk + 1;
+    else if (!strcmp(what, "glitch.mode"))
+        *got = pats.glitch.mode;
+    else if (!strcmp(what, "glitch.target"))
+        *got = pats.glitch.target;
+    else if (!strcmp(what, "glitch.intensity"))
+        *got = pats.glitch.intensity;
     else if (!strncmp(what, "mst.", 4)) {           /* mst.NAME: a master value */
         int k;
         for (k = 0; k < NMS && !ieq(what + 4, MN[k]); k++)

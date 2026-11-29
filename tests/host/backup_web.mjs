@@ -44,7 +44,7 @@ const py = (code) => execFileSync(PY, ["-c", `import sys; sys.path.insert(0, "to
 const page = readFileSync("base/web/backup/index.html", "utf8");
 const proto = /\/\/ --- backup protocol: begin[^\n]*\n([\s\S]*?)\/\/ --- backup protocol: end/.exec(page)[1];
 const PORTS_JS = readFileSync("base/web/fm1ports.js", "utf8").replace(/^export\s+/gm, "").replace(/^import .*?;\n/gm, "");
-const PB = new Function(`"use strict";\n${proto.replace(/\{\{[A-Z_]+\}\}/g, (k) => ({ "{{NAME}}": "SoundPlant", "{{ID}}": "FM-1_10", "{{MAGIC}}": "LM8B",
+const PB = new Function(`"use strict";\n${proto.replace(/\{\{[A-Z_]+\}\}/g, (k) => ({ "{{NAME}}": "SoundPlant", "{{ID}}": "FM-1_57", "{{MAGIC}}": "LM8B",
   "{{BACKUP_VERSION}}": "2", "{{EXT}}": "soundplant", "{{PORTS_JS}}": PORTS_JS })[k] || k)}\nreturn PB;`)();
 
 console.log("backup page: the samples section");
@@ -146,7 +146,7 @@ const SONGS = LIST.map((_, i) => imageOf([0, 1, 2].map((s) => slot(40 + 10 * i +
 // its question), the same fm1-base's tests/backup_page_test.mjs runs on its own images
 class Device {
   constructor(image, o = {}) {
-    Object.assign(this, { image, identity: "FM-1_1000", playing: false, answer: true, cutOnRestore: false, onRestore: null, onOk: null }, o);
+    Object.assign(this, { image, identity: "FM-1_5700", playing: false, answer: true, cutOnRestore: false, onRestore: null, onOk: null }, o);
     this.magic = Buffer.from(image.subarray(0, 4)).toString("latin1");
     this.version = image[4] | image[5] << 8;
     this.nobj = image[6] | image[7] << 8;

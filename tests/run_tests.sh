@@ -44,10 +44,31 @@ run bank-tool "$PY" tests/host/bank_test.py
 run project-name "$PY" tests/host/name_test.py
 # the README's art against tools/make_readme_art.py, and its links and credit
 run readme "$PY" tests/host/readme_test.py
+# The Firmware Hub manifest (fmhub.json), app/fm1.toml and firmware.json contract
+run fmhub "$PY" tests/host/fmhub_test.py
 # the units' own tests, written beside them (their WAVs in build/host/)
-for t in synth drumline fx seq gen factory slew mixmute gfx garden; do
+for t in synth drumline fx seq chord_glitch gen factory slew mixmute gfx garden; do
     run "$t" sh "tests/host/${t}_test.sh"
 done
+# AddressSanitizer memory-safety check on core DSP & sequencer unit tests (catches buffer overflows/OOB writes)
+if printf 'int main(void){return 0;}\n' | $CC -x c -fsanitize=address -o "$OUT/asan_probe" - >/dev/null 2>&1; then
+    rm -f "$OUT/asan_probe"
+    run dsp-asan sh -c "set -e
+        $CC -O1 -g -fsanitize=address -ffp-contract=off -std=c99 -Wall -Wextra -Wdouble-promotion -Werror -DPLAT_HOST \
+            -Iapp/dsp -Ibase/include -Ibuild/gen -o $OUT/flora_asan \
+            tests/host/flora_test.c app/dsp/synth.c app/dsp/efx.c app/dsp/drumline.c app/dsp/d909.c app/dsp/digisophie.c app/dsp/sample.c -lm
+        $OUT/flora_asan >/dev/null
+        $CC -O1 -g -fsanitize=address -ffp-contract=off -std=c99 -Wall -Wextra -Wdouble-promotion -Werror -DPLAT_HOST \
+            -DMST_HEADROOM=1.0f -Iapp/dsp -Ibase/include -o $OUT/fx_asan \
+            tests/host/fx_test.c app/dsp/fx.c app/dsp/efx.c
+        $OUT/fx_asan >/dev/null
+        $CC -O1 -g -fsanitize=address -Wall -Wextra -Werror -Wdouble-promotion -DPLAT_HOST \
+            -Iapp -Iapp/seq -Iapp/dsp -Ibase/include -Ibuild/gen -o $OUT/chord_glitch_asan \
+            tests/host/chord_glitch_test.c app/seq/seq.c app/seq/pattern.c -lm
+        $OUT/chord_glitch_asan >/dev/null"
+else
+    echo "  skip dsp-asan ($CC has no -fsanitize=address)"
+fi
 if command -v node >/dev/null 2>&1; then           # the samples page's bank against soundplant_samples.py's
     run samples-web $NODE tests/host/samples_web.mjs "$PY"
     run presets-web $NODE tests/host/presets_web.mjs "$PY"

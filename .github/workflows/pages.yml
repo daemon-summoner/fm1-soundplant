@@ -97,6 +97,7 @@ jobs:
             python3 tools/make_pages.py --no-release build/pages
           fi
           python3 tests/host/site_test.py build/pages
+          python3 tests/host/fmhub_test.py
 
       - uses: actions/upload-pages-artifact@v3
         with:

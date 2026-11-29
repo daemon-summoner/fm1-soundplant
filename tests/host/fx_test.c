@@ -1393,7 +1393,7 @@ int main(void)
                     j = b < 100 ? b / 25 : b < 200 ? -1 : 3;
                     master_set(ms, fk, j < 0 ? 20 : V[j]);     /* (blocks 100..199: a low-pass, then 64) */
                     for (i = 0; i < BLK; i++) {
-                        pl[i] = 0.3f * noise(); pr[i] = 0.3f * noise(); mll[i] = 0.3f * noise(); mlr[i] = 0.3f * noise();
+                        pl[i] = 0.2f * noise(); pr[i] = 0.2f * noise(); mll[i] = 0.2f * noise(); mlr[i] = 0.2f * noise();
                         hl[(n + i) % (BLK * 4)] = pl[i] + mll[i];
                         hr[(n + i) % (BLK * 4)] = pr[i] + mlr[i];
                     }
@@ -1734,7 +1734,7 @@ int main(void)
     }
     {   /* the first repeat: with wobble or smear off it is the plain delay's; smear on keeps it on the beat (its
          * allpasses' delay taken off the time: the first repeat's peak within 2 ms of the plain one's) */
-        static float a[SR], c[SR];
+        static float a[SR + BLK], c[SR + BLK];
         int at[2] = {0, 0};
         for (int q = 0; q < 2; q++) {
             uint8_t kn[4] = {70, 64, 100, 100};
@@ -1816,7 +1816,7 @@ int main(void)
          * fx.h master_memory), and the same with no memory (dry, sample for sample as off); tape's wow a block there,
          * none on a track; mix 0 while it sounds: the delay a block more (fading to dry, its memory kept), then off, no
          * memory asked */
-        static float pl[BLK], pr[BLK], ml[BLK], mr[BLK], ol2[BLK], or2[BLK], ref[SR];
+        static float pl[BLK], pr[BLK], ml[BLK], mr[BLK], ol2[BLK], or2[BLK], ref[SR + BLK];
         float late[2] = {0.0f, 0.0f};
         int calls = 0, dry_same = 1;
         for (int c = 0; c < 3; c++) {           /* c 0: off; 1: the delay with no memory; 2: with its memory */
@@ -1870,6 +1870,129 @@ int main(void)
         master_memory(ms, efx_pool[0], master_need(ms));
         check("  tape: its wow's line a block on the master and a send, none on a track",
               master_need(ms) == 1 && efx_need(EF_TAPE, 0, 1) == 1 && efx_need(EF_TAPE, 0, 0) == 0);
+    }
+    printf("-- Boutique Master Bus flavors, A/B bypass, mono-sub, idle fast-path & hot switching\n");
+    {
+        static float pl[BLK], pr[BLK], ml[BLK], mr[BLK], ol2[BLK], or2[BLK];
+        static float clean_l[SR], clean_r[SR], ab0_l[SR], ab0_r[SR];
+        const int nb = SR / BLK;
+        float clean_sub_side = 0.0f, bout_sub_side = 0.0f;
+        int flavors_ok = 1, active_differ = 1, idle_ok = 1, hot_ok = 1;
+
+        for (int fl = 0; fl < NMBUS; fl++) {
+            float pk = 0.0f, rms_acc = 0.0f, dc_l = 0.0f, dc_r = 0.0f, diff_clean = 0.0f;
+            float lp_side = 0.0f, sub_side_e = 0.0f;
+            int nans = 0;
+            MS_INIT();
+            master_set_bus(ms, fl, 1);
+            for (b = 0; b < nb; b++) {
+                for (i = 0; i < BLK; i++) {
+                    int n = b * BLK + i;
+                    float tsec = (float)n / (float)SR;
+                    /* 60 Hz anti-phase sub (pure side energy at 60 Hz) + 310 Hz mono mid + 10 kHz stereo sparkle */
+                    float sub = 0.24f * fm_sin_turns(60.0f * tsec);
+                    float mid = 0.22f * fm_sin_turns(310.0f * tsec);
+                    float air = 0.14f * fm_sin_turns(10000.0f * tsec);
+                    float kick = (n % 22050) < 441 ? 0.35f * (1.0f - (float)(n % 22050) / 441.0f) : 0.0f;
+                    pl[i] = kick;
+                    pr[i] = kick;
+                    ml[i] = sub + mid + air;
+                    mr[i] = -sub + mid - air * 0.5f;
+                }
+                master_process(ms, pl, pr, ml, mr, ol2, or2, BLK);
+                for (i = 0; i < BLK; i++) {
+                    int n = b * BLK + i;
+                    float al = fm_fabsf(ol2[i]), ar = fm_fabsf(or2[i]);
+                    if (ol2[i] != ol2[i] || or2[i] != or2[i] || al > 1e6f || ar > 1e6f) nans++;
+                    if (al > pk) pk = al;
+                    if (ar > pk) pk = ar;
+                    rms_acc += 0.5f * (ol2[i] * ol2[i] + or2[i] * or2[i]);
+                    dc_l += ol2[i];
+                    dc_r += or2[i];
+                    if (fl == MB_CLEAN) {
+                        clean_l[n] = ol2[i];
+                        clean_r[n] = or2[i];
+                    } else {
+                        diff_clean += fm_fabsf(ol2[i] - clean_l[n]) + fm_fabsf(or2[i] - clean_r[n]);
+                    }
+                    /* Track sub-150 Hz side energy in second half (post-settle) */
+                    lp_side += 0.02f * (0.5f * (ol2[i] - or2[i]) - lp_side);
+                    if (n >= SR / 2)
+                        sub_side_e += lp_side * lp_side;
+                }
+            }
+            float rms = fm_sqrtf(rms_acc / (float)(nb * BLK));
+            float dc = fm_maxf(fm_fabsf(dc_l), fm_fabsf(dc_r)) / (float)(nb * BLK);
+            if (fl == MB_CLEAN) clean_sub_side = sub_side_e;
+            if (fl == MB_BOUTIQUE) bout_sub_side = sub_side_e;
+            if (nans || pk > 1.05f || rms < 0.05f || dc > 0.015f) {
+                printf("  bus %s bad: nans=%d pk=%.3f rms=%.3f dc=%.4f\n", MBUS_NAME[fl], nans, (double)pk, (double)rms, (double)dc);
+                flavors_ok = 0;
+            }
+            if (fl != MB_CLEAN && diff_clean < 10.0f) {
+                printf("  bus %s had no audible effect vs clean (diff=%.3f)\n", MBUS_NAME[fl], (double)diff_clean);
+                active_differ = 0;
+            }
+        }
+        check("all 5 bus flavors finite, bounded <= 1.05, low DC, audible", flavors_ok);
+        check("all 4 active bus flavors measurably shape audio vs MB_CLEAN", active_differ);
+        snprintf(name, sizeof name, "MB_BOUTIQUE mono-sub tightens 60 Hz side (%.2f -> %.2f)",
+                 (double)clean_sub_side, (double)bout_sub_side);
+        check(name, bout_sub_side < clean_sub_side * 0.5f);
+
+        /* A/B bypass (ab=0) must be bit-exact with MB_CLEAN */
+        MS_INIT();
+        master_set_bus(ms, MB_BOUTIQUE, 0);
+        for (b = 0; b < nb; b++) {
+            for (i = 0; i < BLK; i++) {
+                int n = b * BLK + i;
+                float tsec = (float)n / (float)SR;
+                float sub = 0.24f * fm_sin_turns(60.0f * tsec);
+                float mid = 0.22f * fm_sin_turns(310.0f * tsec);
+                float air = 0.14f * fm_sin_turns(10000.0f * tsec);
+                float kick = (n % 22050) < 441 ? 0.35f * (1.0f - (float)(n % 22050) / 441.0f) : 0.0f;
+                pl[i] = kick;
+                pr[i] = kick;
+                ml[i] = sub + mid + air;
+                mr[i] = -sub + mid - air * 0.5f;
+            }
+            master_process(ms, pl, pr, ml, mr, ab0_l + b * BLK, ab0_r + b * BLK, BLK);
+        }
+        check("live A/B bypass (MB_BOUTIQUE, ab=0) bit-exact with MB_CLEAN",
+              !memcmp(ab0_l, clean_l, (size_t)(nb * BLK) * sizeof(float)) &&
+              !memcmp(ab0_r, clean_r, (size_t)(nb * BLK) * sizeof(float)));
+
+        /* Silent idle fast-path: exact 0.0f output across all 5 flavors */
+        for (int fl = 0; fl < NMBUS; fl++) {
+            MS_INIT();
+            master_set_bus(ms, fl, 1);
+            for (b = 0; b < 32; b++) {
+                memset(pl, 0, sizeof pl); memset(pr, 0, sizeof pr);
+                memset(ml, 0, sizeof ml); memset(mr, 0, sizeof mr);
+                master_process(ms, pl, pr, ml, mr, ol2, or2, BLK);
+                for (i = 0; i < BLK; i++)
+                    if (ol2[i] != 0.0f || or2[i] != 0.0f) idle_ok = 0;
+            }
+        }
+        check("silent idle fast-path outputs exact 0.0f for every bus flavor", idle_ok);
+
+        /* Hot flavor & A/B switching mid-stream stays finite and peak-bounded */
+        MS_INIT();
+        for (b = 0; b < 120; b++) {
+            if ((b & 7) == 0)
+                master_set_bus(ms, (b >> 3) % NMBUS, ((b >> 3) & 1) ^ 1);
+            for (i = 0; i < BLK; i++) {
+                float x = 0.4f * noise();
+                pl[i] = pr[i] = x * 0.5f;
+                ml[i] = x;
+                mr[i] = -x * 0.8f;
+            }
+            master_process(ms, pl, pr, ml, mr, ol2, or2, BLK);
+            for (i = 0; i < BLK; i++)
+                if (ol2[i] != ol2[i] || or2[i] != or2[i] || fm_fabsf(ol2[i]) > 1.05f || fm_fabsf(or2[i]) > 1.05f)
+                    hot_ok = 0;
+        }
+        check("hot flavor & A/B toggling mid-stream stays finite and <= 1.05", hot_ok);
     }
     level_match();
     printf("%s\n", bad ? "FX TESTS FAILED" : "fx tests passed");

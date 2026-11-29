@@ -1,0 +1,510 @@
+# SoundPlant demo: electro, 132 BPM. Dark cyberpunk electro-breakbeat in F minor.
+bpm 132
+knob 9 e1 0
+knob 9 e2 5
+knob 9 e3 1
+
+# ---- sounds & Boutique v2 master bus
+knob 1 d1.model 11
+knob 1 d1.k1 32
+knob 1 d1.k2 86
+knob 1 d1.k3 48
+knob 1 d1.k4 66
+knob 1 d1.k5 15
+knob 1 d1.k6 15
+knob 1 d1.k7 66
+knob 1 d1.k8 0
+knob 1 d1.volume 76
+knob 1 d1.pan 64
+knob 1 d1.mode 0
+knob 1 d1.decay 127
+knob 1 d2.model 12
+knob 1 d2.k1 52
+knob 1 d2.k2 36
+knob 1 d2.k3 91
+knob 1 d2.k4 56
+knob 1 d2.k5 81
+knob 1 d2.k6 91
+knob 1 d2.k7 64
+knob 1 d2.k8 0
+knob 1 d2.volume 99
+knob 1 d2.pan 64
+knob 1 d2.mode 0
+knob 1 d2.decay 127
+knob 1 d3.model 13
+knob 1 d3.k1 84
+knob 1 d3.k2 5
+knob 1 d3.k3 117
+knob 1 d3.k4 28
+knob 1 d3.k5 119
+knob 1 d3.k6 18
+knob 1 d3.k7 38
+knob 1 d3.k8 0
+knob 1 d3.volume 109
+knob 1 d3.pan 56
+knob 1 d3.mode 3
+knob 1 d3.decay 127
+knob 1 d4.model 13
+knob 1 d4.k1 82
+knob 1 d4.k2 30
+knob 1 d4.k3 114
+knob 1 d4.k4 28
+knob 1 d4.k5 119
+knob 1 d4.k6 18
+knob 1 d4.k7 36
+knob 1 d4.k8 0
+knob 1 d4.volume 99
+knob 1 d4.pan 72
+knob 1 d4.mode 3
+knob 1 d4.decay 127
+knob 1 d5.model 14
+knob 1 d5.k1 104
+knob 1 d5.k2 36
+knob 1 d5.k3 64
+knob 1 d5.k4 0
+knob 1 d5.k5 0
+knob 1 d5.k6 0
+knob 1 d5.k7 0
+knob 1 d5.k8 0
+knob 1 d5.volume 107
+knob 1 d5.pan 64
+knob 1 d5.mode 0
+knob 1 d5.decay 127
+knob 1 d6.model 15
+knob 1 d6.k1 43
+knob 1 d6.k2 48
+knob 1 d6.k3 99
+knob 1 d6.k4 79
+knob 1 d6.k5 8
+knob 1 d6.k6 79
+knob 1 d6.k7 53
+knob 1 d6.k8 0
+knob 1 d6.volume 79
+knob 1 d6.pan 48
+knob 1 d6.mode 0
+knob 1 d6.decay 127
+knob 1 d7.model 15
+knob 1 d7.k1 50
+knob 1 d7.k2 43
+knob 1 d7.k3 99
+knob 1 d7.k4 79
+knob 1 d7.k5 8
+knob 1 d7.k6 79
+knob 1 d7.k7 53
+knob 1 d7.k8 0
+knob 1 d7.volume 81
+knob 1 d7.pan 80
+knob 1 d7.mode 0
+knob 1 d7.decay 127
+knob 1 d8.model 16
+knob 1 d8.k1 72
+knob 1 d8.k2 15
+knob 1 d8.k3 102
+knob 1 d8.k4 74
+knob 1 d8.k5 15
+knob 1 d8.k6 56
+knob 1 d8.k7 0
+knob 1 d8.k8 0
+knob 1 d8.volume 89
+knob 1 d8.pan 82
+knob 1 d8.mode 0
+knob 1 d8.decay 127
+knob 1 d9.model 18
+knob 1 d9.k1 127
+knob 1 d9.k2 5
+knob 1 d9.k3 69
+knob 1 d9.k4 0
+knob 1 d9.k5 0
+knob 1 d9.k6 0
+knob 1 d9.k7 0
+knob 1 d9.k8 0
+knob 1 d9.volume 91
+knob 1 d9.pan 44
+knob 1 d9.mode 0
+knob 1 d9.decay 127
+knob 1 d10.model 19
+knob 1 d10.k1 50
+knob 1 d10.k2 58
+knob 1 d10.k3 46
+knob 1 d10.k4 76
+knob 1 d10.k5 0
+knob 1 d10.k6 22
+knob 1 d10.k7 42
+knob 1 d10.k8 100
+knob 1 d10.volume 74
+knob 1 d10.pan 40
+knob 1 d10.mode 0
+knob 1 d10.decay 127
+knob 1 d11.model 17
+knob 1 d11.k1 79
+knob 1 d11.k2 20
+knob 1 d11.k3 102
+knob 1 d11.k4 30
+knob 1 d11.k5 13
+knob 1 d11.k6 48
+knob 1 d11.k7 53
+knob 1 d11.k8 0
+knob 1 d11.volume 79
+knob 1 d11.pan 86
+knob 1 d11.mode 0
+knob 1 d11.decay 127
+knob 1 d2.send2 16
+knob 1 d5.send2 26
+knob 1 level 102
+preset 2 fold_bass flora
+param 2 oct 2
+knob 2 brain 2
+knob 2 pan 64
+knob 2 send1 6
+knob 2 send2 6
+knob 2 level 104
+knob 2 cut 58
+preset 3 dx7_slap flora
+param 3 oct 2
+knob 3 brain 2
+knob 3 pan 74
+knob 3 send1 14
+knob 3 send2 14
+knob 3 level 90
+preset 4 fm_blade flora
+param 4 oct 2
+knob 4 brain 2
+knob 4 pan 50
+knob 4 send1 26
+knob 4 send2 22
+knob 4 level 78
+knob 4 vmode legato
+preset 5 acid_stab flora
+param 5 oct 2
+knob 5 brain 2
+knob 5 pan 82
+knob 5 send1 28
+knob 5 send2 22
+knob 5 level 78
+knob 5 cut 68
+preset 6 dark_bed flora
+param 6 oct 2
+knob 6 brain 2
+knob 6 pan 64
+knob 6 send1 22
+knob 6 send2 70
+knob 6 level 64
+knob 6 cut 52
+preset 7 noir_ep flora
+param 7 oct 2
+knob 7 brain 2
+knob 7 pan 44
+knob 7 send1 22
+knob 7 send2 38
+knob 7 level 78
+preset 8 laser_zap flora
+param 8 oct 2
+knob 8 brain 2
+knob 8 pan 86
+knob 8 send1 34
+knob 8 send2 26
+knob 8 level 78
+knob 11 engine delay
+knob 11 e1 108
+knob 11 e3 44
+knob 11 e4 62
+knob 12 engine hall
+knob 12 e2 78
+knob 12 e3 46
+mst lo 64
+mst mid 64
+mst hi 64
+mst comp 0
+mst pump 24
+mst pumpby kick
+mst release 46
+mst level 114
+mst bus boutique
+mst ab b
+groove swing
+chordstudio on 0
+chordstudio bank 12
+chordstudio complex 1
+chordstudio perform 5
+chordstudio nbr 1
+chordstudio chtrk 6
+chordstudio meltrk 4
+glitch mode 1
+glitch target 1
+glitch gate 6
+glitch stair 1
+glitch intensity 98
+
+# ---- patterns
+pat 1 1 64 1 50
+hits 1 1 1 X.....X...X.....X.....X...X.....X.....X...X.....X.....X...X.X...
+hits 1 1 3 X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.
+hits 1 1 8 ....X.......X.......X.......X.......X.......X.......X.......X...
+pat 1 2 64 1 50
+hits 1 2 1 X.....X...X.....X.....X...X..X..X.....X...X.....X..X..X...X.....
+hits 1 2 2 ....X.......X.......X.......X.......X.......X.......X.......X.X.
+hits 1 2 5 ....X.......X..X....X.......X.......X.......X..X....X.......X...
+hits 1 2 3 X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.
+hits 1 2 4 ..............X...............X...............X...............X.
+trick 1 2 15 multiply 3 3
+trick 1 2 31 multiply 3 3
+trick 1 2 47 multiply 3 3
+trick 1 2 63 multiply 3 3
+trick 1 2 61 flam 2 2
+pat 1 3 64 1 50
+hits 1 3 1 X...X...X...X...X...X...X...X...X...X...X...X...X...X...X.X.X...
+hits 1 3 2 ....X.......X.......X.......X.......X.......X.......X.......X.X.
+hits 1 3 4 ..X...X...X...X...X...X...X...X...X...X...X...X...X...X...X...X.
+hits 1 3 6 ..........................................................X.....
+hits 1 3 7 ............................................................X...
+trick 1 3 63 multiply 2 2
+pat 2 1 64 1 55
+notes 2 1 1 2 126 29
+notes 2 1 4 2 118 41
+trick 2 1 4 bend 4
+notes 2 1 7 2 124 29
+notes 2 1 11 2 120 36
+notes 2 1 14 2 124 29
+notes 2 1 17 2 126 25
+notes 2 1 20 2 118 37
+trick 2 1 20 bend 4
+notes 2 1 23 2 124 25
+notes 2 1 27 2 120 32
+notes 2 1 30 2 124 25
+notes 2 1 33 2 126 27
+notes 2 1 36 2 118 39
+trick 2 1 36 bend 4
+notes 2 1 39 2 124 27
+notes 2 1 43 2 120 34
+notes 2 1 46 2 124 27
+notes 2 1 49 2 126 24
+notes 2 1 52 2 118 36
+trick 2 1 52 bend 4
+notes 2 1 55 2 124 24
+notes 2 1 59 2 120 31
+notes 2 1 62 2 124 24
+lock 2 1 1 cut 48
+lock 2 1 5 cut 51
+lock 2 1 9 cut 53
+lock 2 1 13 cut 56
+lock 2 1 17 cut 58
+lock 2 1 21 cut 61
+lock 2 1 25 cut 63
+lock 2 1 29 cut 66
+lock 2 1 33 cut 68
+lock 2 1 37 cut 71
+lock 2 1 41 cut 73
+lock 2 1 45 cut 76
+lock 2 1 49 cut 78
+lock 2 1 53 cut 81
+lock 2 1 57 cut 83
+lock 2 1 61 cut 86
+pat 2 2 64 1 50
+notes 2 2 1 1.5 127 29
+notes 2 2 3 1.5 120 41
+trick 2 2 3 bend 6
+notes 2 2 7 2 126 29
+notes 2 2 9 1.5 122 36
+notes 2 2 11 2 124 41
+trick 2 2 11 bend 7
+notes 2 2 15 1.5 126 29
+notes 2 2 17 1.5 127 25
+notes 2 2 19 1.5 120 37
+trick 2 2 19 bend 6
+notes 2 2 23 2 126 25
+notes 2 2 25 1.5 122 32
+notes 2 2 27 2 124 37
+trick 2 2 27 bend 7
+notes 2 2 31 1.5 126 25
+notes 2 2 33 1.5 127 27
+notes 2 2 35 1.5 120 39
+trick 2 2 35 bend 6
+notes 2 2 39 2 126 27
+notes 2 2 41 1.5 122 34
+notes 2 2 43 2 124 39
+trick 2 2 43 bend 7
+notes 2 2 47 1.5 126 27
+notes 2 2 49 1.5 127 24
+notes 2 2 51 1.5 120 36
+trick 2 2 51 bend 6
+notes 2 2 55 2 126 24
+notes 2 2 57 1.5 122 31
+notes 2 2 59 2 124 36
+trick 2 2 59 bend 7
+notes 2 2 63 1.5 126 24
+pat 3 1 64 1 40
+notes 3 1 3 1.5 122 41
+notes 3 1 6 1.5 120 53
+notes 3 1 10 1.5 118 48
+notes 3 1 13 1.5 122 53
+trick 3 1 13 bend 4
+notes 3 1 19 1.5 122 37
+notes 3 1 22 1.5 120 49
+notes 3 1 26 1.5 118 44
+notes 3 1 29 1.5 122 49
+trick 3 1 29 bend 4
+notes 3 1 35 1.5 122 39
+notes 3 1 38 1.5 120 51
+notes 3 1 42 1.5 118 46
+notes 3 1 45 1.5 122 51
+trick 3 1 45 bend 4
+notes 3 1 51 1.5 122 36
+notes 3 1 54 1.5 120 48
+notes 3 1 58 1.5 118 43
+notes 3 1 61 1.5 122 48
+trick 3 1 61 bend 4
+pat 4 1 64 1 45
+notes 4 1 1 2 104 72
+trick 4 1 1 bend 6
+notes 4 1 4 2 98 68
+notes 4 1 7 3 106 65
+notes 4 1 13 3 102 67
+notes 4 1 17 2 104 68
+trick 4 1 17 bend 4
+notes 4 1 20 2 98 65
+notes 4 1 23 3 106 61
+notes 4 1 29 3 102 65
+notes 4 1 33 2 106 70
+trick 4 1 33 bend 1
+notes 4 1 36 2 98 67
+notes 4 1 39 3 106 63
+notes 4 1 45 3 102 67
+notes 4 1 49 3 108 67
+notes 4 1 55 2 102 72
+trick 4 1 55 bend 4
+notes 4 1 59 4 110 68
+trick 4 1 59 bend 7
+pat 4 2 64 1 40
+notes 4 2 1 2 108 77
+trick 4 2 1 bend 6
+notes 4 2 5 2 102 75
+notes 4 2 9 3 110 72
+trick 4 2 9 bend 4
+notes 4 2 13 3 104 68
+notes 4 2 17 2 108 73
+notes 4 2 21 2 102 77
+notes 4 2 25 4 110 80
+trick 4 2 25 bend 1
+notes 4 2 33 2 108 79
+trick 4 2 33 bend 6
+notes 4 2 37 2 102 75
+notes 4 2 41 3 110 70
+notes 4 2 45 3 104 75
+notes 4 2 49 3 112 76
+notes 4 2 55 3 106 79
+notes 4 2 59 4 114 72
+trick 4 2 59 bend 7
+pat 5 1 64 1 35
+notes 5 1 1 1.0 100 65
+notes 5 1 3 1.0 82 68
+notes 5 1 5 1.0 100 72
+notes 5 1 7 1.0 82 77
+notes 5 1 9 1.0 100 72
+notes 5 1 11 1.0 82 68
+notes 5 1 13 1.0 100 77
+notes 5 1 15 1.0 82 72
+notes 5 1 17 1.0 100 61
+notes 5 1 19 1.0 82 65
+notes 5 1 21 1.0 100 68
+notes 5 1 23 1.0 82 73
+notes 5 1 25 1.0 100 68
+notes 5 1 27 1.0 82 65
+notes 5 1 29 1.0 100 73
+notes 5 1 31 1.0 82 68
+notes 5 1 33 1.0 100 63
+notes 5 1 35 1.0 82 67
+notes 5 1 37 1.0 100 70
+notes 5 1 39 1.0 82 75
+notes 5 1 41 1.0 100 70
+notes 5 1 43 1.0 82 67
+notes 5 1 45 1.0 100 75
+notes 5 1 47 1.0 82 70
+notes 5 1 49 1.0 100 60
+notes 5 1 51 1.0 82 64
+notes 5 1 53 1.0 100 67
+notes 5 1 55 1.0 82 72
+notes 5 1 57 1.0 100 67
+notes 5 1 59 1.0 82 64
+notes 5 1 61 1.0 100 72
+notes 5 1 63 1.0 82 67
+lock 5 1 1 cut 52
+lock 5 1 5 cut 55
+lock 5 1 9 cut 58
+lock 5 1 13 cut 61
+lock 5 1 17 cut 64
+lock 5 1 21 cut 67
+lock 5 1 25 cut 70
+lock 5 1 29 cut 73
+lock 5 1 33 cut 77
+lock 5 1 37 cut 80
+lock 5 1 41 cut 83
+lock 5 1 45 cut 86
+lock 5 1 49 cut 89
+lock 5 1 53 cut 92
+lock 5 1 57 cut 95
+lock 5 1 61 cut 98
+pat 6 1 64 1 95
+notes 6 1 1 14 88 53 60
+notes 6 1 17 14 88 49 56
+notes 6 1 33 14 88 51 58
+notes 6 1 49 14 88 48 55
+pat 7 1 64 1 70
+notes 7 1 1 6.5 92 53 56 60
+notes 7 1 9 6.5 92 53 56 60
+notes 7 1 17 6.5 92 49 53 56
+notes 7 1 25 6.5 92 49 53 56
+notes 7 1 33 6.5 92 51 55 58
+notes 7 1 41 6.5 92 51 55 58
+notes 7 1 49 6.5 92 48 52 55
+notes 7 1 57 6.5 92 48 52 55
+pat 8 1 64 1 28
+notes 8 1 15 1 98 65
+trick 8 1 15 bend 7
+notes 8 1 31 1 102 73
+trick 8 1 31 bend 1
+notes 8 1 47 1 100 75
+trick 8 1 47 bend 6
+notes 8 1 63 2 106 72
+trick 8 1 63 bend 8
+pat 10 2 64 1 50
+notes 10 2 57 8 100 38 48
+pat 10 3 64 1 50
+notes 10 3 57 4 100 35 45
+notes 10 3 61 4 100 34 47
+
+# ---- scenes & song
+# intro: broken 808 beat + wavefold bass + dark bed
+scenedef 1 1 1 1 1 1 1 1 1 1 1
+scenemute 1 ..xxx.xx..
+# GROOVE 1A: full electro break + DX7 slap + FM Blade Hook 1 + zaps
+scenedef 2 2 1 1 1 1 1 1 1 1 1
+scenemute 2 ....x.x...
+# GROOVE 1B: robotic bass + Hook 2 + Acid Stabs + Reverse rewind!
+scenedef 3 2 2 1 2 1 1 1 1 1 2
+scenemute 3 .....xx...
+# BREAK: moody Noir EP + dark bed + sparse 808
+scenedef 4 1 1 1 1 1 1 1 1 1 1
+scenemute 4 .xxxx..x..
+# CYBERPUNK 4x4 A: driving beat + Hook 1 + Ratchet+TapeStop!
+scenedef 5 3 2 1 1 1 1 1 1 1 3
+scenemute 5 .....xx...
+# CYBERPUNK 4x4 B: Hook 2 + Acid Stabs + Noir EP + zaps!
+scenedef 6 3 2 1 2 1 1 1 1 1 2
+scenemute 6 .....x....
+# outro: broken 808 + fold bass + Noir EP dissolve
+scenedef 7 1 1 1 1 1 1 1 1 1 1
+scenemute 7 ..xxx..x..
+song 1:8 2:8 3:8 2:8 4:8 5:8 6:8 2:8 3:8 5:8 6:4 7:8
+songloop 0
+expect lanes <65
+
+# ---- play the song (HOME, SELECT to the Song page, PLAY)
+tap HOME
+turn SELECT 1
+stats reset
+wav soundplant_demo_electro.wav
+tap PLAY
+bars 92
+wait 3000
+wavstop
+stats

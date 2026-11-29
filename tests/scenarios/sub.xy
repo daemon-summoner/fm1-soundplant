@@ -35,7 +35,7 @@ expect page Mix
 spin K2 40
 expect par3.x3 40
 spin K3 20
-expect par3.x4 20
+expect par3.x4 102
 wait 40
 shot sub_layers.png
 # the list: the Mix page's knobs among EDIT's

@@ -32,7 +32,7 @@
   tools/make_pages.py app/build/soundplant-0.1.fwsc 0.1 OUT_DIR
   tools/make_pages.py --no-release OUT_DIR       before the first release: no firmware, and install/ says so
 
-The package must be a release build (./build.sh --release X.Y): its identity, FM-1_10XXYYZZ, is what
+The package must be a release build (./build.sh --release X.Y): its identity, FM-1_57XXYYZZ, is what
 the installer checks the download against and what the FM-1 reports after the install. Either way the emulator
 (app/build/emu) must be built first. The site is built on GitHub, on every push (.github/workflows/pages.yml)."""
 
@@ -437,7 +437,7 @@ def install_pages(pkg, version, out, conf):
     its identity and its size in bytes"""
     raw = pkg.read_bytes()
     product = product_of(raw)
-    if not re.fullmatch(r"FM-1_10\d{6}", product):
+    if not re.fullmatch(r"FM-1_(?:10|57)\d{6}", product):
         raise SystemExit(
             f"{pkg}: identity {product!r}: make a release build (./build.sh --release X.Y)"
         )

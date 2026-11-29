@@ -71,31 +71,37 @@ DEMO_LIST = (
         "metal",
         "drop_c_rift",
         "Drop-C Rift",
-        "Heavy metalcore & Midwest emo in C Phrygian: double-kick punch kit, roaring RAT palm-muted chugs & power-chord walls, twinkly emo clean bridge, 808 breakdown sub-drops and shred solo. 168 bpm.",
+        "Fast-paced trap-metal / metalcore & Midwest emo in C Phrygian: twinkly clean emo intro, crushing distorted 808 djent chugs, talking formant vocal death-metal lead, blast beats and 808 sub-drops. 168 bpm.",
     ),
     (
         "techno",
         "acid_vault",
         "Acid Vault",
-        "Warehouse acid techno in D Phrygian: pounding Club 909 kit, twin locked 18 dB diode 303 & RAT acid lines, rave stabs, dark cathedral drone break and Glitch Lab trance-gate builds. 136 bpm.",
+        "Warehouse acid techno in D Phrygian: pounding Club 909 kit with sub-rumble, twin locked 18 dB diode 303 & talking RAT acid lines, acid stabs, dark cathedral drone break and Glitch Lab builds. 136 bpm.",
     ),
     (
         "garage",
         "midnight_2s",
         "Midnight 2S",
-        "Dark modern 2-step & speed garage in E minor: swung bounce kit, 16-slice chopped break, punchy FM donk & sub glides, noir EP chords, Reverse MIDI wheel-up rewind and 4x4 switch. 134 bpm.",
+        "High-energy 2-step & speed garage in E minor: swung bounce kit, 16-slice chopped break, warped pitch-bent FM donk & sub glides, noir EP chords, Reverse MIDI wheel-up rewind and 4x4 switch. 134 bpm.",
     ),
     (
         "chiptune",
         "cyber_bit",
         "Cyber Bit",
-        "Hard electro-chiptune in A minor: NES stepped sub & wavefold bass, twin 12.5% pulse & C64 SID leads, blazing 16th arps, Ratchet+PitchUp Glitch Lab climbs and +3 st boss phase. 154 bpm.",
+        "Multi-hook electro-chiptune in A minor: NES stepped sub & wavefold bass, four distinct polished pulse & SID themes, RPG bell town break, Ratchet+PitchUp Glitch Lab climbs and +3 st boss phase. 154 bpm.",
     ),
     (
         "ambient",
         "deep_noir",
         "Deep Noir",
-        "Dark cinematic atmospheric electronica in Bb minor: wide velvet pad, ghost choir & shimmer cloud background contrasted with an in-your-face hard-sync lead, IDM perc and Reverse MIDI sweeps. 118 bpm.",
+        "Dark cinematic atmospheric electronica in Bb minor: wide velvet pad & shimmer cloud background trading three hooks across tape/univibe hard-sync, wavetable lead, IDM micro-drums and Reverse sweeps. 118 bpm.",
+    ),
+    (
+        "electro",
+        "neon_pulse",
+        "Neon Pulse",
+        "Dark cyberpunk electro-breakbeat in F minor: Electro 808 broken beats, wavefolded & DX7 slap bass switch-ups, liquid FM blade & acid stab hooks, laser zaps and Glitch Lab reverse rewinds. 132 bpm.",
     ),
 )
 

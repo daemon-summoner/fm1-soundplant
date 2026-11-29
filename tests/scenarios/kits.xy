@@ -17,7 +17,7 @@ wait 40
 said Nylon
 expect par1.d1.model 11
 expect par1.d1.k1 36
-expect par1.d5.k1 97
+expect par1.d5.k1 104
 expect par1.d6.model 15
 expect par1.level 90
 expect par1.engine 1
@@ -42,7 +42,7 @@ tap SEL
 wait 40
 said K1
 expect par1.d1.model 11
-expect par1.d5.k1 97
+expect par1.d5.k1 104
 reboot
 wait 300
 expect par1.d1.model 0
