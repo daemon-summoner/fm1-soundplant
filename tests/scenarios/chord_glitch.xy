@@ -1,0 +1,94 @@
+# Chord Studio (Split Keyboard + Hold-to-Embellish + Voice-Leading + Perform Articulations)
+# and Glitch Lab (24-Key Combo-Stackable MIDI Glitch/Stutter Engine + Reverse Buffer + Bake)
+wait 300
+projnew
+bpm 124
+# Navigate ARP -> Chord Studio (after Players, Weave, Gen, Gen timbre)
+turn ALGO 1
+expect trk 2
+tap ARP
+turn SELECT 4
+expect page Chord_Studio
+# Enable CHORD+MEL split, pick Neo-Soul bank, 9th complexity, Emo Pluck perform
+spin K1 1
+spin K2 2
+spin K3 2
+spin K4 6
+wait 40
+shot chord_studio_p1.png
+# Turn to Chord Studio page 2 (Right-hand Gravity, Arp Speed, Neighbor Mode, Conductor Lock)
+turn SELECT 1
+expect page Chord_Split
+spin K1 10
+spin K3 1
+wait 40
+shot chord_studio_p2.png
+# Play Left-hand chord (w0) + Hold-to-Embellish black key (+Color b0) + Slash bass (w4) + Right-hand melody (w7)
+chordstudio on 1
+chordstudio bank 2
+chordstudio complex 2
+chordstudio vlead 1
+chordstudio nbr 0
+chordstudio chtrk 3
+chordstudio meltrk 4
+chordkey w0 on 108
+wait 60
+chordkey b0 on 108
+wait 60
+chordkey w4 on 104
+wait 60
+chordkey w7 on 112
+wait 60
+shot chord_studio_live.png
+chordkey w7 off
+chordkey w4 off
+chordkey b0 off
+chordkey w0 off
+# Switch to Throws page and flip into Glitch Lab mode via K2
+tap FX
+turn SELECT 3
+expect page Throws
+spin K2 1
+wait 40
+shot glitch_lab_idle.png
+# Program a melodic pattern on Track 2 and play so Reverse Buffer fills
+step 2 1 1 60 110
+step 2 1 2 64 110
+step 2 1 3 67 110
+step 2 1 4 72 110
+tap PLAY
+wait 550
+# Trigger Glitch Lab combo: Reverse (5) + Pitch Up (12) + Swell (16)
+glitchkey 5 on
+glitchkey 12 on
+glitchkey 16 on
+wait 200
+shot glitch_lab_active.png
+glitchkey 16 off
+glitchkey 12 off
+glitchkey 5 off
+tap PLAY
+# Bake Ratchet 1/32 + Pitch Up into Track 2 pattern 1 bar 0
+glitchbake 2 1 0 0x1004
+# Test Chord Progression Generator (3-3-2 timing, Dark Minor style) + Boutique Master Bus A/B UI
+chordstudio ctype 1
+chordstudio rhythm 3
+chordstudio bars 4
+chordstudio spice 72
+chordprog 3 1 0
+tap GLO
+turn SELECT 3
+expect page Master_EQ
+mst bus glue
+wait 40
+shot master_bus_glue.png
+mst ab bypass
+wait 40
+shot master_bus_bypass.png
+mst bus punch
+wait 40
+shot master_bus_punch.png
+# Verify project save & reload preserves Format 38 Chord Studio + Glitch Lab + Bus Flavor config
+projsave 1 ChordGlitch
+expect dirty 0
+wait 100

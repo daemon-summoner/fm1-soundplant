@@ -116,7 +116,7 @@ typedef struct {
                                        * OFF_DRUM: sink drum_off (note = the sound + 1) */
     uint8_t note;                     /* the MIDI note echoed, 0 none */
 } seq_off_t;
-enum { OFF_NOTE, OFF_PUNCH, OFF_DRUM };
+enum { OFF_NOTE, OFF_PUNCH, OFF_DRUM, OFF_GLITCH };
 
 typedef struct {                      /* one track's runtime (interrupt only) */
     uint8_t pos;                      /* the step playing */
@@ -347,6 +347,49 @@ typedef struct {
     uint16_t kick_pocket;             /* 16-bit mask of active kick/downbeat steps for bass/perc interlocking */
     uint8_t prog_bar, prog_idx;       /* Auto-Progression Conductor bar counter & chord slot 0..3 */
     uint8_t prog_seen;                /* last seen P->gen.prog so live change applies cleanly */
+    /* Chord Studio, Split Keyboard & Hold-to-Embellish runtime */
+    struct {
+        uint8_t lh_deg;               /* 0..6 active degree (or 0..13 in full mode), 0xFF none */
+        uint8_t lh_root_key;          /* physical key 0..26 that anchored the chord, 0xFF none */
+        uint8_t lh_slash_deg;         /* neighbor white-key slash bass degree, 0xFF none */
+        uint8_t lh_mods;              /* CM_* held left-hand modifier bits */
+        uint8_t lh_latched;           /* 1 = chord held via latch */
+        uint8_t chord_notes[6], nchord;
+        uint8_t prev_notes[6], nprev; /* previous chord for smooth voice-leading */
+        uint8_t sounding[8], nsounding;
+        uint8_t perf_step;            /* clocked Perform Articulation step 0..15 */
+        uint32_t perf_to_next, perf_to_off;   /* Q8 */
+        uint8_t rh_root_key;          /* physical key 12..26 anchoring right hand, 0xFF none */
+        uint8_t rh_root_note;         /* chord-gravity mapped MIDI note */
+        uint8_t rh_extra[4], nrh_extra;
+        uint8_t rh_mods;              /* RM_* held right-hand embellisher bits */
+        uint8_t rh_sounding[6], nrh_sounding;
+        uint8_t rh_trill_hi, rh_arp_i, rh_arp_note, rh_scoop_on;
+        uint32_t rh_to_next, rh_to_off;       /* Q8 */
+        uint8_t vel_lh, vel_rh;
+        uint32_t keys_down;           /* bitmask of all held keys in chord studio */
+        char live_name[16];           /* live chord name for OLED ("F#m9/C#", "B7sus4") */
+    } cs;
+    /* MIDI Glitch & Stutter-Edit Lab runtime */
+    struct {
+        struct {
+            uint8_t note[SN];
+            uint8_t nnote;
+            uint8_t vel;
+            uint16_t kit_m;
+        } rev[NTRK][16];              /* 16-event circular MIDI history ring per track for Reverse MIDI */
+        uint8_t rev_w[NTRK], rev_cnt[NTRK];
+        uint32_t rev_tick[NTRK];      /* step_tick of last captured slot (for same-tick chord coalescing) */
+        uint32_t live_mask;           /* bits 0..11 = GL_*, bits 12..23 = GM_* (live keys) */
+        uint32_t seq_mask;            /* bits 0..23 driven by THROW track steps (notes 33..56) */
+        uint8_t active_on[NTRK];
+        uint8_t rep_i[NTRK], rev_cur[NTRK], gate_i[NTRK];
+        int16_t tape_cents[NTRK];
+        uint8_t tape_sent[NTRK];
+        uint32_t to_next[NTRK];       /* Q8 sub-grid stutter/ratchet/accel/reverse/gate timer */
+        uint8_t emitting;             /* re-entrancy guard for history ring capture */
+        uint8_t target_ovr;           /* 0xFF = P->glitch.target, else override GLT_* */
+    } gl;
 } seq_t;
 
 void seq_init(seq_t *s, patterns_t *P, uint8_t (*par)[NTP_ALL]);
@@ -464,6 +507,21 @@ void seq_gen_hist_push(gen_hist_t *h, const seq_t *s, const uint8_t flora_types[
 int seq_gen_hist_restore(gen_hist_t *h, seq_t *s, int pos, uint8_t flora_out[NTRK], uint16_t *mute_out);
 int seq_gen_hist_step(gen_hist_t *h, seq_t *s, int delta, uint8_t flora_out[NTRK], uint16_t *mute_out);
 void seq_gen_preview(seq_t *s, int trk, int bar_i, seq_gen_prev_t *out);
+/* Chord Studio, Split Keyboard & Hold-to-Embellish (main loop -> ISR via kq, plus pure queries) */
+void seq_chord_key(seq_t *s, int key, int on, int vel);
+void seq_chord_all_off(seq_t *s);
+void seq_chord_preview(const seq_t *s, int deg, uint8_t mods, int slash_deg, uint8_t out[6], int *nout, char name[16]);
+void seq_chord_live_name(const seq_t *s, char out[16]);
+int seq_chord_rh_note(const seq_t *s, int white_idx);
+/* Chord Progression Generator: generates voice-led multi-bar progressions with selectable timing & cadence styles.
+ * mode: 0 = fresh generate from seed, 1 = re-apply timing/rhythm keeping chords, 2 = mutate bars 3-4 + turnaround.
+ * Returns number of chord events written into pat (and AUX_BRAIN if brain_lock is enabled). */
+int seq_chord_gen_prog(seq_t *s, int trk, int pat, int mode);
+/* MIDI Glitch & Stutter-Edit Lab */
+void seq_glitch_key(seq_t *s, int gbit, int on);
+uint32_t seq_glitch_active(const seq_t *s);
+int seq_glitch_bake(seq_t *s, int trk, int pat, int bar_off, uint32_t gmask);
+int glitch_bit_of_key(int key);       /* 0..23 (0..11 time, 12..23 mod), -1 idle */
 void step_set_notes(step_t *st, const uint8_t *notes, int n, int vel);
 void step_toggle_note(step_t *st, int note);
 int step_empty(const step_t *st);

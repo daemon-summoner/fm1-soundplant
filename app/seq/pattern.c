@@ -18,6 +18,33 @@ const char *const GEN_PROG_N[NPROG] = {"manual", "pop", "minor", "dorian", "neos
 const char *const GEN_PRATE_N[4] = {"1 bar", "2 bars", "4 bars", "8 bars"};
 const char *const GEN_STYLE_N[NGEN_STYLE] = {"any", "house", "techno", "acid", "ambient", "dnb", "synthwave", "lofi", "idm"};
 
+const char *const CS_MODE_N[NCS_MODE] = {"off", "split mel", "split arp", "full chord"};
+const char *const CBANK_N[NCBANK] = {
+    "dark trap", "midwest emo", "neo-soul", "liquid dnb",
+    "hyperpop", "metal phryg", "gospel lift", "anime jpop",
+    "lofi jazz", "synthwave", "deep house", "cinematic",
+    "dream pop", "rnb velvet", "acid modal", "pop punk"
+};
+const char *const CCOMPLEX_N[NCCOMPLEX] = {"triad", "7th", "9th", "open", "drop-2"};
+const char *const CPERFORM_N[NCPERFORM] = {"block", "strum", "harp up", "harp dn", "piano", "house", "emo pluck", "trap roll"};
+const char *const CNBR_N[NCNBR] = {"slash bass", "rhythm chop"};
+const char *const CRHYTHM_N[NCRHYTHM] = {
+    "1 / bar", "2 / bar", "push 16th", "3-3-2", "2+1+1 turn", "stab pulse", "emo pluck", "half swell"
+};
+const char *const CTYPE_N[NCTYPE] = {
+    "bank", "dark minor", "anthem pop", "neo-soul", "midwest emo", "phrygian", "rave modal", "cinematic"
+};
+const char *const GLM_N[NGLM] = {"throws", "glitch lab"};
+const char *const GLT_N[NGLT] = {"all", "drums", "melodic", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"};
+const char *const GL_TIME_N[NGL_TIME] = {
+    "stut 1/8", "stut 1/16", "ratch 32", "buzz 64", "accel", "reverse", "stop",
+    "trip 16T", "decel", "gate", "scatter", "loop 4"
+};
+const char *const GL_MOD_N[NGL_MOD] = {
+    "pitch up", "pitch dn", "tape stop", "echo", "swell", "build", "jumble",
+    "oct flip", "chop 25", "ring 200", "warble", "pan"
+};
+
 static void zero(void *p, uint32_t n);
 
 void gen_trk_defaults(gen_trk_t *g, int trk, int mode)
@@ -80,6 +107,43 @@ void gen_store_init(gen_store_t *g)
     g->prog_rate = 1;                 /* 2 bars */
 }
 
+void chord_cfg_init(chord_cfg_t *c)
+{
+    zero(c, sizeof *c);
+    c->on = CS_OFF;
+    c->bank = CB_NEOSOUL;
+    c->complex = CC_7TH;
+    c->perform = CP_STRUM;
+    c->vlead = 1;                     /* smooth voice-leading on by default */
+    c->l_nbr = CN_SLASH;              /* left neighbor: slash bass walk */
+    c->ch_trk = 3;                    /* Track 4 (chords) */
+    c->mel_trk = 2;                   /* Track 3 (melody/arp) */
+    c->brain_lock = 1;                /* live chord steers Conductor */
+    c->gravity = 100;                 /* 100% chord-tone gravity on right hand */
+    c->r_arp_spd = 1;                 /* 1/16 */
+    c->r_arp_pat = 0;                 /* Up */
+    c->latch = 0;
+    c->oct = 2;                       /* C3 base */
+    c->prog_rhythm = CR_332;          /* default modern 3-3-2 groove */
+    c->prog_type = CT_BANK;           /* follow active 16-mood bank */
+    c->prog_bars = 1;                 /* 4 bars */
+    c->prog_spice = 56;               /* tasteful color + turnaround spice */
+    c->prog_seed = 7;
+}
+
+void glitch_cfg_init(glitch_cfg_t *g)
+{
+    zero(g, sizeof *g);
+    g->mode = GLM_THROW;
+    g->target = GLT_ALL;
+    g->intensity = 72;
+    g->latch = 0;
+    g->gate_pat = 0;
+    g->stair_mode = 0;                /* scale steps */
+    g->bus_flavor = 1;                /* MB_BOUTIQUE default on new projects (A/B switchable to Clean/Glue/Punch/Tape) */
+    g->bus_ab = 1;                    /* B = active */
+}
+
 static void zero(void *p, uint32_t n)
 {
     uint8_t *b = (uint8_t *)p;
@@ -117,6 +181,8 @@ void patterns_init(patterns_t *P)
     P->song.loop = 1;
     modpats_init(P);
     gen_store_init(&P->gen);
+    chord_cfg_init(&P->chord);
+    glitch_cfg_init(&P->glitch);
 }
 
 /* ---------------------------------------------------------- the MOD track --- */

@@ -43,8 +43,8 @@ export const SCALE_SIXTEENTHS = [0.5, 1, 2, 3, 4, 5, 6, 8, 16];   // a pattern's
 const BACKUP_MAGIC = 0x42384D4C, BACKUP_VERSION = 2, BACKUP_OBJS = 24, BACKUP_HEAD = 16, BACKUP_REC = 8;
 const STORE_MAX = 3840, OBJ_PRESETS = 1, PROJ_NOBJ = 7, NSTREAM = 6, POOL_SECTORS = 20;
 const UP0_AT = 1 + NPROJ * PROJ_NOBJ, NUP = 2;       // the records of the two user preset objects (OBJ_UP0, OBJ_UP1), after the projects'
-const PROJ_MAGIC = 0x384D4F4C, PROJ_FORMAT = 37, PROJ_STREAM = 2, PRESETS_FORMAT = 19;
-const GEN_BYTES = 144;
+const PROJ_MAGIC = 0x384D4F4C, PROJ_FORMAT = 38, PROJ_STREAM = 2, PRESETS_FORMAT = 19;
+const GEN_BYTES = 144, CHORD_GLITCH_BYTES = 40;
 const STREAM_HDR = 16, STREAM_CAP = NSTREAM * (STORE_MAX - 4) - (STREAM_HDR - 4);   // project.c: more is MEMORY FULL
 const AUX_MOD = NALLTRK, MUTE_BITS = NSEQT + 1;      // the MOD track: its number in trkSel, and its bit in a scene's mute mask (MOD_BIT)
 const SET_RSV = 32, NRSV = 10, SET_MASTER = SET_RSV + NRSV, NMS = 26, SET_HDR = SET_MASTER + NMS;   // settings_t before trk[]: 68
@@ -55,7 +55,7 @@ const SONG_LEN = 4 + NSONG * 2, HIT_LEN = 5, NLANE = 96;
 const WEAVE0 = NSEQT * NPATT * TPAT_LEN, LANE0 = WEAVE0 + NPATT * WVPAT_LEN, SCENE0 = LANE0 + NLANE * LANE_LEN;
 const SONG0 = SCENE0 + NSCENE * SCENE_LEN, HIT0 = SONG0 + SONG_LEN, MOD0 = HIT0 + NHIT * HIT_LEN;
 const GEN0 = MOD0 + NPATT * 2 + NSCENE;
-const RAW_LEN = GEN0 + GEN_BYTES;                    // 71764: MOD track + gen_store_t (144 B) follow the hits
+const RAW_LEN = GEN0 + GEN_BYTES + CHORD_GLITCH_BYTES; // 71804: MOD + gen_store_t (144) + chord/glitch (40)
 const NTP_SOUND = 39, KIT_KEYS = 264, KIT_NSLOT = 6, UP_PER = 32, NUSER_PRESETS = NUP * UP_PER, NUSER_KITS = 8;
 const PRESET_LEN = NAME_LEN + 1 + NTP_SOUND + 27, KIT_LEN = NAME_LEN + NTP_SOUND + KIT_KEYS + KIT_NSLOT;   // user_preset_t (79), a kit's image
 const PRESETS_KITS = 4, PRESETS_LEN = PRESETS_KITS + NUSER_KITS * KIT_LEN, UP_LEN = 4 + UP_PER * PRESET_LEN;

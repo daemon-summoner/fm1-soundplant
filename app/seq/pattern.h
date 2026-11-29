@@ -298,6 +298,77 @@ typedef struct {
 void gen_store_init(gen_store_t *g);
 void gen_trk_defaults(gen_trk_t *g, int trk, int mode);
 
+/* Chord Studio, Split Keyboard & Hold-to-Embellish + MIDI Glitch Lab (format 38; appended after gen). */
+enum { CS_OFF, CS_MEL, CS_ARP, CS_FULL, NCS_MODE };
+enum { CB_TRAP, CB_EMO, CB_NEOSOUL, CB_LIQUID, CB_HYPERPOP, CB_METAL, CB_GOSPEL, CB_ANIME,
+       CB_LOFI, CB_SYNTHWAVE, CB_HOUSE, CB_CINEMATIC, CB_DREAMPOP, CB_RNB, CB_ACID, CB_POPPUNK, NCBANK };
+enum { CC_TRIAD, CC_7TH, CC_9TH, CC_OPEN, CC_DROP2, NCCOMPLEX };
+enum { CP_BLOCK, CP_STRUM, CP_HARP_UP, CP_HARP_DN, CP_PIANO, CP_HOUSE, CP_EMO, CP_TRAP, NCPERFORM };
+enum { CN_SLASH, CN_CHOP, NCNBR };
+enum { CR_1BAR, CR_2BAR, CR_PUSH16, CR_332, CR_TURN, CR_STAB, CR_EMO, CR_SWELL, NCRHYTHM };
+enum { CT_BANK, CT_DARK, CT_ANTHEM, CT_NEOSOUL, CT_EMO, CT_PHRYG, CT_RAVE, CT_CINE, NCTYPE };
+enum { CM_COLOR = 1u << 0, CM_SUS = 1u << 1, CM_INVERT = 1u << 2, CM_BORROW = 1u << 3, CM_STRUM = 1u << 4 };
+enum { RM_TRILL = 1u << 0, RM_HARM = 1u << 1, RM_OCT = 1u << 2, RM_SURGE = 1u << 3, RM_FLIP = 1u << 4, RM_SCOOP = 1u << 5 };
+
+enum { GLM_THROW, GLM_LAB, NGLM };
+enum { GLT_ALL, GLT_DRUMS, GLT_MEL, GLT_T1, GLT_T2, GLT_T3, GLT_T4, GLT_T5, GLT_T6, GLT_T7, GLT_T8, NGLT };
+/* 12 Time Glitches (left octave F3..E4: 7 white + 5 black) & 12 Stackable Modifiers (right octave F4..E5) */
+enum { GL_STUT8, GL_STUT16, GL_RATCH32, GL_BUZZ64, GL_ACCEL, GL_REV, GL_STOP,
+       GL_TRIP16, GL_DECEL, GL_GATE, GL_SCATTER, GL_LOOP4, NGL_TIME };
+enum { GM_PITCH_UP, GM_PITCH_DN, GM_TAPE, GM_ECHO, GM_SWELL, GM_BUILD, GM_JUMBLE,
+       GM_OCT, GM_CHOP, GM_RING, GM_WARBLE, GM_PAN, NGL_MOD };
+#define GLITCH_NOTE_BASE 33u          /* THROW step note 33..44 = GL_*, 45..56 = GM_* (up to 4 stacked per step!) */
+
+extern const char *const CS_MODE_N[NCS_MODE];
+extern const char *const CBANK_N[NCBANK];
+extern const char *const CCOMPLEX_N[NCCOMPLEX];
+extern const char *const CPERFORM_N[NCPERFORM];
+extern const char *const CNBR_N[NCNBR];
+extern const char *const CRHYTHM_N[NCRHYTHM];
+extern const char *const CTYPE_N[NCTYPE];
+extern const char *const GLM_N[NGLM];
+extern const char *const GLT_N[NGLT];
+extern const char *const GL_TIME_N[NGL_TIME];
+extern const char *const GL_MOD_N[NGL_MOD];
+
+typedef struct {
+    uint8_t on;                       /* CS_* split/chord studio mode */
+    uint8_t bank;                     /* CB_* 0..15 curated chord progression preset */
+    uint8_t complex;                  /* CC_* triad / 7th / 9th / open / drop-2 */
+    uint8_t perform;                  /* CP_* live clocked articulation */
+    uint8_t vlead;                    /* 0 = root position, 1 = smooth voice-leading lock */
+    uint8_t l_nbr;                    /* CN_* left neighbor white key: slash bass or rhythm chop */
+    uint8_t ch_trk;                   /* 0..7 chord target track (left hand) */
+    uint8_t mel_trk;                  /* 0..7 melody/arp target track (right hand) */
+    uint8_t brain_lock;               /* 1 = left hand steers Conductor (AUX_BRAIN) in real time */
+    uint8_t gravity;                  /* 0..100 right-hand chord-tone gravity % */
+    uint8_t r_arp_spd;                /* 0=1/8, 1=1/16, 2=1/16T, 3=1/32 */
+    uint8_t r_arp_pat;                /* 0=up, 1=down, 2=updn, 3=converge, 4=random, 5=synco */
+    uint8_t latch;                    /* 1 = left-hand chord latches for one-handed play */
+    uint8_t oct;                      /* 0..4 chord base octave (default 2 = C3) */
+    uint8_t prog_rhythm;              /* CR_* harmonic rhythm / timing pattern (0..7) */
+    uint8_t prog_type;                /* CT_* chord progression / cadence generator style (0..7) */
+    uint8_t prog_bars;                /* 0=2 bars, 1=4 bars, 2=8 bars */
+    uint8_t prog_spice;               /* 0..127 modal borrowing, slash bass, color extensions */
+    uint8_t prog_seed;                /* 0..127 deterministic progression seed */
+    uint8_t rsv[5];
+} chord_cfg_t;                        /* 24 bytes */
+
+typedef struct {
+    uint8_t mode;                     /* GLM_THROW or GLM_LAB */
+    uint8_t target;                   /* GLT_* target scope (ALL, DRUMS, MEL, T1..T8) */
+    uint8_t intensity;                /* 0..127 pitch staircase / scatter / gate depth */
+    uint8_t latch;                    /* 1 = glitch keys latch */
+    uint8_t gate_pat;                 /* 0..7 trance-gate rhythmic pattern */
+    uint8_t stair_mode;               /* 0 = scale steps, 1 = semitones, 2 = fifths */
+    uint8_t bus_flavor;               /* fx.h MB_* Boutique Master Bus flavor (0..3) */
+    uint8_t bus_ab;                   /* 1 = B (active), 0 = A (clean bypass) */
+    uint8_t rsv[8];
+} glitch_cfg_t;                       /* 16 bytes */
+
+void chord_cfg_init(chord_cfg_t *c);
+void glitch_cfg_init(glitch_cfg_t *g);
+
 /* the whole pattern store: the project's (in the pool) */
 typedef struct {
     tpat_t pat[NSEQT][NPATT];
@@ -309,6 +380,8 @@ typedef struct {
     modpat_t mod[NPATT];              /* the MOD track's patterns (format 32 on; an older store: empty, 16 steps) */
     uint8_t scene_mod[NSCENE];        /* each scene's MOD pattern + 1, 0 none ("-": a new scene's) */
     gen_store_t gen;                  /* per-track generative suite + Garden Perform Desk (format 37 on) */
+    chord_cfg_t chord;                /* Chord Studio, Split Keyboard & Hold-to-Embellish (format 38 on) */
+    glitch_cfg_t glitch;              /* MIDI Glitch & Stutter-Edit Lab (format 38 on) */
 } patterns_t;
 void modpats_init(patterns_t *P);     /* the MOD track empty: 16 steps a sixteenth, no scene playing one */
 /* a MOD pattern's lanes (up to NMODL, in the pool's order): their indexes into out, the count */

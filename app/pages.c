@@ -222,7 +222,7 @@ static int32_t mv16s(float v)                        /* a shown size or place in
  * Engine and Play; the conductor Engine, Play (routing), Sub (Follow) */
 enum { P_ARRANGE, P_SONG, P_STEPS, P_BAR, P_ENGINE, P_PLAY, P_PLAY2, P_SUB, P_OSC2, P_KMOD, P_ENV, P_FILTER, P_ENV2, P_KITF, P_CHARACTER, P_INSERT, P_SENDS,
        P_FX1, P_FX2, P_THROWS, P_LFO, P_LFO2, P_PLAYERS, P_PLAYERS2, P_PLAYERS3, P_WEAVE, P_MIX, P_MASTER, P_MASTER2, P_MFILT, P_MASTER3, P_GLFO, P_SETUP,
-       P_STATUS, P_GARDEN, P_MOD, P_GEN, P_GEN2, NPAGES };   /* (P_MOD: the MOD track; P_GEN/P_GEN2: per-track generative suite) */
+       P_STATUS, P_GARDEN, P_MOD, P_GEN, P_GEN2, P_CHORD, P_CHORD2, NPAGES };   /* (P_MOD: MOD; P_GEN*: gen; P_CHORD*: Chord Studio) */
 static __attribute__((noinline)) const char *str_nth(const char *s, int i)
 {
     while (i-- > 0)
@@ -234,7 +234,7 @@ static const char PAGE_NAMES[] =
     "Envelope\0Filter\0Filter env\0Kit filter\0Insert 1\0Insert 2\0Sends\0FX I\0"
     "FX II\0Throws\0LFO\0LFO 2\0Players\0Players 2\0Hold\0Weave\0Mix\0"
     "Master EQ\0Master FX\0Master filter\0Master out\0LFO\0Setup\0"
-    "Debug\0Garden\0Lanes\0Gen\0Gen timbre";
+    "Debug\0Garden\0Lanes\0Gen\0Gen timbre\0Chord Studio\0Chord Split";
 /* the Garden page's knobs: how often a glitch comes, and the song's seed moved (this session's: not in the project) */
 static const char *const GLITCH_NAME[GG_N] = {"off", "soft", "lively", "wild"};
 static uint8_t garden_glitch = GG_SOFT, garden_seed;
@@ -287,8 +287,8 @@ static int page_group(int p)
 {
     if (p == P_GARDEN)
         return 0;                                    /* (HOME's third page, past the run of its first two) */
-    if (p == P_GEN || p == P_GEN2)
-        return 6;                                    /* (ARP's generative suite pages) */
+    if (p == P_GEN || p == P_GEN2 || p == P_CHORD || p == P_CHORD2)
+        return 6;                                    /* (ARP's generative suite & Chord Studio pages) */
     if (p == P_FX1 || p == P_FX2)                    /* (FX I and FX II: GLO's, after Mix) */
         return G_GLO;
     for (uint32_t i = 0; i < NPAGE_BTN; i++)
@@ -341,7 +341,7 @@ static const uint8_t BLACK_K[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
 #define KEY_BASE 53                                  /* F3 at octave 0 */
 enum { KM_NONE, KM_PLAY, KM_STEP, KM_SCENE, KM_MUTE, KM_PUNCH, KM_BRAIN, KM_SOUND,
        KM_TRACK, KM_SAVE, KM_SOLO, KM_SCALE, KM_ROUTE, KM_STEPSOUND, KM_IDLE, KM_WEAVE, KM_BARK,
-       KM_STEPCHORD };   /* KM_IDLE: does nothing */   /* what a held key does */
+       KM_STEPCHORD, KM_CHORD, KM_GLITCH };   /* KM_IDLE: does nothing */   /* what a held key does */
 
 #define TOUCH_LIT_MS 900u                            /* a knob last turned stays lit this long (the last of it a fade) */
 /* the input's and the screen's state */
@@ -455,6 +455,10 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_RO
        A_GDN_STYLE, A_GDN_PLANT, A_GDN_PLANT_STATIC, A_GDN_GROW_SONG, A_GDN_FREEZE, A_GDN_HIST,
        A_GDN_RESEED, A_GDN_ANCHOR, A_GDN_SNAP, A_GDN_PRATE, A_GDN_GLITCH, A_GDN_VSEED,
        A_FLORA_TYPE,
+       A_CH_BRAIN, A_CH_LATCH, A_CH_OCT, A_CH_ASPD, A_CH_APAT, A_CH_GRAV,
+       A_CH_GEN_PROG, A_CH_RETIME, A_CH_MUTATE, A_CH_RHYTHM, A_CH_CTYPE, A_CH_BARS, A_CH_SPICE, A_CH_SEED,
+       A_GL_BAKE, A_GL_GATE, A_GL_STAIR,
+       A_BUS_FLAVOR, A_BUS_AB,
        A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4, NACTIONS };   /* (A_SLOT_X*: a slot page's
                                                      * extras, the last: pick_sets; A_GO_FX*: Sends' way to GLO's FX I, FX II) */
 static const char ACTION_NAMES[] =
@@ -475,6 +479,10 @@ static const char ACTION_NAMES[] =
     "STYLE\0PLANT ALL\0PLANT STATIC\0GROW SONG\0FREEZE ALL\0HISTORY\0"
     "RE-SEED ALL\0ANCHOR ALL\0SNAP BACK ALL\0CHORD RATE\0GLITCH\0SKY SEED\0"
     "SYNTH TYPE\0"
+    "CONDUCTOR LOCK\0CHORD LATCH\0CHORD OCTAVE\0RIGHT ARP SPEED\0RIGHT ARP PAT\0CHORD GRAVITY\0"
+    "GENERATE PROG\0RE-TIME PROG\0MUTATE PROG\0PROG TIMING\0PROG STYLE\0PROG BARS\0PROG SPICE\0PROG SEED\0"
+    "BAKE GLITCH TO BAR\0GATE PATTERN\0STAIR MODE\0"
+    "BUS FLAVOR\0BUS A/B\0"
     "EXTRA 1\0EXTRA 2\0EXTRA 3\0EXTRA 4";
 #define NFL_TYPE 9
 static const char *const FL_TYPE_N[NFL_TYPE] = {
@@ -535,6 +543,10 @@ static int pick_sets(int a)
     case A_MOD_TRK: case A_MOD_PG: case A_MOD_KNOB: case A_MOD_KIND: case A_MOD_TTRK: case A_MOD_TPG: case A_MOD_TKNOB:
     case A_K1LEVEL: case A_KSWTO:
     case A_GEN_OCT: case A_GEN_MOTION: case A_GDN_STYLE: case A_GDN_HIST: case A_GDN_PRATE: case A_GDN_GLITCH: case A_GDN_VSEED:
+    case A_CH_BRAIN: case A_CH_LATCH: case A_CH_OCT: case A_CH_ASPD: case A_CH_APAT: case A_CH_GRAV:
+    case A_CH_RHYTHM: case A_CH_CTYPE: case A_CH_BARS: case A_CH_SPICE: case A_CH_SEED:
+    case A_GL_GATE: case A_GL_STAIR:
+    case A_BUS_FLAVOR: case A_BUS_AB:
         return 1;
     default:
         return 0;
@@ -1027,8 +1039,8 @@ static int group_n(int g)
              : is_flora(trk) ? 6 : x_page(trk) ? 4 : 3;
     if (b == B_ARP)
         return is_aux(trk) ? 1
-             : is_drum(trk) || pl_type(trk) == PL_OFF ? 4
-             : pl_type(trk) == PL_ARP || pl_type(trk) == PL_RAND ? 6 : 5;
+             : is_drum(trk) || pl_type(trk) == PL_OFF ? 6
+             : pl_type(trk) == PL_ARP || pl_type(trk) == PL_RAND ? 8 : 7;
     if (b == B_ENV)
         return is_drum(trk) ? 4 : is_midi(trk) ? 1 : 3;
     if (b == B_LFO && is_midi(trk))
@@ -1074,15 +1086,15 @@ static int grp_page(int g, int i)
         return GLP[i >= 0 && i < 10 ? i : 0];
     }
     if (PAGE_BTN[g].btn == B_ARP) {
-        static const uint8_t ARPP[6] = {P_PLAYERS, P_PLAYERS2, P_PLAYERS3, P_WEAVE, P_GEN, P_GEN2};
-        static const uint8_t OTHER[5] = {P_PLAYERS, P_PLAYERS2, P_WEAVE, P_GEN, P_GEN2};
-        static const uint8_t MINP[4] = {P_PLAYERS, P_WEAVE, P_GEN, P_GEN2};
+        static const uint8_t ARPP[8] = {P_PLAYERS, P_PLAYERS2, P_PLAYERS3, P_WEAVE, P_GEN, P_GEN2, P_CHORD, P_CHORD2};
+        static const uint8_t OTHER[7] = {P_PLAYERS, P_PLAYERS2, P_WEAVE, P_GEN, P_GEN2, P_CHORD, P_CHORD2};
+        static const uint8_t MINP[6] = {P_PLAYERS, P_WEAVE, P_GEN, P_GEN2, P_CHORD, P_CHORD2};
         int trk = sel_trk();
         if (is_aux(trk))
             return P_WEAVE;
         if (is_drum(trk) || pl_type(trk) == PL_OFF)
-            return MINP[i & 3];
-        return pl_type(trk) == PL_ARP || pl_type(trk) == PL_RAND ? ARPP[(i % 6 + 6) % 6] : OTHER[(i % 5 + 5) % 5];
+            return MINP[(i % 6 + 6) % 6];
+        return pl_type(trk) == PL_ARP || pl_type(trk) == PL_RAND ? ARPP[(i % 8 + 8) % 8] : OTHER[(i % 7 + 7) % 7];
     }
     return PAGE_BTN[g].first + i;
 }
@@ -1423,7 +1435,8 @@ static void draw_header(void)
     if (ask)
         h = hash_s(h, ui.ask_q);
     meters_take();
-    if (((ui.page >= P_STEPS && ui.page <= P_PLAYERS3) || ui.page == P_WEAVE || ui.page == P_GEN || ui.page == P_GEN2) && ui.page != P_THROWS)
+    if (((ui.page >= P_STEPS && ui.page <= P_PLAYERS3) || ui.page == P_WEAVE || ui.page == P_GEN || ui.page == P_GEN2 ||
+         ui.page == P_CHORD || ui.page == P_CHORD2) && ui.page != P_THROWS)
         mh = hdr_meter(page_trk(ui.page));
     h = hash_u(h, (uint32_t)mh);
     if (h == ui.sig[0])
@@ -1506,7 +1519,7 @@ static void draw_header(void)
         const char *pn = lst.open && lst.bt ? (lst.bt == 1 ? "Audio devices" : "MIDI devices") : page_name_of(ui.page, sel_trk());
         int32_t w = text_w(&FONT_XS, bn) + 6;
         if (((ui.page >= P_STEPS && ui.page <= P_PLAYERS3) || ui.page == P_WEAVE || ui.page == P_MOD ||
-             ui.page == P_GEN || ui.page == P_GEN2) &&
+             ui.page == P_GEN || ui.page == P_GEN2 || ui.page == P_CHORD || ui.page == P_CHORD2) &&
             ui.page != P_THROWS) {                   /* a track's page (the MOD track's: its own pill) */
             int pt = ui.page == P_MOD ? AUX_BRAIN : page_trk(ui.page);
             const char *tn = ui.page == P_MOD ? "MOD" : TRACK_NAME[pt];
@@ -2647,7 +2660,13 @@ static void page_knobs(knob_t *k)
     }
     case P_THROWS: {
         static const char *const LATCH[2] = {"off", "on"};
-        kname(&k[0], "LATCH", LATCH, proj.trk[AUX_PUNCH].par[TP_E1] & 1u, 2);
+        int lat = pats.glitch.mode == GLM_LAB ? (pats.glitch.latch & 1u) : (proj.trk[AUX_PUNCH].par[TP_E1] & 1u);
+        kname(&k[0], "LATCH", LATCH, lat, 2);
+        kname(&k[1], "MODE", GLM_N, pats.glitch.mode % NGLM, NGLM);
+        if (pats.glitch.mode == GLM_LAB) {
+            kname(&k[2], "TARGET", GLT_N, pats.glitch.target % NGLT, NGLT);
+            kn(&k[3], "DEPTH", pats.glitch.intensity, 127);
+        }
         break;
     }
     case P_MIX:
@@ -2767,6 +2786,23 @@ static void page_knobs(knob_t *k)
             kn(&k[3], "ACCENT", g->accent, 127);
         }
         break;
+    case P_CHORD: {
+        const chord_cfg_t *c = &pats.chord;
+        kname(&k[0], "SPLIT", CS_MODE_N, c->on % NCS_MODE, NCS_MODE);
+        kname(&k[1], "BANK", CBANK_N, c->bank % NCBANK, NCBANK);
+        kname(&k[2], "VOICING", CCOMPLEX_N, c->complex % NCCOMPLEX, NCCOMPLEX);
+        kname(&k[3], "PERFORM", CPERFORM_N, c->perform % NCPERFORM, NCPERFORM);
+        break;
+    }
+    case P_CHORD2: {
+        static const char *const VL_N[2] = {"root", "smooth"};
+        const chord_cfg_t *c = &pats.chord;
+        kname(&k[0], "V-LEAD", VL_N, c->vlead & 1u, 2);
+        kname(&k[1], "L-NBR", CNBR_N, c->l_nbr % NCNBR, NCNBR);
+        kname(&k[2], "CH TRK", TRACK_NAME, c->ch_trk % NTRK, NTRK);
+        kname(&k[3], "MEL TRK", TRACK_NAME, c->mel_trk % NTRK, NTRK);
+        break;
+    }
     default:                                         /* the sound pages: every knob through tp_info_par */
         if (!is_aux(trk))
             for (int i = 0; i < 4; i++)
@@ -3359,7 +3395,10 @@ static void page_footer(char *t)
                  : "WHITE a value|hold: set it|PRESET shape|OCT bar");
         break;
     case P_THROWS:
-        s_cat(t, "KEYS throw: low drums, high melodic|REC held: record");
+        if (pats.glitch.mode == GLM_LAB)
+            s_cat(t, "LOW time glitch|HIGH stack mods|SEL bake to bar");
+        else
+            s_cat(t, "KEYS throw: low drums, high melodic|REC held: record");
         break;
     case P_WEAVE:
         s_cat(t, "BLACK the track woven in|WHITE its pattern");
@@ -3381,6 +3420,9 @@ static void page_footer(char *t)
         break;
     case P_GEN: case P_GEN2:
         s_cat(t, "PRESET re-seed|SEL freeze, anchor");
+        break;
+    case P_CHORD: case P_CHORD2:
+        s_cat(t, "LEFT chord + hold mods|RIGHT melody/arp + mods|SEL setup");
         break;
     case P_SENDS:
         s_cat(t, "KEYS play");
@@ -4292,6 +4334,8 @@ static void list_mix(int g)
             continue;
         list_page_section(p);
         if (p == P_MASTER) {
+            list_p(A_BUS_FLAVOR, MBUS_NAME[pats.glitch.bus_flavor % NMBUS]);
+            list_p(A_BUS_AB, pats.glitch.bus_ab ? "B active" : "A bypass");
             num_i(proj.master[MS_POLISH], pol);
             list_p(A_POLISH, pol);
         }
@@ -4299,6 +4343,8 @@ static void list_mix(int g)
             char *e = num_i((int32_t)(master_pump_ms(proj.master[MS_PUMP_REL]) + 0.5f), rel);
             s_cat(e, " ms");
             num_i(proj.master[MS_LEVEL], lev);
+            list_p(A_BUS_FLAVOR, MBUS_NAME[pats.glitch.bus_flavor % NMBUS]);
+            list_p(A_BUS_AB, pats.glitch.bus_ab ? "B active" : "A bypass");
             list_p(A_PUMP_BY, pump_by_text(proj.master[MS_PUMP_BY], by));
             list_p(A_PUMP_REL, rel);
             list_p(A_PUMP_ACC, proj.master[MS_PUMP_ACC] ? "on" : "off");
@@ -4421,6 +4467,40 @@ static void list_build(void)
             list_p(A_GEN_OCT, oct_t);
             list_p(A_GEN_MOTION, GEN_MOTION_N[g->trate % NGEN_MOTION]);
         }
+    } else if (keep == P_CHORD || keep == P_CHORD2) {
+        static const char *const ASPD_N[4] = {"1/8", "1/16", "1/16T", "1/32"};
+        static const char *const APAT_N[6] = {"up", "down", "updn", "conv", "rand", "synco"};
+        static const char *const BAR_N[3] = {"2 bars", "4 bars", "8 bars"};
+        static char co_t[8], cg_t[8], sp_t[8], sd_t[8];
+        const chord_cfg_t *c = &pats.chord;
+        list_head("chord progression gen");
+        list_a(A_CH_GEN_PROG);
+        list_a(A_CH_RETIME);
+        list_a(A_CH_MUTATE);
+        list_p(A_CH_CTYPE, CTYPE_N[c->prog_type % NCTYPE]);
+        list_p(A_CH_RHYTHM, CRHYTHM_N[c->prog_rhythm % NCRHYTHM]);
+        list_p(A_CH_BARS, BAR_N[c->prog_bars % 3]);
+        num_s(c->prog_spice, sp_t);
+        list_p(A_CH_SPICE, sp_t);
+        num_s(c->prog_seed, s_cat(sd_t, "#"));
+        list_p(A_CH_SEED, sd_t);
+        list_head("chord studio");
+        list_p(A_CH_BRAIN, c->brain_lock ? "on" : "off");
+        list_p(A_CH_LATCH, c->latch ? "on" : "off");
+        num_i((int)(c->oct <= 4 ? c->oct : 2) - 2, co_t);
+        list_p(A_CH_OCT, co_t);
+        list_p(A_CH_ASPD, ASPD_N[c->r_arp_spd & 3]);
+        list_p(A_CH_APAT, APAT_N[c->r_arp_pat % 6]);
+        s_cat(num_s(c->gravity, cg_t), "%");
+        list_p(A_CH_GRAV, cg_t);
+    } else if (keep == P_THROWS) {
+        static const char *const ST_N[3] = {"scale", "semi", "fifth"};
+        static char gp_t[8];
+        list_head("glitch lab");
+        list_a(A_GL_BAKE);
+        num_s((uint32_t)(pats.glitch.gate_pat & 7) + 1u, s_cat(gp_t, "G"));
+        list_p(A_GL_GATE, gp_t);
+        list_p(A_GL_STAIR, ST_N[pats.glitch.stair_mode % 3]);
     } else if (keep == P_WEAVE) {
         if (wv_from(trk)) {
             int to = pat_first_empty(trk);
@@ -6218,6 +6298,72 @@ static void draw_brain(void)
 }
 static void draw_punch(void)
 {
+    if (pats.glitch.mode == GLM_LAB) {
+        uint32_t gm = seq_glitch_active(&seq);
+        uint32_t h = hash_u(hash_u(2166136261u, 0xD7u), gm ^ (ui.keys << 3) ^ ((uint32_t)pats.glitch.target << 24) ^
+                            ((uint32_t)pats.glitch.latch << 28));
+        char t[64], *e;
+        if (!begin_main(h))
+            return;
+        MAIN_BANDS {
+            int n = 0;
+            e = t;
+            *t = 0;
+            for (int i = 0; i < NGL_TIME; i++)
+                if (gm >> i & 1u) {
+                    if (n++) e = s_cat(e, " + ");
+                    if (s_len(t) < 42) e = s_cat(e, GL_TIME_N[i]);
+                }
+            for (int i = 0; i < NGL_MOD; i++)
+                if (gm >> (12 + i) & 1u) {
+                    if (n++) e = s_cat(e, " + ");
+                    if (s_len(t) < 44) e = s_cat(e, GL_MOD_N[i]);
+                }
+            if (!n)
+                s_cat(t, "hold low glitch + high mods");
+            {
+                const felucca_font_t *f = !n ? &FONT_S : text_w(&FONT_B, t) <= 220 ? &FONT_B : text_w(&FONT_S, t) <= 220 ? &FONT_S : &FONT_XS;
+                text_fit(10, f == &FONT_XS ? 6 : 4, f, t, 220, n ? K_NOW : K_DIM);
+            }
+            cv_text(10, 21, &FONT_XS, "time glitch", K_DIM);
+            {
+                char tg[20];
+                s_cat(s_cat(tg, "tgt: "), GLT_N[pats.glitch.target % NGLT]);
+                text_c(120, 21, &FONT_XS, tg, K_TEXT);
+            }
+            text_r(230, 21, &FONT_XS, "stack mods", K_DIM);
+            for (int k = 0; k < 16; k++) {
+                int32_t x = 8 + k * 14;
+                int gb = glitch_bit_of_key(WHITE_K[k]);
+                int on = gb >= 0 && (gm >> gb & 1u);
+                cv_round(x, 39, 13, 43, 2, on ? K_NOW : gb < 0 ? K_PANEL : K_PANEL2);
+                if (gb >= 0 && k < 7) {
+                    static const char *const LI[7] = {"8", "6", "3", "B", "A", "R", "X"};
+                    text_c(x + 6, 84, &FONT_XS, LI[k], on ? K_TEXT : K_DIM);
+                } else if (gb >= 0 && k >= 7 && k < 14) {
+                    static const char *const RI[7] = {"+", "-", "T", "E", "S", "B", "J"};
+                    text_c(x + 6, 84, &FONT_XS, RI[k - 7], on ? K_TEXT : K_DIM);
+                }
+            }
+            for (int k = 0; k < 11; k++) {
+                int key = BLACK_K[k], gb = glitch_bit_of_key(key);
+                int on = gb >= 0 && (gm >> gb & 1u);
+                int32_t wi = 0;
+                while (WHITE_K[wi] < key) wi++;
+                cv_frame(8 + wi * 14 - 5, 39, 10, 25, 2, gb < 0 ? K_LINE : K_DIM, on ? K_NOW : K_BG);
+            }
+            cv_rect(8 + 7 * 14 - 1, 39, 2, 43, K_NOW);
+            {
+                char rb[24];
+                int rc = seq.gl.rev_cnt[sel_trk() < NTRK ? sel_trk() : 0];
+                num_s((uint32_t)rc, s_cat(rb, "REV "));
+                s_cat(rb, "/16");
+                cv_text(10, 99, &FONT_XS, rb, rc ? K_NOW : K_DIM);
+                text_r(230, 99, &FONT_XS, pats.glitch.latch ? "latch on" : "combo hold", K_DIM);
+            }
+        }
+        return;
+    }
     uint32_t dm = eng_punch_drum, mm = eng_punch_mel;
     uint32_t h = hash_u(hash_u(2166136261u, 0xD0u), dm ^ (mm << 12) ^ (ui.keys << 3) ^ (ui.punch_latched << 7));
     char t[64], *e;
@@ -7259,8 +7405,8 @@ static void draw_master(void)
     int pg = ui.page == P_MASTER ? 0 : 2;
     uint8_t ms[NMS];
     const uint8_t *m = mod_shown(MODT_MST, proj.master, ms, NMS);   /* (MOD VIEW: as the MOD lanes play them) */
-    uint32_t h = hash_u(hash_u(2166136261u, 0x3Au), (uint32_t)pg);
-    int32_t x0 = 16, y0 = 12, w = 208, hh = 84, cy = y0 + hh / 2;
+    uint32_t h = hash_u(hash_u(2166136261u, 0x3Au), (uint32_t)pg | ((uint32_t)pats.glitch.bus_flavor << 4) | ((uint32_t)pats.glitch.bus_ab << 8));
+    int32_t x0 = 16, y0 = 17, w = 208, hh = 78, cy = y0 + hh / 2;
     int pv = pg == 2 ? (int)(eng_pump_db * (float)(hh - 10) / 24.0f)   /* the pump's duck, now (pixels) */
                      : (int)(eng_clip * (float)(hh - 10));   /* how deep CLIP is clipping, now (its ceiling: all) */
     int8_t sc[SC_N];
@@ -7275,6 +7421,15 @@ static void draw_master(void)
     if (pg == 0)
         w = 150;                                     /* (CLIP, KNOB 4, its column on the right) */
     MAIN_BANDS {
+        {
+            char bt[28];
+            int bf = pats.glitch.bus_flavor % NMBUS;
+            int ba = pats.glitch.bus_ab != 0;
+            s_cat(s_cat(bt, "bus: "), MBUS_NAME[bf]);
+            cv_text(x0, 1, &FONT_XS, bt, (bf && ba) ? K_NOW : K_DIM);
+            if (bf)
+                text_r(224, 1, &FONT_XS, ba ? "B: active" : "A: bypass", ba ? K_TEXT : K_DIM);
+        }
         cv_rect(x0, cy, w, 1, K_LINE);
         if (pk) {
             pen_t sp = {0};
@@ -8055,6 +8210,82 @@ static void draw_gen(void)
         }
     }
 }
+static void draw_chord(void)
+{
+    const chord_cfg_t *c = &pats.chord;
+    char cname[16];
+    seq_chord_live_name(&seq, cname);
+    uint32_t h = hash_u(hash_u(2166136261u, 0xC5u),
+                        (((uint32_t)c->on) | ((uint32_t)c->bank << 3) | ((uint32_t)c->complex << 8) |
+                         ((uint32_t)c->perform << 12) | ((uint32_t)c->l_nbr << 16) | ((uint32_t)c->vlead << 18) |
+                         ((uint32_t)seq.cs.lh_mods << 20)) ^ ((uint32_t)seq.cs.rh_mods << 25) ^
+                        (seq.cs.keys_down << 2) ^ ((uint32_t)seq.cs.lh_deg << 9) ^ ((uint32_t)seq.cs.lh_slash_deg << 13));
+    if (!begin_main(h))
+        return;
+    MAIN_BANDS {
+        /* Top bar: Chord Bank + BIG live chord readout + split tracks */
+        char hdr[32];
+        s_cat(s_cat(hdr, CBANK_N[c->bank % NCBANK]), c->on == CS_OFF ? " (off)" : "");
+        cv_text(10, 4, &FONT_XS, hdr, K_DIM);
+        {
+            char rt[24], *e = rt;
+            e = s_cat(e, "L:");
+            e = s_cat(e, TRACK_NAME[c->ch_trk % NTRK]);
+            e = s_cat(e, " R:");
+            s_cat(e, TRACK_NAME[c->mel_trk % NTRK]);
+            text_r(230, 4, &FONT_XS, rt, K_DIM);
+        }
+        /* Live Chord Badge */
+        if (cname[0]) {
+            cv_text(10, 18, &FONT_M, cname, K_NOW);
+        } else {
+            cv_text(10, 22, &FONT_S, c->on == CS_OFF ? "turn SPLIT on to play" : "hold left key for chord", K_DIM);
+        }
+        /* Active Hold-to-Embellish Modifier Badges */
+        {
+            char mb[40], *e = mb;
+            *mb = 0;
+            if (seq.cs.lh_mods & CM_COLOR)  e = s_cat(e, "+9 ");
+            if (seq.cs.lh_mods & CM_SUS)    e = s_cat(e, "SUS ");
+            if (seq.cs.lh_mods & CM_INVERT) e = s_cat(e, "INV ");
+            if (seq.cs.lh_mods & CM_BORROW) e = s_cat(e, "BOR ");
+            if (seq.cs.lh_mods & CM_STRUM)  e = s_cat(e, "STR ");
+            if (seq.cs.rh_mods & RM_TRILL)  e = s_cat(e, "TRL ");
+            if (seq.cs.rh_mods & RM_HARM)   e = s_cat(e, "HRM ");
+            if (seq.cs.rh_mods & RM_OCT)    e = s_cat(e, "8VA ");
+            if (seq.cs.rh_mods & RM_SURGE)  e = s_cat(e, "2X ");
+            if (seq.cs.rh_mods & RM_FLIP)   e = s_cat(e, "FLP ");
+            if (seq.cs.rh_mods & RM_SCOOP)  e = s_cat(e, "SCP ");
+            if (mb[0])
+                text_r(230, 24, &FONT_XS, mb, K_TEXT);
+        }
+        /* 27-Key Split Keyboard Visualizer (Left = Chords + Modifiers, Right = Melody/Arp + Embellishers) */
+        for (int k = 0; k < 16; k++) {
+            int32_t x = 8 + k * 14;
+            int key = WHITE_K[k];
+            int on = (int)((seq.cs.keys_down >> key) & 1u);
+            int is_lh = (c->on == CS_FULL) || (k < 7);
+            uint16_t col = on ? K_NOW : is_lh ? K_PANEL2 : K_PANEL;
+            cv_round(x, 40, 13, 42, 2, col);
+            if (k < 7) {
+                static const char *const RN[7] = {"1", "2", "3", "4", "5", "6", "7"};
+                text_c(x + 6, 84, &FONT_XS, RN[k], on ? K_TEXT : K_DIM);
+            }
+        }
+        for (int k = 0; k < 11; k++) {
+            int key = BLACK_K[k];
+            int on = (int)((seq.cs.keys_down >> key) & 1u);
+            int32_t wi = 0;
+            while (WHITE_K[wi] < key) wi++;
+            cv_frame(8 + wi * 14 - 5, 40, 10, 26, 2, K_DIM, on ? K_TEXT : K_BG);
+        }
+        if (c->on != CS_FULL)
+            cv_rect(8 + 7 * 14 - 1, 37, 2, 52, K_NOW);
+        /* Footer status pills */
+        cv_text(10, 99, &FONT_XS, c->l_nbr == CN_SLASH ? "nbr: slash bass" : "nbr: rhythm chop", K_DIM);
+        text_r(230, 99, &FONT_XS, c->on == CS_ARP ? "R: chord arp" : c->on == CS_FULL ? "full 14-chord" : "R: gravity mel", K_DIM);
+    }
+}
 static void draw_page(void)
 {
     int trk = sel_trk();
@@ -8117,6 +8348,7 @@ static void draw_page(void)
     case P_THROWS: draw_punch(); break;
     case P_WEAVE: draw_weave(); break;
     case P_GEN: case P_GEN2: draw_gen(); break;
+    case P_CHORD: case P_CHORD2: draw_chord(); break;
     case P_MOD: draw_mod(); break;
     case P_MASTER: case P_MASTER3: draw_master(); break;
     case P_MFILT: draw_mfilt(); break;

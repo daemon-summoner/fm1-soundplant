@@ -1289,6 +1289,22 @@ static void chord_del(int note)
 static void punch_key(int k, int on)
 {
     int fx = punch_of_key(k), trk = sel_trk(), target = -1, glob = trk == AUX_PUNCH || ui.page == P_THROWS;
+    if (glob && pats.glitch.mode == GLM_LAB) {
+        int gb = glitch_bit_of_key(k);
+        if (gb < 0)
+            return;
+        if (pats.glitch.latch) {
+            if (!on)
+                return;
+            if (seq.gl.live_mask >> gb & 1u)
+                engine_glitch_key(gb, 0);
+            else
+                engine_glitch_key(gb, 1);
+            return;
+        }
+        engine_glitch_key(gb, on);
+        return;
+    }
     int latch = proj.trk[AUX_PUNCH].par[TP_E1] && glob;
     if (fx < 0)
         return;
@@ -1498,8 +1514,17 @@ static void keyboard_down(int k)
     if (trk == AUX_PUNCH) {
         ui.kmode[k] = KM_PUNCH;
         punch_key(k, 1);
-        if (srec && punch_of_key(k) >= 0)
-            step_rec_key(punch_of_key(k) + 1);
+        if (srec) {
+            if (pats.glitch.mode == GLM_LAB && glitch_bit_of_key(k) >= 0)
+                step_rec_key((int)GLITCH_NOTE_BASE + glitch_bit_of_key(k));
+            else if (punch_of_key(k) >= 0)
+                step_rec_key(punch_of_key(k) + 1);
+        }
+        return;
+    }
+    if (pats.chord.on != CS_OFF) {
+        ui.kmode[k] = KM_CHORD;
+        engine_chord_key(k, 1, 120);
         return;
     }
     if (is_aux(trk))
@@ -1960,7 +1985,7 @@ static int key_plays(int k, int *tr, int *nt)
 {
     int trk = sel_trk(), w = ordinal(WHITE_K, 16, k), b = ordinal(BLACK_K, 11, k), p = ui.page;
     const int recording = (ui.btn >> B_SEQ & 1u) || ui.rec_armed || seq.rec || seq.rec_wait;
-    if (ui.ask || (ui.btn >> B_SAVE & 1u))
+    if (ui.ask || (ui.btn >> B_SAVE & 1u) || pats.chord.on != CS_OFF)
         return 0;
     if (!lst.open) {
         if (home_held())
@@ -2100,6 +2125,12 @@ static void key_up(int k)
         punch_key(k, 0);
         if (ui.rec_armed && !playing() && trk == AUX_PUNCH && !home_held())
             step_rec_key_up();
+        break;
+    case KM_CHORD:
+        engine_chord_key(k, 0, 0);
+        break;
+    case KM_GLITCH:
+        punch_key(k, 0);
         break;
     case KM_BRAIN:
         engine_brain_key(ui.knote[k], 0);
@@ -3139,6 +3170,37 @@ static void gen_knob(int k, int32_t e)
     }
     mark_dirty();
 }
+static void chord_knob(int k, int32_t e)
+{
+    chord_cfg_t *c = &pats.chord;
+    int d = e > 0 ? 1 : -1;
+    if (ui.page == P_CHORD) {
+        if (k == 0) {
+            int nv = clampi((int)c->on + d, 0, NCS_MODE - 1);
+            if (nv != c->on) {
+                engine_chord_all_off();
+                c->on = (uint8_t)nv;
+            }
+        } else if (k == 1) {
+            c->bank = (uint8_t)((c->bank + d + NCBANK) % NCBANK);
+        } else if (k == 2) {
+            c->complex = (uint8_t)clampi((int)c->complex + d, 0, NCCOMPLEX - 1);
+        } else if (k == 3) {
+            c->perform = (uint8_t)clampi((int)c->perform + d, 0, NCPERFORM - 1);
+        }
+    } else { /* P_CHORD2 */
+        if (k == 0) c->vlead = (uint8_t)(e > 0 ? 1 : 0);
+        else if (k == 1) c->l_nbr = (uint8_t)clampi((int)c->l_nbr + d, 0, NCNBR - 1);
+        else if (k == 2) {
+            engine_chord_all_off();
+            c->ch_trk = (uint8_t)clampi((int)c->ch_trk + d, 0, NTRK - 1);
+        } else if (k == 3) {
+            engine_chord_all_off();
+            c->mel_trk = (uint8_t)clampi((int)c->mel_trk + d, 0, NTRK - 1);
+        }
+    }
+    mark_dirty();
+}
 static void knob_do(int k, int32_t e)
 {
     int trk = sel_trk(), p;
@@ -3179,10 +3241,26 @@ static void knob_do(int k, int32_t e)
         return;
     }
     switch (ui.page) {
-    case P_THROWS:
-        if (k == 0)
-            set_tp(AUX_PUNCH, TP_E1, clampi(proj.trk[AUX_PUNCH].par[TP_E1] + (e > 0 ? 1 : -1), 0, 1));
+    case P_THROWS: {
+        int d = e > 0 ? 1 : -1;
+        if (k == 0) {
+            if (pats.glitch.mode == GLM_LAB) {
+                pats.glitch.latch = (uint8_t)(e > 0 ? 1 : 0);
+                mark_dirty();
+            } else
+                set_tp(AUX_PUNCH, TP_E1, clampi(proj.trk[AUX_PUNCH].par[TP_E1] + d, 0, 1));
+        } else if (k == 1) {
+            pats.glitch.mode = (uint8_t)clampi((int)pats.glitch.mode + d, 0, NGLM - 1);
+            mark_dirty();
+        } else if (pats.glitch.mode == GLM_LAB && k == 2) {
+            pats.glitch.target = (uint8_t)clampi((int)pats.glitch.target + d, 0, NGLT - 1);
+            mark_dirty();
+        } else if (pats.glitch.mode == GLM_LAB && k == 3) {
+            pats.glitch.intensity = (uint8_t)clampi((int)pats.glitch.intensity + (int)e * 2, 0, 127);
+            mark_dirty();
+        }
         return;
+    }
     case P_WEAVE:
         weave_set(trk, k == 0 ? clampi(wv_from(trk) + (e > 0 ? 1 : -1), 0, NSEQT) : -1,
                   k == 1 ? clampi(wv_pat(trk) + (e > 0 ? 1 : -1), 0, NPATT - 1) : -1,
@@ -3201,6 +3279,7 @@ static void knob_do(int k, int32_t e)
     case P_STATUS: debug_knob(k, e); return;
     case P_GARDEN: garden_knob(k, e); mark_dirty(); return;
     case P_GEN: case P_GEN2: gen_knob(k, e); return;
+    case P_CHORD: case P_CHORD2: chord_knob(k, e); return;
     case P_GLFO: glfo_knob(k, e); return;
     default: break;
     }
@@ -3390,6 +3469,18 @@ static void presets(int32_t e)
             num_s(g->seed, s_cat(t, "#"));
             say("SEED", t);
         }
+        break;
+    case P_CHORD: case P_CHORD2:
+        pats.chord.bank = (uint8_t)((pats.chord.bank + d + NCBANK) % NCBANK);
+        mark_dirty();
+        say("BANK", CBANK_N[pats.chord.bank]);
+        break;
+    case P_MASTER: case P_MASTER3:
+        pats.glitch.bus_flavor = (uint8_t)((pats.glitch.bus_flavor + d + NMBUS) % NMBUS);
+        pats.glitch.bus_ab = 1;
+        engine_master_bus(pats.glitch.bus_flavor, pats.glitch.bus_ab);
+        mark_dirty();
+        say("BUS", MBUS_NAME[pats.glitch.bus_flavor]);
         break;
     case P_GARDEN:
         if (gen_hist.count > 0) {
@@ -3640,6 +3731,69 @@ static void list_change_do(int32_t e)
             break;
         case A_GDN_VSEED:
             garden_seed = (uint8_t)clampi((int)garden_seed + (int)e, 0, 99);
+            break;
+        case A_CH_BRAIN:
+            pats.chord.brain_lock = (uint8_t)(d > 0 ? 1 : 0);
+            mark_dirty();
+            break;
+        case A_CH_LATCH:
+            pats.chord.latch = (uint8_t)(d > 0 ? 1 : 0);
+            if (!pats.chord.latch) engine_chord_all_off();
+            mark_dirty();
+            break;
+        case A_CH_OCT:
+            pats.chord.oct = (uint8_t)clampi((int)(pats.chord.oct <= 4 ? pats.chord.oct : 2) + d, 0, 4);
+            mark_dirty();
+            break;
+        case A_CH_ASPD:
+            pats.chord.r_arp_spd = (uint8_t)clampi((int)pats.chord.r_arp_spd + d, 0, 3);
+            mark_dirty();
+            break;
+        case A_CH_APAT:
+            pats.chord.r_arp_pat = (uint8_t)((pats.chord.r_arp_pat + d + 6) % 6);
+            mark_dirty();
+            break;
+        case A_CH_GRAV:
+            pats.chord.gravity = (uint8_t)clampi((int)pats.chord.gravity + (int)e * 5, 0, 100);
+            mark_dirty();
+            break;
+        case A_CH_RHYTHM:
+            pats.chord.prog_rhythm = (uint8_t)((pats.chord.prog_rhythm + d + NCRHYTHM) % NCRHYTHM);
+            mark_dirty();
+            break;
+        case A_CH_CTYPE:
+            pats.chord.prog_type = (uint8_t)((pats.chord.prog_type + d + NCTYPE) % NCTYPE);
+            mark_dirty();
+            break;
+        case A_CH_BARS:
+            pats.chord.prog_bars = (uint8_t)((pats.chord.prog_bars + d + 3) % 3);
+            mark_dirty();
+            break;
+        case A_CH_SPICE:
+            pats.chord.prog_spice = (uint8_t)clampi((int)pats.chord.prog_spice + (int)accel(EN_ALGO, e), 0, 127);
+            mark_dirty();
+            break;
+        case A_CH_SEED:
+            pats.chord.prog_seed = (uint8_t)((pats.chord.prog_seed + d + 128) & 127);
+            mark_dirty();
+            break;
+        case A_BUS_FLAVOR:
+            pats.glitch.bus_flavor = (uint8_t)((pats.glitch.bus_flavor + d + NMBUS) % NMBUS);
+            engine_master_bus(pats.glitch.bus_flavor, pats.glitch.bus_ab);
+            mark_dirty();
+            break;
+        case A_BUS_AB:
+            pats.glitch.bus_ab = (uint8_t)(d > 0 ? 1 : 0);
+            engine_master_bus(pats.glitch.bus_flavor, pats.glitch.bus_ab);
+            mark_dirty();
+            break;
+        case A_GL_GATE:
+            pats.glitch.gate_pat = (uint8_t)((pats.glitch.gate_pat + d + 8) % 8);
+            mark_dirty();
+            break;
+        case A_GL_STAIR:
+            pats.glitch.stair_mode = (uint8_t)((pats.glitch.stair_mode + d + 3) % 3);
+            mark_dirty();
             break;
         case A_SAVE_PRESET: ui.pick_slot = (uint8_t)((ui.pick_slot + d + NUSER_PRESETS) % NUSER_PRESETS); break;
         case A_KIT: ui.pick_kit = (uint8_t)((ui.pick_kit + d + NKITS) % NKITS); break;
@@ -4942,6 +5096,38 @@ static void action_run(int a)
             say("SNAP BACK", TRACK_NAME[sel_trk()]);
         }
         break;
+    case A_CH_GEN_PROG:
+    case A_CH_RETIME:
+    case A_CH_MUTATE: {
+        int trk = pats.chord.ch_trk % NTRK;
+        int pt = cur_pat(trk);
+        int md = a == A_CH_RETIME ? 1 : a == A_CH_MUTATE ? 2 : 0;
+        if (md == 0)
+            pats.chord.prog_seed = (uint8_t)((pats.chord.prog_seed + 1) & 127);
+        undo_pat(trk, pt, UNDO_RUN_MS);
+        int nw = seq_chord_gen_prog(&seq, trk, pt, md);
+        if (nw > 0) {
+            mark_dirty();
+            say(md == 1 ? "RE-TIMED" : md == 2 ? "MUTATED" : "PROG GEN", CRHYTHM_N[pats.chord.prog_rhythm % NCRHYTHM]);
+        } else {
+            say_no("DRUM TRACK", "pick melodic ch_trk");
+        }
+        break;
+    }
+    case A_GL_BAKE: {
+        int trk = sel_trk() < NTRK ? sel_trk() : inst_trk();
+        int pt = cur_pat(trk);
+        uint32_t gm = seq_glitch_active(&seq);
+        if (!gm)
+            gm = (1u << GL_ACCEL) | (1u << (12 + GM_PITCH_UP));
+        undo_pat(trk, pt, UNDO_RUN_MS);
+        if (seq_glitch_bake(&seq, trk, pt, ui.bar, gm)) {
+            mark_dirty();
+            say("GLITCH BAKED", TRACK_NAME[trk]);
+        } else
+            say("NO STEPS", TRACK_NAME[trk]);
+        break;
+    }
     case A_GDN_PLANT:
     case A_GDN_PLANT_STATIC: {
         static uint32_t g_roll = 1u;
@@ -5554,12 +5740,32 @@ static void leds(void)
             for (i = 0; i < NSEQT; i++)
                 if ((seq.wv_live | seq.wv_rec) >> i & 1u)
                     k |= 1u << WHITE_K[i];
-        if (ui.page == P_THROWS || sel_trk() == AUX_PUNCH) {   /* the throws in effect */
-            for (i = 0; i < 24; i++) {
-                int fx = punch_of_key((int)i);
-                if (fx >= 0 && (fx < PX_MEL ? (eng_punch_drum >> fx & 1u) : (eng_punch_mel >> (fx - PX_MEL) & 1u)))
-                    k |= 1u << i;
+        if (ui.page == P_THROWS || sel_trk() == AUX_PUNCH) {   /* throws or Glitch Lab keys in effect */
+            if (pats.glitch.mode == GLM_LAB) {
+                uint32_t gact = seq_glitch_active(&seq);
+                for (i = 0; i < 27; i++) {
+                    int gb = glitch_bit_of_key((int)i);
+                    if (gb >= 0) {
+                        if (gact >> gb & 1u)
+                            k |= 1u << i;
+                        else if (gb < 12)
+                            dim |= 1u << i;          /* dim glow on Time Glitch octave */
+                    }
+                }
+            } else {
+                for (i = 0; i < 24; i++) {
+                    int fx = punch_of_key((int)i);
+                    if (fx >= 0 && (fx < PX_MEL ? (eng_punch_drum >> fx & 1u) : (eng_punch_mel >> (fx - PX_MEL) & 1u)))
+                        k |= 1u << i;
+                }
             }
+        }
+        if ((ui.page == P_CHORD || ui.page == P_CHORD2) && pats.chord.on != CS_OFF) {
+            for (i = 0; i < 7; i++)
+                dim |= 1u << WHITE_K[i];             /* Left chord zone */
+            if (seq.cs.lh_deg < 7)
+                mid |= 1u << WHITE_K[seq.cs.lh_deg];
+            k |= seq.cs.keys_down;
         }
     }
     soundplant_lights(b, k, proj.lights == 1, (dim | mid) & ~k, rec);

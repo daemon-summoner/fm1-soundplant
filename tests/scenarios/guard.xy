@@ -3,7 +3,7 @@
 # voices on sustained load and gives them back two a second
 wait 300
 load 40
-preset 3 warm_pad flora
+preset 3 velvet_pad flora
 param 3 e4 7
 knob 3 vmode poly
 play 3 G3 on

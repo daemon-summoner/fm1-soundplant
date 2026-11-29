@@ -44,6 +44,8 @@ uint8_t proj_demo = 0xFF;
 #define STREAM_HDR 16u                  /* in the first object: format, raw length, raw CRC, packed length */
 #define STREAM_CAP ((uint32_t)NSTREAM * (PLAT_STORE_MAX - 4u) - (STREAM_HDR - 4u))
 #define RAW_LEN sizeof(patterns_t)
+/* format 37: without pats.chord & pats.glitch (appended at the end: defaults on older projects) */
+#define RAW_LEN37 ((uint32_t)offsetof(patterns_t, chord))
 /* format 36 (and 32..36): without pats.gen (appended at the end: defaults on older projects) */
 #define RAW_LEN36 ((uint32_t)offsetof(patterns_t, gen))
 /* formats 18..31: the store without the MOD track (pats.mod, pats.scene_mod, last: an empty MOD track then) */
@@ -66,9 +68,10 @@ static uint8_t migrated = 0xFF;                   /* the slot loaded from an old
 #define FORMAT_OK(f) ((f) >= 10u && (f) <= PROJ_FORMAT)   /* the formats a slot loads (migrate_old, before 13 glfo_defaults) */
 typedef char raw_fits[(RAW_LEN < 0x100000u) ? 1 : -1];
 typedef char mod_last[(RAW_LEN31 + sizeof pats.mod + sizeof pats.scene_mod == RAW_LEN36 &&
-                       RAW_LEN36 + sizeof pats.gen == RAW_LEN &&
+                       RAW_LEN36 + sizeof pats.gen == RAW_LEN37 &&
+                       RAW_LEN37 + sizeof pats.chord + sizeof pats.glitch == RAW_LEN &&
                        offsetof(patterns_t, hit) + sizeof pats.hit == RAW_LEN31) ? 1 : -1];   /* (the MOD track after the
-                                                   * hits, gen after MOD: older stores are prefixes) */
+                                                   * hits, gen after MOD, chord/glitch after gen: older stores are prefixes) */
 /* the settings object (format 15 on): the settings before the tracks as they are (SET_HDR), the packed tracks' length,
  * then the tracks packed (lz.c: a synth track's kit keys and an aux track's sound are mostly defaults). Formats 10..14
  * stored them raw, each track's par[] TP_DRUMX0 long (the keys' knobs 5..8 came in 15): SET_OLD bytes in all */
@@ -471,7 +474,7 @@ int project_master_def(int m) { return m >= 0 && m < NMS ? MS_DEF[m] : 0; }
 void project_defaults(void)
 {
     static const uint8_t ORDER[NTRK] = {EG_DRUMLINE, EG_FLORA, EG_FLORA, EG_FLORA, EG_FLORA, EG_FLORA, EG_FLORA, EG_FLORA};
-    static const char *const DEF_PRESET[NTRK] = {0, "sub", "wurli", "glass wt", "tape keys", "acid 303", "marimba", "supersaw"};
+    static const char *const DEF_PRESET[NTRK] = {0, "sub", "glass keys", "velvet keys", "rave stab", "acid 303", "cyber bell", "rage saw"};
     int t, k;
     uint8_t *z = (uint8_t *)&proj, keep = proj.magic == PROJ_MAGIC;
     proj_demo = 0xFF;
@@ -903,12 +906,18 @@ static void migrate_old(int fmt)
 /* the raw store just unpacked (len bytes: its length says its format) made this format's */
 static void stream_fixup(uint32_t len)
 {
-    if (len != RAW_LEN)                           /* (an older store: no generative suite state) */
+    if (len != RAW_LEN) {                         /* (an older store: no Chord Studio / Glitch Lab state) */
+        chord_cfg_init(&pats.chord);
+        glitch_cfg_init(&pats.glitch);
+    }
+    if (len != RAW_LEN && len != RAW_LEN37)       /* (an older store: no generative suite state) */
         gen_store_init(&pats.gen);
-    if (len != RAW_LEN && len != RAW_LEN36)       /* (an older store: no MOD track) */
+    if (len != RAW_LEN && len != RAW_LEN37 && len != RAW_LEN36)   /* (an older store: no MOD track) */
         modpats_init(&pats);
-    if (len != RAW_LEN && len != RAW_LEN36 && len != RAW_LEN31)   /* (an older one: no hit settings) */
+    if (len != RAW_LEN && len != RAW_LEN37 && len != RAW_LEN36 && len != RAW_LEN31)   /* (an older one: no hit settings) */
         memset(pats.hit, 0, sizeof pats.hit);
+    if (len == RAW_LEN37 && load_format > 37u)
+        load_format = 37u;
     if (len == RAW_LEN36 && load_format > 36u)
         load_format = 36u;
     if (len == RAW_LEN31 && load_format > 31u)
@@ -929,7 +938,7 @@ static int load_stream(int n, uint32_t prev)
     uint32_t crc = get32(io_buf + 8), plen = get32(io_buf + 12), len = get32(io_buf + 4);
     st_in_t s = {0, n, STREAM_HDR, plen, prev};
     lz_src_t src = {st_get, &s};
-    if (n < (int)STREAM_HDR || (len != RAW_LEN && len != RAW_LEN36 && len != RAW_LEN31 && len != RAW_LEN17 && len != RAW_LEN10 && len != RAW_LEN11) ||
+    if (n < (int)STREAM_HDR || (len != RAW_LEN && len != RAW_LEN37 && len != RAW_LEN36 && len != RAW_LEN31 && len != RAW_LEN17 && len != RAW_LEN10 && len != RAW_LEN11) ||
         plen > STREAM_CAP)
         return -1;                                /* (its own length says its format: settings saved alone, as
                                                    * this format's, before a power cut beside format 10's patterns) */
@@ -1899,6 +1908,7 @@ void project_apply(void)
         engine_set_all(t);
     for (k = 0; k < NMS; k++)
         engine_master(k, proj.master[k]);
+    engine_master_bus(pats.glitch.bus_flavor, pats.glitch.bus_ab);
     proj.rsv[3] &= (uint8_t)~(3u << 3);                   /* (LACE MODES's bits, an evening's experiment) */
     seq.bpm = (float)proj.tempo_x10 * 0.1f;               /* at once (a save right after reads it back) */
     engine_tempo(proj.tempo_x10);

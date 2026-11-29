@@ -1894,16 +1894,31 @@ static int song_cmd(const char *cmd)
         }
     } else if (!strcmp(cmd, "songloop"))
         pats.song.loop = (uint8_t)(atoi(w[1]) != 0);
-    else if (!strcmp(cmd, "mst")) {                 /* mst NAME VALUE (MN: the knobs, then pumpby, release, accent,
-                                                     * level: the out page's list) */
-        for (k = 0; k < NMS && !ieq(w[1], MN[k]); k++)
-            ;
-        if (k == NMS || n < 3)
-            host_die("no master knob", w[1]);
-        proj.master[k] = (uint8_t)mst_value(k, w[2]);
-        engine_master(k, proj.master[k]);
-        mst_override();
-        run_ms(1);
+    else if (!strcmp(cmd, "mst")) {                 /* mst NAME VALUE (MN: the knobs, plus bus/ab for Boutique Master Bus) */
+        if (n >= 3 && ieq(w[1], "bus")) {
+            int f = ieq(w[2], "clean") ? MB_CLEAN : ieq(w[2], "boutique") ? MB_BOUTIQUE :
+                    ieq(w[2], "glue") ? MB_GLUE : ieq(w[2], "punch") ? MB_PUNCH :
+                    ieq(w[2], "tape") ? MB_TAPE : atoi(w[2]);
+            pats.glitch.bus_flavor = (uint8_t)(f < 0 ? 0 : f >= NMBUS ? NMBUS - 1 : f);
+            pats.glitch.bus_ab = 1;
+            engine_master_bus(pats.glitch.bus_flavor, pats.glitch.bus_ab);
+            run_ms(1);
+        } else if (n >= 3 && ieq(w[1], "ab")) {
+            int ab = ieq(w[2], "a") || ieq(w[2], "bypass") || ieq(w[2], "off") ? 0 :
+                     ieq(w[2], "b") || ieq(w[2], "active") || ieq(w[2], "on") ? 1 : (atoi(w[2]) != 0);
+            pats.glitch.bus_ab = (uint8_t)ab;
+            engine_master_bus(pats.glitch.bus_flavor, pats.glitch.bus_ab);
+            run_ms(1);
+        } else {
+            for (k = 0; k < NMS && !ieq(w[1], MN[k]); k++)
+                ;
+            if (k == NMS || n < 3)
+                host_die("no master knob", w[1]);
+            proj.master[k] = (uint8_t)mst_value(k, w[2]);
+            engine_master(k, proj.master[k]);
+            mst_override();
+            run_ms(1);
+        }
     } else if (!strcmp(cmd, "groove")) {
         for (k = 0; k < NGROOVE && !ieq(w[1], GR_NAME[k]); k++)
             ;
@@ -2286,6 +2301,51 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     } else if (!strcmp(cmd, "brainkey")) {          /* brainkey NOTE on|off */
         engine_brain_key(atoi(a), !strcmp(b, "on"));
         run_ms(1);
+    } else if (!strcmp(cmd, "chordstudio")) {       /* chordstudio FIELD VALUE: configure Chord Studio / Split Keyboard */
+        chord_cfg_t *cc = &pats.chord;
+        int v = atoi(b);
+        if (!strcmp(a, "on")) cc->on = (uint8_t)(v % NCS_MODE);
+        else if (!strcmp(a, "bank")) cc->bank = (uint8_t)(v % NCBANK);
+        else if (!strcmp(a, "complex")) cc->complex = (uint8_t)(v % NCCOMPLEX);
+        else if (!strcmp(a, "perform")) cc->perform = (uint8_t)(v % NCPERFORM);
+        else if (!strcmp(a, "vlead")) cc->vlead = (uint8_t)(v != 0);
+        else if (!strcmp(a, "nbr")) cc->l_nbr = (uint8_t)(v % NCNBR);
+        else if (!strcmp(a, "chtrk")) cc->ch_trk = (uint8_t)((v - 1) & 7);
+        else if (!strcmp(a, "meltrk")) cc->mel_trk = (uint8_t)((v - 1) & 7);
+        else if (!strcmp(a, "brain")) cc->brain_lock = (uint8_t)(v != 0);
+        else if (!strcmp(a, "gravity")) cc->gravity = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v);
+        else if (!strcmp(a, "arp")) cc->r_arp_spd = (uint8_t)(v & 3);
+        else if (!strcmp(a, "pat")) cc->r_arp_pat = (uint8_t)(v % 6);
+        else if (!strcmp(a, "latch")) cc->latch = (uint8_t)(v != 0);
+        else if (!strcmp(a, "oct")) cc->oct = (uint8_t)(v < 0 ? 0 : v > 4 ? 4 : v);
+        else if (!strcmp(a, "rhythm")) cc->prog_rhythm = (uint8_t)(v % NCRHYTHM);
+        else if (!strcmp(a, "ctype")) cc->prog_type = (uint8_t)(v % NCTYPE);
+        else if (!strcmp(a, "bars")) cc->prog_bars = (uint8_t)(v == 2 ? 0 : v == 4 ? 1 : v == 8 ? 2 : (v % 3));
+        else if (!strcmp(a, "spice")) cc->prog_spice = (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v);
+        else if (!strcmp(a, "seed")) cc->prog_seed = (uint8_t)(v & 127);
+    } else if (!strcmp(cmd, "chordprog")) {         /* chordprog [TRK] [PAT] [MODE: 0=gen 1=retime 2=mutate] */
+        int trk = a && a[0] ? atoi(a) - 1 : -1;
+        int pat = b && b[0] ? atoi(b) - 1 : -1;
+        int md = c && c[0] ? atoi(c) : 0;
+        seq_chord_gen_prog(&seq, trk, pat, md);
+    } else if (!strcmp(cmd, "chordkey")) {          /* chordkey KEY on|off [vel] */
+        int k = (a[0] >= '0' && a[0] <= '9') ? atoi(a) : key_of(a);
+        engine_chord_key(k, !strcmp(b, "on"), c && c[0] ? atoi(c) : 112);
+        run_ms(1);
+    } else if (!strcmp(cmd, "glitch")) {            /* glitch FIELD VALUE: configure Glitch Lab */
+        glitch_cfg_t *gc = &pats.glitch;
+        int v = atoi(b);
+        if (!strcmp(a, "mode")) gc->mode = (uint8_t)(v % NGLM);
+        else if (!strcmp(a, "target")) gc->target = (uint8_t)(v % NGLT);
+        else if (!strcmp(a, "intensity")) gc->intensity = (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v);
+        else if (!strcmp(a, "gate")) gc->gate_pat = (uint8_t)(v & 7);
+        else if (!strcmp(a, "stair")) gc->stair_mode = (uint8_t)(v % 3);
+        else if (!strcmp(a, "latch")) gc->latch = (uint8_t)(v != 0);
+    } else if (!strcmp(cmd, "glitchkey")) {         /* glitchkey BIT on|off */
+        engine_glitch_key(atoi(a), !strcmp(b, "on"));
+        run_ms(1);
+    } else if (!strcmp(cmd, "glitchbake")) {        /* glitchbake TRK PAT BAR HEXMASK */
+        seq_glitch_bake(&seq, (atoi(a) - 1) & 7, (atoi(b) - 1) & (NPATT - 1), atoi(c) & 3, (uint32_t)strtoul(d, 0, 0));
     } else if (!strcmp(cmd, "bpm"))
         set_tempo_x10((int)(atof(a) * 10.0 + 0.5));     /* the project's tempo (saved with it), as SELECT turns it */
     else if (!strcmp(cmd, "projnew"))              /* as Setup's NEW PROJECT */

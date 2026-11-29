@@ -1,0 +1,465 @@
+# SoundPlant demo: ambient, 118 BPM. Dark cinematic atmospheric electronica in Bb minor.
+bpm 118
+knob 9 e1 0
+knob 9 e2 10
+knob 9 e3 1
+
+# ---- sounds & Boutique v2 master bus
+knob 1 d1.model 20
+knob 1 d1.k1 33
+knob 1 d1.k2 58
+knob 1 d1.k3 46
+knob 1 d1.k4 18
+knob 1 d1.k5 6
+knob 1 d1.k6 15
+knob 1 d1.k7 118
+knob 1 d1.k8 33
+knob 1 d1.volume 76
+knob 1 d1.pan 64
+knob 1 d1.mode 0
+knob 1 d1.decay 127
+knob 1 d2.model 19
+knob 1 d2.k1 42
+knob 1 d2.k2 42
+knob 1 d2.k3 112
+knob 1 d2.k4 126
+knob 1 d2.k5 3
+knob 1 d2.k6 86
+knob 1 d2.k7 52
+knob 1 d2.k8 64
+knob 1 d2.volume 99
+knob 1 d2.pan 64
+knob 1 d2.mode 0
+knob 1 d2.decay 127
+knob 1 d3.model 19
+knob 1 d3.k1 48
+knob 1 d3.k2 0
+knob 1 d3.k3 127
+knob 1 d3.k4 127
+knob 1 d3.k5 3
+knob 1 d3.k6 64
+knob 1 d3.k7 96
+knob 1 d3.k8 24
+knob 1 d3.volume 96
+knob 1 d3.pan 56
+knob 1 d3.mode 3
+knob 1 d3.decay 127
+knob 1 d4.model 19
+knob 1 d4.k1 46
+knob 1 d4.k2 52
+knob 1 d4.k3 124
+knob 1 d4.k4 127
+knob 1 d4.k5 3
+knob 1 d4.k6 60
+knob 1 d4.k7 92
+knob 1 d4.k8 32
+knob 1 d4.volume 74
+knob 1 d4.pan 72
+knob 1 d4.mode 3
+knob 1 d4.decay 127
+knob 1 d5.model 20
+knob 1 d5.k1 44
+knob 1 d5.k2 43
+knob 1 d5.k3 81
+knob 1 d5.k4 66
+knob 1 d5.k5 2
+knob 1 d5.k6 58
+knob 1 d5.k7 85
+knob 1 d5.k8 61
+knob 1 d5.volume 79
+knob 1 d5.pan 64
+knob 1 d5.mode 0
+knob 1 d5.decay 127
+knob 1 d6.model 19
+knob 1 d6.k1 44
+knob 1 d6.k2 60
+knob 1 d6.k3 44
+knob 1 d6.k4 62
+knob 1 d6.k5 1
+knob 1 d6.k6 106
+knob 1 d6.k7 24
+knob 1 d6.k8 56
+knob 1 d6.volume 84
+knob 1 d6.pan 50
+knob 1 d6.mode 0
+knob 1 d6.decay 127
+knob 1 d7.model 19
+knob 1 d7.k1 52
+knob 1 d7.k2 52
+knob 1 d7.k3 48
+knob 1 d7.k4 66
+knob 1 d7.k5 1
+knob 1 d7.k6 106
+knob 1 d7.k7 24
+knob 1 d7.k8 56
+knob 1 d7.volume 86
+knob 1 d7.pan 78
+knob 1 d7.mode 0
+knob 1 d7.decay 127
+knob 1 d8.model 20
+knob 1 d8.k1 39
+knob 1 d8.k2 25
+knob 1 d8.k3 109
+knob 1 d8.k4 107
+knob 1 d8.k5 3
+knob 1 d8.k6 51
+knob 1 d8.k7 75
+knob 1 d8.k8 97
+knob 1 d8.volume 74
+knob 1 d8.pan 80
+knob 1 d8.mode 0
+knob 1 d8.decay 127
+knob 1 d9.model 19
+knob 1 d9.k1 47
+knob 1 d9.k2 25
+knob 1 d9.k3 127
+knob 1 d9.k4 127
+knob 1 d9.k5 3
+knob 1 d9.k6 64
+knob 1 d9.k7 124
+knob 1 d9.k8 84
+knob 1 d9.volume 66
+knob 1 d9.pan 44
+knob 1 d9.mode 0
+knob 1 d9.decay 127
+knob 1 d10.model 19
+knob 1 d10.k1 58
+knob 1 d10.k2 58
+knob 1 d10.k3 84
+knob 1 d10.k4 92
+knob 1 d10.k5 2
+knob 1 d10.k6 58
+knob 1 d10.k7 34
+knob 1 d10.k8 56
+knob 1 d10.volume 76
+knob 1 d10.pan 40
+knob 1 d10.mode 0
+knob 1 d10.decay 127
+knob 1 d11.model 19
+knob 1 d11.k1 54
+knob 1 d11.k2 40
+knob 1 d11.k3 72
+knob 1 d11.k4 96
+knob 1 d11.k5 0
+knob 1 d11.k6 40
+knob 1 d11.k7 48
+knob 1 d11.k8 88
+knob 1 d11.volume 79
+knob 1 d11.pan 84
+knob 1 d11.mode 0
+knob 1 d11.decay 127
+knob 1 d2.send2 22
+knob 1 d5.send2 32
+knob 1 level 96
+preset 2 moog_punch flora
+param 2 oct 2
+knob 2 brain 2
+knob 2 pan 64
+knob 2 send1 0
+knob 2 send2 0
+knob 2 level 100
+knob 2 cut 52
+preset 3 hard_sync flora
+param 3 oct 2
+knob 3 brain 2
+knob 3 pan 64
+knob 3 send1 28
+knob 3 send2 30
+knob 3 level 74
+knob 3 vmode legato
+knob 3 cut 80
+preset 4 velvet_pad flora
+param 4 oct 2
+knob 4 brain 2
+knob 4 pan 48
+knob 4 send1 24
+knob 4 send2 74
+knob 4 level 66
+knob 4 cut 52
+preset 5 wt_shred flora
+param 5 oct 2
+knob 5 brain 2
+knob 5 pan 78
+knob 5 send1 30
+knob 5 send2 32
+knob 5 level 72
+knob 5 vmode legato
+knob 5 cut 82
+preset 6 shimmer_bed flora
+param 6 oct 2
+knob 6 brain 2
+knob 6 pan 64
+knob 6 send1 32
+knob 6 send2 78
+knob 6 level 64
+knob 6 cut 74
+preset 7 noir_ep flora
+param 7 oct 2
+knob 7 brain 2
+knob 7 pan 54
+knob 7 send1 24
+knob 7 send2 44
+knob 7 level 78
+preset 8 ring_cyber flora
+param 8 oct 2
+knob 8 brain 2
+knob 8 pan 88
+knob 8 send1 40
+knob 8 send2 52
+knob 8 level 72
+knob 11 engine delay
+knob 11 e1 112
+knob 11 e3 52
+knob 11 e4 56
+knob 12 engine hall
+knob 12 e2 92
+knob 12 e3 42
+mst lo 64
+mst mid 64
+mst hi 64
+mst comp 0
+mst pump 22
+mst pumpby kick
+mst release 60
+mst level 114
+mst bus boutique
+mst ab b
+groove swing
+chordstudio on 0
+chordstudio bank 11
+chordstudio complex 2
+chordstudio perform 4
+chordstudio nbr 0
+chordstudio chtrk 4
+chordstudio meltrk 3
+glitch mode 1
+glitch target 1
+glitch gate 2
+glitch stair 0
+glitch intensity 84
+
+# ---- patterns
+pat 1 1 64 1 50
+hits 1 1 3 X..X.X..X.XX..X.X..X.X..X.XX..X.X..X.X..X.XX..X.X..X.X..X.XX.XXX
+hits 1 1 8 ....X.....X.........X.....X.........X.....X.........X.....X.....
+hits 1 1 9 ......X.......X.......X.......X.......X.......X.......X.......X.
+trick 1 1 15 multiply 3 3
+trick 1 1 31 multiply 3 3
+trick 1 1 47 multiply 3 3
+trick 1 1 63 multiply 3 3
+pat 1 2 64 1 50
+hits 1 2 1 X.........X.....X.......X.......X.........X.....X.....X...X.....
+hits 1 2 2 ........X...............X...............X...............X.......
+hits 1 2 5 ........X....X..........X....X..........X....X..........X...X.X.
+hits 1 2 3 X.X..XX.X.X.XX..X.X..XX.X.X.XX..X.X..XX.X.X.XX..X.X..XX.X.X.XX..
+hits 1 2 10 ..............X...............X...............X...............X.
+trick 1 2 14 flam 2 5
+trick 1 2 46 flam 2 5
+trick 1 2 61 multiply 3 3
+pat 1 3 64 1 50
+hits 1 3 1 X...X...X...X...X...X...X...X...X...X...X...X...X...X...X...X...
+hits 1 3 2 ....X.......X.......X.......X.......X.......X.......X.......X.X.
+hits 1 3 3 X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.X.
+hits 1 3 4 ..X...X...X...X...X...X...X...X...X...X...X...X...X...X...X...X.
+trick 1 3 63 multiply 2 2
+pat 2 1 64 1 80
+notes 2 1 1 12 124 34
+notes 2 1 17 12 124 30
+notes 2 1 33 12 124 27
+notes 2 1 49 12 124 29
+pat 2 2 64 1 60
+notes 2 2 1 2 126 34
+notes 2 2 3 2 118 34
+notes 2 2 5 2 120 46
+notes 2 2 7 2 122 34
+notes 2 2 9 2 126 34
+notes 2 2 11 2 118 34
+notes 2 2 13 2 120 41
+notes 2 2 15 2 122 34
+notes 2 2 17 2 126 30
+notes 2 2 19 2 118 30
+notes 2 2 21 2 120 42
+notes 2 2 23 2 122 30
+notes 2 2 25 2 126 30
+notes 2 2 27 2 118 30
+notes 2 2 29 2 120 37
+notes 2 2 31 2 122 30
+notes 2 2 33 2 126 27
+notes 2 2 35 2 118 27
+notes 2 2 37 2 120 39
+notes 2 2 39 2 122 27
+notes 2 2 41 2 126 27
+notes 2 2 43 2 118 27
+notes 2 2 45 2 120 34
+notes 2 2 47 2 122 27
+notes 2 2 49 2 126 29
+notes 2 2 51 2 118 29
+notes 2 2 53 2 120 41
+notes 2 2 55 2 122 29
+notes 2 2 57 2 126 29
+notes 2 2 59 2 118 29
+notes 2 2 61 2 120 36
+notes 2 2 63 2 122 29
+pat 3 1 64 1 70
+notes 3 1 1 6 102 77
+trick 3 1 1 bend 6
+notes 3 1 9 4 96 73
+notes 3 1 13 4 98 72
+notes 3 1 17 6 102 73
+notes 3 1 25 4 96 70
+notes 3 1 29 4 100 77
+notes 3 1 33 6 104 78
+trick 3 1 33 bend 4
+notes 3 1 41 4 98 77
+notes 3 1 45 4 100 75
+notes 3 1 49 8 106 72
+notes 3 1 57 6 102 77
+trick 3 1 57 bend 3
+pat 3 2 64 1 65
+notes 3 2 1 4 104 82
+trick 3 2 1 bend 6
+notes 3 2 7 4 98 80
+notes 3 2 13 4 102 77
+notes 3 2 17 6 104 78
+notes 3 2 25 4 98 77
+notes 3 2 29 4 102 73
+notes 3 2 33 6 106 75
+trick 3 2 33 bend 4
+notes 3 2 41 4 100 78
+notes 3 2 45 4 104 82
+notes 3 2 49 6 108 81
+trick 3 2 49 bend 1
+notes 3 2 57 6 106 77
+trick 3 2 57 bend 7
+pat 4 1 64 1 95
+notes 4 1 1 14 88 58 65
+notes 4 1 17 14 88 54 61
+notes 4 1 33 14 88 51 58
+notes 4 1 49 14 88 53 60
+pat 6 1 64 1 95
+notes 6 1 1 14 86 65 70
+notes 6 1 17 14 86 61 68
+notes 6 1 33 14 86 58 65
+notes 6 1 49 14 86 60 69
+pat 5 1 64 1 60
+notes 5 1 5 4 98 70
+trick 5 1 5 bend 6
+notes 5 1 11 3 94 73
+notes 5 1 15 2 98 77
+notes 5 1 21 4 98 73
+notes 5 1 27 4 94 70
+notes 5 1 37 4 100 75
+trick 5 1 37 bend 4
+notes 5 1 43 4 96 78
+notes 5 1 53 6 102 72
+trick 5 1 53 bend 5
+notes 5 1 61 4 98 75
+pat 7 1 64 1 70
+notes 7 1 1 3.5 98 58
+notes 7 1 5 3.5 98 61
+notes 7 1 9 3.5 98 65
+notes 7 1 13 3.5 98 72
+notes 7 1 17 3.5 98 54
+notes 7 1 21 3.5 98 58
+notes 7 1 25 3.5 98 61
+notes 7 1 29 3.5 98 68
+notes 7 1 33 3.5 98 51
+notes 7 1 37 3.5 98 54
+notes 7 1 41 3.5 98 58
+notes 7 1 45 3.5 98 65
+notes 7 1 49 3.5 98 53
+notes 7 1 53 3.5 98 57
+notes 7 1 57 3.5 98 60
+notes 7 1 61 3.5 98 63
+pat 7 2 64 1 60
+notes 7 2 1 1.8 100 58
+notes 7 2 3 1.8 82 61
+notes 7 2 5 1.8 100 65
+notes 7 2 7 1.8 82 70
+notes 7 2 9 1.8 100 65
+notes 7 2 11 1.8 82 61
+notes 7 2 13 1.8 100 70
+notes 7 2 15 1.8 82 65
+notes 7 2 17 1.8 100 54
+notes 7 2 19 1.8 82 58
+notes 7 2 21 1.8 100 61
+notes 7 2 23 1.8 82 66
+notes 7 2 25 1.8 100 61
+notes 7 2 27 1.8 82 58
+notes 7 2 29 1.8 100 66
+notes 7 2 31 1.8 82 61
+notes 7 2 33 1.8 100 51
+notes 7 2 35 1.8 82 54
+notes 7 2 37 1.8 100 58
+notes 7 2 39 1.8 82 63
+notes 7 2 41 1.8 100 58
+notes 7 2 43 1.8 82 54
+notes 7 2 45 1.8 100 63
+notes 7 2 47 1.8 82 58
+notes 7 2 49 1.8 100 53
+notes 7 2 51 1.8 82 57
+notes 7 2 53 1.8 100 60
+notes 7 2 55 1.8 82 65
+notes 7 2 57 1.8 100 60
+notes 7 2 59 1.8 82 57
+notes 7 2 61 1.8 100 65
+notes 7 2 63 1.8 82 60
+pat 8 1 64 1 55
+notes 8 1 7 3 88 82
+trick 8 1 7 bend 6
+notes 8 1 13 4 92 77
+trick 8 1 13 bend 1
+notes 8 1 29 4 94 73
+trick 8 1 29 bend 7
+notes 8 1 45 4 96 82
+trick 8 1 45 bend 4
+notes 8 1 61 4 98 81
+trick 8 1 61 bend 7
+pat 10 2 64 1 50
+notes 10 2 57 8 100 38 48
+pat 10 3 64 1 50
+notes 10 3 57 4 100 37 49
+notes 10 3 61 4 100 34 47
+
+# ---- scenes & song
+# intro: wide velvet pad + shimmer cloud
+scenedef 1 1 1 1 1 1 1 1 1 1 1
+scenemute 1 xxx.x.xx..
+# pulse: IDM micro-ratchets + Moog sub + Noir EP + weird ring pings
+scenedef 2 1 1 1 1 1 1 1 1 1 1
+scenemute 2 ..x.x.....
+# CHAPTER 1A: lush Hard Sync Hook 1 over half-time IDM + Reverse sweep
+scenedef 3 2 1 1 1 1 1 1 1 1 2
+scenemute 3 ....x.....
+# CHAPTER 1B: WT Shred counter-hook + 8th Noir EP switch-up!
+scenedef 4 2 1 1 1 1 1 2 1 1 1
+scenemute 4 ..x..x....
+# INTERLUDE: floating shimmer + Noir EP breather
+scenedef 5 1 1 1 1 1 1 1 1 1 1
+scenemute 5 xxx.x..x..
+# CLIMAX A: driving 4-on-floor + 8th Moog + Hard Sync Hook 1 + Tape Stop!
+scenedef 6 3 2 1 1 1 1 2 1 1 3
+scenemute 6 ....x.....
+# CLIMAX B: soaring Hard Sync Hook 2 + full cinematic wall!
+scenedef 7 3 2 2 1 1 1 2 1 1 3
+scenemute 7 ....x.....
+# EPILOGUE: half-time IDM + WT Shred dissolve
+scenedef 8 2 1 1 1 1 1 1 1 1 2
+scenemute 8 ..x..x....
+# outro: velvet pad + shimmer dissolve
+scenedef 9 1 1 1 1 1 1 1 1 1 1
+scenemute 9 xxx.x.xx..
+song 1:8 2:8 3:8 4:8 5:8 6:8 7:12 8:8 9:12
+songloop 0
+expect lanes <65
+
+# ---- play the song (HOME, SELECT to the Song page, PLAY)
+tap HOME
+turn SELECT 1
+stats reset
+wav soundplant_demo_ambient.wav
+tap PLAY
+bars 80
+wait 3000
+wavstop
+stats

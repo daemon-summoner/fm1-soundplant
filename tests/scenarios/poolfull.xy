@@ -77,7 +77,7 @@ param 1 ctype 18
 param 1 cmix 100
 wait 100
 expect room1.1 1
-preset 3 deep_stab
+preset 3 dub_stab
 wait 100
 expect par3.itype 16
 expect room3.2 0

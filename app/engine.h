@@ -73,7 +73,11 @@ void engine_key(int trk, int note, int on, int vel);     /* a key through the se
 void engine_keys_off(int trk);
 void engine_punch(int fx, int on, int target_trk);
 void engine_brain_key(int note, int on);
+void engine_chord_key(int key, int on, int vel);
+void engine_chord_all_off(void);
+void engine_glitch_key(int gbit, int on);
 void engine_master(int p, int val);
+void engine_master_bus(int flavor, int ab);              /* fx.h MB_* boutique master bus + A/B bypass */
 int engine_fx_room(int slot);                            /* the send's memory holds its effect (fx.h fx_room) */
 int engine_master_room(void);                            /* the master's slot's memory holds its effect (fx.h) */
 int32_t engine_delay_len(int trk, int q);              /* a delay's line a side in that slot (0 none) */

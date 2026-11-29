@@ -50,6 +50,11 @@
 #define TAG_FILL 0x400u               /* punch fills: TAG_FILL | note */
 #define TAG_STEP (1u << 16)            /* steps: TAG_STEP | step * 16 + note index + ratchet * 1024 */
 #define FILL_VEL 100
+static void gl_capture_note(seq_t *s, int t, int note, int vel);
+static void gl_capture_drum(seq_t *s, int t, int sound, int vel);
+static int gl_overrides_trk(const seq_t *s, int t);
+static int gl_hits_trk(const seq_t *s, int t);
+static void gl_update(seq_t *s, uint32_t k, const seq_sink_t *o);
 #define RAMP_MAX 8                    /* lock lanes ramping at once, per track */
 #define ECHO_DECAY 179                /* the echo loop's velocity each pass, Q8 (x 0.7) */
 
@@ -443,6 +448,9 @@ static void fire_off(seq_t *s, int t, seq_off_t *e, const seq_sink_t *o)
     case OFF_PUNCH:
         s->punch_seq &= ~(1u << e->tag);
         break;
+    case OFF_GLITCH:
+        s->gl.seq_mask &= ~(1u << e->tag);
+        break;
     case OFF_DRUM:
         if (o->drum_off)
             o->drum_off(o->ctx, t, (int)e->note - 1);
@@ -750,6 +758,7 @@ static void midi_flush(seq_t *s, const seq_sink_t *o)
 static void emit_note(seq_t *s, int t, int note, int vel, int glide_ms, uint32_t tag, uint32_t len_q8,
                       const seq_sink_t *o)
 {
+    gl_capture_note(s, t, note, vel);
     if (o->note_on)
         o->note_on(o->ctx, t, note, vel, glide_ms, tag);
     midi_on(s, t, note, vel, o);
@@ -1636,6 +1645,7 @@ static void emit_drum(seq_t *s, int t, int sound, int vel, int semi, uint32_t ta
     }
     if (o->drum)
         o->drum(o->ctx, t, sound, vel, semi + (fx_on(s, t, PX_OCTAVE) ? 12 : 0), fx_on(s, t, PX_CHOP), fx_on(s, t, PX_RING));
+    gl_capture_drum(s, t, sound, vel);
     midi_on(s, t, GM_DRUM[sound], vel, o);   /* the MIDI note: off with the hit's (fire_off), or with its key */
     if (!len_q8 && tag != TAG_KEY)
         midi_off(s, t, GM_DRUM[sound], o);
@@ -1830,10 +1840,16 @@ static void fire_aux(seq_t *s, int t, const step_t *st, int p, uint32_t L, const
         return;
     }
     for (i = 0; i < SN; i++) {
-        int v = (int)st->note[i] - 1;
+        int raw = (int)st->note[i];
+        int v = raw - 1;
         if (v < 0)
             continue;
-        if (t == AUX_PUNCH && PX_VALID(v)) {
+        if (t == AUX_PUNCH && raw >= (int)GLITCH_NOTE_BASE && raw < (int)GLITCH_NOTE_BASE + 24) {
+            uint32_t gb = (uint32_t)(raw - (int)GLITCH_NOTE_BASE);
+            s->gl.seq_mask |= 1u << gb;
+            add_off(s, t, gb, OFF_GLITCH, 0, len_q8, o);
+            gl_update(s, 0, o);
+        } else if (t == AUX_PUNCH && PX_VALID(v)) {
             s->punch_seq |= 1u << v;
             add_off(s, t, (uint32_t)v, OFF_PUNCH, 0, len_q8, o);
         }
@@ -2973,6 +2989,8 @@ static void fire_step(seq_t *s, int t, const seq_sink_t *o)
     tr->ratchets = 1;
     tr->flam_gap = 0;
     tr->sub_to_next = NEVER;
+    if (t < NTRK && gl_overrides_trk(s, t))
+        goto next;
     if (t < NTRK && s->P->gen.trk[t].mode != GEN_OFF) {
         SQ_T(qc);
         gen_fire_step(s, t, p, L, o);
@@ -4046,8 +4064,12 @@ static void punch_in(seq_t *s, int fx, int on, int tgt)
     }
 }
 
+static void dec(uint32_t *v, uint32_t dq);
+#include "chord_studio.inc"
+#include "glitch_lab.inc"
+
 /* the main loop's keys, played here */
-enum { KQ_KEY, KQ_ALLOFF, KQ_BRAIN, KQ_PUNCH, KQ_MIDI, KQ_FLUSH };
+enum { KQ_KEY, KQ_ALLOFF, KQ_BRAIN, KQ_PUNCH, KQ_MIDI, KQ_FLUSH, KQ_CHORD, KQ_CHORD_OFF, KQ_GLITCH };
 static void key_queue(seq_t *s, int kind, int trk, int note, int on, int vel)
 {
     uint8_t w = s->kq_w, n = (uint8_t)((w + 1) & 31);
@@ -4077,6 +4099,9 @@ static void keys_play(seq_t *s, const seq_sink_t *o)
         case KQ_BRAIN: brain_key_in(s, note, on, o); break;
         case KQ_PUNCH: punch_in(s, note, on, trk == 15 ? -1 : trk); break;
         case KQ_FLUSH: midi_flush(s, o); break;
+        case KQ_CHORD: chord_key_in(s, note, on, vel ? vel : 104, o); break;
+        case KQ_CHORD_OFF: chord_all_off_in(s, o); break;
+        case KQ_GLITCH: glitch_key_in(s, note, on); break;
         default: break;
         }
     }
@@ -4117,7 +4142,21 @@ static void loop_release(seq_t *s, int t)
 static void punch_update(seq_t *s, const seq_sink_t *o)
 {
     uint32_t u = s->punch_keys | s->punch_seq, d = u & 0xFFFu, m = u >> 16 & 0xFFFu;
+    uint32_t gu = seq_glitch_active(s);
     int t;
+    /* Fold Glitch Lab DSP modifiers (warble, pan, build, jumble) into engine FX masks cleanly */
+    if (gu & (GL_MOD_BIT(GM_WARBLE) | GL_MOD_BIT(GM_PAN) | GL_MOD_BIT(GM_BUILD) | GL_MOD_BIT(GM_JUMBLE))) {
+        int tgt = s->gl.target_ovr != 0xFF ? s->gl.target_ovr : s->P->glitch.target;
+        uint32_t gm = 0;
+        if (gu & GL_MOD_BIT(GM_WARBLE)) gm |= 1u << PX_WARBLE;
+        if (gu & GL_MOD_BIT(GM_PAN))    gm |= 1u << PX_PAN;
+        if (gu & GL_MOD_BIT(GM_BUILD))  gm |= 1u << PX_BUILD;
+        if (gu & GL_MOD_BIT(GM_JUMBLE)) gm |= 1u << PX_JUMBLE;
+        if (tgt == GLT_ALL || tgt == GLT_DRUMS || (tgt >= GLT_T1 && tgt <= GLT_T8 && is_perc(s, tgt - GLT_T1)))
+            d |= gm;
+        if (tgt == GLT_ALL || tgt == GLT_MEL || (tgt >= GLT_T1 && tgt <= GLT_T8 && !is_perc(s, tgt - GLT_T1)))
+            m |= gm;
+    }
     if (d != s->punch_sent_d || m != s->punch_sent_m) {
         s->punch_sent_d = d;
         s->punch_sent_m = m;
@@ -4271,8 +4310,10 @@ static void stop_now(seq_t *s, const seq_sink_t *o)
 {
     int t;
     s->wv_rec = 0;                    /* (the recorded weaves end with the transport) */
+    s->gl.seq_mask = 0;
     for (t = 0; t < NSEQT; t++)
         s->wv_left[t] = 0, s->wv_rec_at[t] = 0xFF;
+    chord_all_off_in(s, o);
     if (s->playing)
         do_stop(s, o);
     else
@@ -4515,6 +4556,8 @@ void seq_init(seq_t *s, patterns_t *P, uint8_t (*par)[NTP_ALL])
     s->six_to_next = NEVER;
     s->clk_to_next = 0;
     s->kick_pocket = 0x1111u;
+    cs_init(s);
+    gl_init(s);
     bar_len_update(s);
 }
 
@@ -4524,6 +4567,7 @@ uint32_t seq_until_event(seq_t *s, uint32_t n)
     int t;
     if (s->kq_r != s->kq_w || s->req_start || s->req_cont || s->req_stop || s->req_scene != 0xFF)
         return 1;                     /* keys or requests wait: play them now */
+    cs_until(s, &m, &mo);
     for (t = 0; t < NTRK; t++) {      /* the players run with the transport stopped too */
         const player_t *pl = &s->player[t];
         if (pl->arp_to_next != NEVER && (e = pl->arp_to_next >> 8) < m)
@@ -4536,6 +4580,8 @@ uint32_t seq_until_event(seq_t *s, uint32_t n)
             m = e;
         if (pl->sq_to_off != NEVER && (e = pl->sq_to_off >> 8) < mo)
             mo = e;
+        if (s->gl.to_next[t] != NEVER && (e = s->gl.to_next[t] >> 8) < m)
+            m = e;
     }
     for (t = 0; t < NSEQT; t++) {
         const seq_trk_t *tr = &s->t[t];
@@ -4652,7 +4698,10 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
         dec(&s->player[t].sroll_to_next, dq);
         dec(&s->player[t].sq_to_off, dq);
         s->player[t].sroll_left = s->player[t].sroll_left > dq ? s->player[t].sroll_left - dq : 0;
+        dec(&s->gl.to_next[t], dq);
     }
+    cs_dec(s, dq);
+    gl_update(s, k, o);
     for (i = 0; i < 8; i++)
         if (s->rec_note[i])
             s->rec_age[i] += dq;
@@ -4726,7 +4775,13 @@ void seq_advance(seq_t *s, uint32_t k, const seq_sink_t *o)
                 step_roll_fire(s, t, o);
                 fired = 1;
             }
+            if (s->gl.to_next[t] < SEQ_DUE) {
+                gl_fire_trk(s, t, o);
+                fired = 1;
+            }
         }
+        if (cs_fire_due(s, o))
+            fired = 1;
         if (!fired)
             break;
     }
@@ -4769,6 +4824,19 @@ static void players_due(seq_t *s, const seq_sink_t *o)
         if (pl->sroll_to_next < SEQ_DUE)
             step_roll_fire(s, t, o);
     }
+    cs_fire_due(s, o);
+}
+
+void seq_chord_key(seq_t *s, int key, int on, int vel)
+{
+    if (key >= 0 && key < 27)
+        key_queue(s, KQ_CHORD, 0, key, on != 0, vel < 1 ? 104 : vel > 127 ? 127 : vel);
+}
+void seq_chord_all_off(seq_t *s) { key_queue(s, KQ_CHORD_OFF, 0, 0, 0, 0); }
+void seq_glitch_key(seq_t *s, int gbit, int on)
+{
+    if (gbit >= 0 && gbit < 24)
+        key_queue(s, KQ_GLITCH, 0, gbit, on != 0, 100);
 }
 
 void seq_keys_live(seq_t *s, uint32_t lead, const seq_sink_t *o)

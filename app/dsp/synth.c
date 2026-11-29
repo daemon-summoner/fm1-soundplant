@@ -1666,6 +1666,12 @@ static void voice_start(synth_t *s, voice_t *v, int note, int vel, int glide_ms,
     if (src != v->src_cur || !v_sounding(v) || sound_new(v)) {
         v->src_cur = (uint8_t)src;
         v->c.src = (uint8_t)src;
+        for (int i = 0; i < 16; i++)
+            v->c.ex[i] = 0.0f;
+        if (src == FL_ANALOG) {
+            int un = P(s, v->trk, TP_E4);
+            v->c.ex[2] = (float)(un < 1 ? 1 : un > KNIT_MAX ? KNIT_MAX : un);
+        }
         flora_init(v);
         voice_sgen[v->vi % NVOICE] = v->trk < NTRK ? trk_sgen[v->trk] : 0;
     } else {
@@ -2028,7 +2034,10 @@ int synth_voice_cost(const synth_t *s, int vi)
         return u < 1 ? 1 : u > 40 ? 40 : u;
     }
 #endif
-    int base = v->c.src == FL_ANALOG ? 3 + (int)v->c.ex[2] : v->c.src == FL_CHORD ? 6 : 4;
+    int un = (int)v->c.ex[2];
+    if (un < 1) un = 1;
+    else if (un > KNIT_MAX) un = KNIT_MAX;
+    int base = v->c.src == FL_ANALOG ? 3 + un : v->c.src == FL_CHORD ? 6 : 4;
     if (v->c.g2_mode != FG2_OFF && v->c.g2_lvl > 0.0f)
         base++;
     if (v->c.sub_lvl > 0.0f)

@@ -167,7 +167,8 @@ void soundplant_lights(uint32_t buttons, uint32_t keys, int glow, uint32_t dim_k
 #define DEBUG_BUILD (APP_VERSION[0] == 'D' && APP_VERSION[1] == 'E' && APP_VERSION[2] == 'V' && \
                      (!APP_VERSION[3] || APP_VERSION[3] == 'T'))   /* DEV, or the load test's DEVTEST */
 #define PROJ_MAGIC 0x384D4F4Cu          /* "LOM8" (was "XXY1": XY-1's projects start fresh) */
-#define PROJ_FORMAT 37u                 /* (10, 0.5-beta's, to 12 load too: project.c migrate_old; older ones do not)
+#define PROJ_FORMAT 38u                 /* (10, 0.5-beta's, to 12 load too: project.c migrate_old; older ones do not)
+                                         * 38: Chord Studio, Split Keyboard & Hold-to-Embellish + MIDI Glitch Lab (pats.chord, pats.glitch);
                                          * 37: per-track generative suite & Garden Perform Desk (pats.gen after scene_mod);
                                          * 36: the master's polish (MS_POLISH, a row of GLO's SEL list under Master EQ, the master's
                                          *     last value; older projects: POLISH_DEF);

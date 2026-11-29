@@ -216,7 +216,7 @@ static void guard_apply(void)
 /* uint32 commands, single producer (main loop) / single consumer (audio ISR): type:4 | a:8 | b:8 | c:12 (C_PARAM: b
  * the parameter's low eight bits, c its value and, at bit 8, its ninth: synth.h NTP) */
 enum { C_PARAM, C_ALL, C_KEY, C_KEYS_OFF, C_PUNCH, C_BRAIN_KEY, C_MASTER, C_PANIC,
-       C_METRO, C_TEMPO, C_GROOVE, C_SCENE, C_POOL, C_NOP };     /* at most sixteen: the type is four bits */
+       C_METRO, C_TEMPO, C_GROOVE, C_SCENE, C_POOL, C_CHORD, C_GLITCH, C_NOP };     /* at most sixteen: the type is four bits */
 #define CQ 512u
 static uint32_t cq[CQ];
 static volatile uint32_t cq_w, cq_r;
@@ -363,10 +363,23 @@ void engine_punch(int fx, int on, int target_trk)
     cq_put(C_PUNCH, (uint32_t)fx, (uint32_t)(on != 0), (uint32_t)(target_trk < 0 ? 0xFF : target_trk));
 }
 void engine_brain_key(int note, int on) { cq_put(C_BRAIN_KEY, (uint32_t)note, (uint32_t)(on != 0), 0); }
+void engine_chord_key(int key, int on, int vel)
+{
+    cq_put(C_CHORD, (uint32_t)key, (uint32_t)(on != 0), (uint32_t)(vel & 0x7Fu));
+}
+void engine_chord_all_off(void) { cq_put(C_CHORD, 0xFFu, 0, 0); }
+void engine_glitch_key(int gbit, int on)
+{
+    cq_put(C_GLITCH, (uint32_t)gbit, (uint32_t)(on != 0), 0);
+}
 void engine_master(int p, int val)
 {
     if (p >= 0 && p < NMS)
         cq_put(C_MASTER, (uint32_t)p, 0, (uint32_t)val);
+}
+void engine_master_bus(int flavor, int ab)
+{
+    cq_put(C_MASTER, 0xFFu, (uint32_t)(ab != 0), (uint32_t)(flavor & 7));
 }
 void engine_panic(void) { cq_put(C_PANIC, 0, 0, 0); }
 volatile uint8_t eng_amix[NTRK];                  /* (engine.h; bytes and halfwords: written whole, read by the render) */
@@ -1130,9 +1143,18 @@ static void drain(void)
         case C_KEYS_OFF: seq_key_all_off(&seq, (int)a); break;
         case C_PUNCH: seq_punch_key(&seq, (int)a, (int)b, v == 0xFFu ? -1 : (int)v); break;
         case C_BRAIN_KEY: seq_brain_key(&seq, (int)a, (int)b); break;
+        case C_CHORD:
+            if (a == 0xFFu) seq_chord_all_off(&seq);
+            else seq_chord_key(&seq, (int)a, (int)b, (int)(v & 0x7Fu));
+            break;
+        case C_GLITCH: seq_glitch_key(&seq, (int)a, (int)b); break;
         case C_MASTER:
-            master_set(MST, (int)a, (int)v);
-            seq_mod_hand(&seq, MODT_MST, (int)a);
+            if (a == 0xFFu)
+                master_set_bus(MST, (int)v, (int)b);
+            else {
+                master_set(MST, (int)a, (int)v);
+                seq_mod_hand(&seq, MODT_MST, (int)a);
+            }
             break;
         case C_PANIC: {
             int t;

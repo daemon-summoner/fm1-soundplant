@@ -80,7 +80,7 @@ const withSections = (img, ...secs) => {
 
 // a slot's stored bytes: settings (a 68 byte head, the packed tracks' length, the packed tracks), then the patterns' stream:
 // objects 2..7 hold its packed bytes (16 bytes of header in the first, 4 in each next)
-const SET_HEAD = 68, TRK_LEN = P.TP.N + P.NAME_LEN + 4, TRK_RAW = P.NALLTRK * TRK_LEN + P.NTRK * 3, PATS_RAW = 71764;
+const SET_HEAD = 68, TRK_LEN = P.TP.N + P.NAME_LEN + 4, TRK_RAW = P.NALLTRK * TRK_LEN + P.NTRK * 3, PATS_RAW = 71804;
 function slotRaw(img, n) {
   const objs = records(img).recs.slice(1 + n * 7, 8 + n * 7).map((r) => r.payload);
   if (!objs[0].length) return null;
@@ -616,7 +616,7 @@ try {
     const wrongSettings = (what, edit, re) => refuses(`   ${what}`, () => P.decode(rebuilt(img, (p) => { p[slot(1)] = p[slot(1)].slice(); edit(p[slot(1)], p); })), re);
     wrongSettings("project format 35 (the one before): refused with the way out, load it on the FM-1 and make the backup again", (s) => put32(s, 4, 35), /format 35.*load that slot.*backup again/i);
     wrongSettings("project format 22 (an older SoundPlant's polish layout): refused with the way out too", (s) => put32(s, 4, 22), /format 22.*load that slot.*backup again/i);
-    wrongSettings("project format 38 (a newer SoundPlant's): refused, naming it", (s) => put32(s, 4, 38), /format 38/);
+    wrongSettings("project format 39 (a newer SoundPlant's): refused, naming it", (s) => put32(s, 4, 39), /format 39/);
     wrongSettings("a slot whose settings are not a project's (its magic)", (s) => { s[0] ^= 0xFF; }, /not a SoundPlant project/);
     wrongSettings("a tempo of 10 BPM (the FM-1 plays 40 to 300): refused", (s) => { s[20] = 100; s[21] = 0; }, /tempo/);
     wrongSettings("a start scene past the 32", (s) => { s[30] = 32; }, /start scene/);
@@ -1292,11 +1292,11 @@ try {
     const sameSlot = (a, b) => a.length === b.length && a.every((p, k) => same(p, b[k]));
     const empty = () => new Uint8Array(0);
     const none = () => Array.from({ length: 7 }, empty);
-    const settings = (format = 37) => { const s = new Uint8Array(SET_HEAD + 4); put32(s, 0, 0x384D4F4C); put32(s, 4, format); return s; };
+    const settings = (format = 38) => { const s = new Uint8Array(SET_HEAD + 4); put32(s, 0, 0x384D4F4C); put32(s, 4, format); return s; };
     const stream = (k) => Uint8Array.from([2, 0, 0, 0, k, 1, 2, 3]);
     const placeholder = () => Uint8Array.from([2, 0, 0, 0]);
     // a slot with n objects holding data (the settings, then streams): n flash sectors; the rest empty
-    const sectors = (n, format = 37) => Array.from({ length: 7 }, (_, k) => k >= n ? empty() : k === 0 ? settings(format) : stream(k));
+    const sectors = (n, format = 38) => Array.from({ length: 7 }, (_, k) => k >= n ? empty() : k === 0 ? settings(format) : stream(k));
     // two objects with data and five stream objects that are a placeholder: two sectors
     const sparse = () => [settings(), stream(1), ...Array.from({ length: 5 }, placeholder)];
     const alone = (k, bytes) => Array.from({ length: 7 }, (_, i) => i === k ? bytes : empty());
@@ -1304,7 +1304,7 @@ try {
     const sectorsOf = (img) => rec(img).slice(1).filter((p) => p.length).length;
     // where record k's payload starts in the file
     const payloadAt = (img, k) => records(img).recs.slice(0, k).reduce((a, r) => a + 8 + r.payload.length, 16 + 8);
-    const song = (name, n = 7, format = 37) => ({ name, bytes: image([sectors(n, format), none(), none()]) });
+    const song = (name, n = 7, format = 38) => ({ name, bytes: image([sectors(n, format), none(), none()]) });
 
     // the pool: 20 sectors, counted by the objects with data, a placeholder not one
     const user6 = image([sectors(6), none(), none()]), user7 = image([sectors(7), none(), none()]);

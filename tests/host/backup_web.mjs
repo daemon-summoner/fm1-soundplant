@@ -122,8 +122,8 @@ function build(payloads, flags = 0) {
   out.set(le32(PB.crc32(out, 0, at)), at);
   return out;
 }
-// a slot's seven objects: the settings (the project's magic and format 37), then six stream objects; n of them hold something
-const settings = (tag) => { const s = new Uint8Array(64).fill(tag); s.set(le32(0x384D4F4C), 0); s.set(le32(37), 4); return s; };
+// a slot's seven objects: the settings (the project's magic and format 38), then six stream objects; n of them hold something
+const settings = (tag) => { const s = new Uint8Array(64).fill(tag); s.set(le32(0x384D4F4C), 0); s.set(le32(38), 4); return s; };
 const stream = (k, tag) => Uint8Array.from([2, 0, 0, 0, k, tag, 7, 7]);
 const slot = (tag, n = 7) => Array.from({ length: 7 }, (_, k) => k >= n ? new Uint8Array(0) : k === 0 ? settings(tag) : stream(k, tag));
 const none = () => Array.from({ length: 7 }, () => new Uint8Array(0));
