@@ -2,8 +2,8 @@
 # Continuous verification on every push to main and every pull request:
 #   1. host-and-wasm: full host DSP/sequencer/ASan/scenario/layout suite, WASM emulator & export tests,
 #      fmhub.json/firmware.json contract checks, and fm1-base platform/flash/storage/stack tests.
-#   2. hardware-build: real pi32v2-llvm + AC79_SDK firmware build (.fwsc, -res.bin, .rfm1) verifying
-#      flash/SRAM budgets, static stack depth, and OTA/update-loader tests (ota_test, ldr_test).
+#   2. hardware-build: real pi32v2-llvm + AC79_SDK firmware build (.fwsc, -res.bin, .bin, firmware.json)
+#      verifying flash/SRAM budgets, static stack depth, and OTA/update-loader tests (ota_test, ldr_test).
 name: Firmware CI
 
 on:
@@ -63,40 +63,74 @@ jobs:
           sh base/tests/run_tests.sh
 
   hardware-build:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    uses: zvenson/fm1-build/.github/workflows/build.yml@v1
-    permissions:
-      contents: read
-      id-token: write
-      attestations: write
-    with:
-      sdk: true
-      tests-block: true
-      build: |
-        set -euo pipefail
-        git submodule update --init --recursive
-        sudo apt-get install -y -qq libfribidi0
-        python3 -c "from PIL import features; assert features.check('raqm'), 'Pillow without raqm'"
-        test "$(git -C "$AC79_SDK" rev-parse HEAD)" = d179b4484759423312073f5fbb232501aa491047
-        TC_VER=23.1.6-2
-        TC_TAR=pi32v2-llvm-$TC_VER-linux-x64.tar.xz
-        curl -fsSL --retry 3 -o "$RUNNER_TEMP/$TC_TAR" \
-          "https://github.com/jvitkauskas/pi32v2-llvm/releases/download/pi32v2-$TC_VER/$TC_TAR"
-        echo "b9aa6878a3e9863d54f7dea96ec5dd2e4f438b02a1503f7b042fa601bb5e4c22  $RUNNER_TEMP/$TC_TAR" | sha256sum -c -
-        mkdir -p "$HOME/.pi32v2-llvm"
-        tar -xJf "$RUNNER_TEMP/$TC_TAR" -C "$HOME/.pi32v2-llvm"
-        ln -sfn "pi32v2-llvm-$TC_VER-linux-x64" "$HOME/.pi32v2-llvm/current"
-        ./build.sh
-        mkdir -p build/ci-assets
-        cp app/build/soundplant.fwsc app/build/soundplant-res.bin app/build/soundplant.bin app/build/firmware.json build/ci-assets/
-      test: |
-        set -euo pipefail
-        python3 tests/host/fmhub_test.py
-        mkdir -p app/build/tests
-        cc -w -o app/build/tests/ota_test base/tests/ota_test.c
-        app/build/tests/ota_test app/build/soundplant.fwsc
-        head -c 200000 app/build/soundplant.bin > app/build/tests/old_app.bin
-        python3 base/tools/fm1pkg_make.py app/build/tests/old_app.bin app/build/loader/ota.bin app/build/tests/old.fwsc >/dev/null
-        cc -w -o app/build/tests/ldr_test base/tests/ldr_test.c
-        app/build/tests/ldr_test app/build/tests/old.fwsc app/build/soundplant.fwsc
-      packages: build/ci-assets/*
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Python with Pillow and libraqm
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y -qq libfribidi0
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet Pillow==13.0.0
+          "$RUNNER_TEMP/venv/bin/python" -c "from PIL import features; assert features.check('raqm'), 'Pillow without raqm'"
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.pi32v2-llvm
+          key: pi32v2-llvm-23.1.6-2-linux-x64
+
+      - name: Open pi32v2 LLVM toolchain
+        run: |
+          set -euo pipefail
+          TC_VER=23.1.6-2
+          TC_TAR=pi32v2-llvm-$TC_VER-linux-x64.tar.xz
+          if [ ! -x "$HOME/.pi32v2-llvm/pi32v2-llvm-$TC_VER-linux-x64/bin/clang" ]; then
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/$TC_TAR" \
+              "https://github.com/jvitkauskas/pi32v2-llvm/releases/download/pi32v2-$TC_VER/$TC_TAR"
+            echo "b9aa6878a3e9863d54f7dea96ec5dd2e4f438b02a1503f7b042fa601bb5e4c22  $RUNNER_TEMP/$TC_TAR" | sha256sum -c -
+            mkdir -p "$HOME/.pi32v2-llvm"
+            tar -xJf "$RUNNER_TEMP/$TC_TAR" -C "$HOME/.pi32v2-llvm"
+          fi
+          ln -sfn "pi32v2-llvm-$TC_VER-linux-x64" "$HOME/.pi32v2-llvm/current"
+          "$HOME/.pi32v2-llvm/current/bin/clang" --version | head -1
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/fw-AC79_AIoT_SDK
+          key: ac79-sdk-d179b4484759423312073f5fbb232501aa491047
+
+      - name: JieLi AC79 SDK (pinned tag)
+        run: |
+          set -euo pipefail
+          if [ ! -d "$HOME/fw-AC79_AIoT_SDK/.git" ]; then
+            for i in 1 2 3; do
+              git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
+                https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git "$HOME/fw-AC79_AIoT_SDK" && break
+              rm -rf "$HOME/fw-AC79_AIoT_SDK"
+              sleep 15
+            done
+          fi
+          test "$(git -C "$HOME/fw-AC79_AIoT_SDK" rev-parse HEAD)" = d179b4484759423312073f5fbb232501aa491047
+          echo "AC79_SDK=$HOME/fw-AC79_AIoT_SDK" >> "$GITHUB_ENV"
+
+      - name: Build real FM-1 firmware (flash, SRAM & static stack checks)
+        run: |
+          set -euo pipefail
+          ./build.sh
+          ls -lh app/build/soundplant.fwsc app/build/soundplant-res.bin app/build/soundplant.bin app/build/firmware.json
+
+      - name: Verify Hub manifest and OTA/update-loader paths
+        run: |
+          set -euo pipefail
+          python3 tests/host/fmhub_test.py
+          mkdir -p app/build/tests
+          cc -w -o app/build/tests/ota_test base/tests/ota_test.c
+          app/build/tests/ota_test app/build/soundplant.fwsc
+          head -c 200000 app/build/soundplant.bin > app/build/tests/old_app.bin
+          python3 base/tools/fm1pkg_make.py app/build/tests/old_app.bin app/build/loader/ota.bin app/build/tests/old.fwsc >/dev/null
+          cc -w -o app/build/tests/ldr_test base/tests/ldr_test.c
+          app/build/tests/ldr_test app/build/tests/old.fwsc app/build/soundplant.fwsc

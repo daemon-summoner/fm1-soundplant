@@ -320,7 +320,7 @@ check(asked("acid 303", "flora") === "T3: acid 303, flora" && asked("kit", "kit"
 
 // the filter
 const byWord = (w) => presets.presets.filter((p) => labJs.matches(p, w)).length;
-check(byWord("") === presets.count && byWord("flora") === presets.presets.filter((p) => p.engine === "flora").length && byWord("FM bell") >= 1
-  && byWord("bell") > byWord("fm bell") && byWord("zzzz") === 0,
-  `the filter: all ${byWord("")} for no words, ${byWord("flora")} for an engine, "bell" ${byWord("bell")} and "fm bell" ${byWord("fm bell")}, none for nonsense`);
+check(byWord("") === presets.count && byWord("flora") === presets.presets.filter((p) => p.engine === "flora").length && byWord("CYBER bell") >= 1
+  && byWord("bell") > byWord("cyber bell") && byWord("zzzz") === 0,
+  `the filter: all ${byWord("")} for no words, ${byWord("flora")} for an engine, "bell" ${byWord("bell")} and "cyber bell" ${byWord("cyber bell")}, none for nonsense`);
 done();
