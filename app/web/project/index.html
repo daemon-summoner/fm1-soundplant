@@ -171,6 +171,21 @@
       </div>
     </fieldset>
 
+    <fieldset class="card">
+      <legend>Master Bus, Performance &amp; Chord Studio</legend>
+      <div class="pgrid">
+        <label>Master Bus flavor<select id="busflavor"></select></label>
+        <label>Master Bus A/B<select id="busab"><option value="1">B active</option><option value="0">A bypass</option></select></label>
+        <label>Auto-Fill interval<select id="fillauto"></select></label>
+        <label>Chord Studio mode<select id="chordmode"></select></label>
+        <label>Chord voicing<select id="chordcomplex"></select></label>
+        <label>Chord bank (0–15)<input type="number" id="chordbank" min="0" max="15" step="1" inputmode="numeric" autocomplete="off"></label>
+        <label>Glitch mode<select id="glitchmode"></select></label>
+        <label>Glitch target<select id="glitchtarget"></select></label>
+        <label>Glitch intensity (0–127)<input type="number" id="glitchint" min="0" max="127" step="1" inputmode="numeric" autocomplete="off"></label>
+      </div>
+    </fieldset>
+
     <h2 id="tracksh">Tracks</h2>
     <div class="tracks" id="tracks" role="group" aria-labelledby="tracksh"></div>
 
@@ -385,8 +400,22 @@ function touch() { lastImport = null; paintUndo(); dirty = true; refresh(); }
 
 // ---- project and tracks
 function renderProject() {
-  $("tempo").value = (cur().tempoX10 / 10).toFixed(1);
-  options($("startscene"), SCENE_ITEMS(), cur().scene);
+  const s = cur();
+  $("tempo").value = (s.tempoX10 / 10).toFixed(1);
+  options($("startscene"), SCENE_ITEMS(), s.scene);
+  if (s.glitch) {
+    options($("busflavor"), BUS_FLAVOR_NAMES.map((t, k) => [k, t]), s.glitch.busFlavor);
+    $("busab").value = String(s.glitch.busAb ? 1 : 0);
+    options($("fillauto"), FILL_AUTO_NAMES.map((t, k) => [k, t]), s.glitch.fillAuto);
+    options($("glitchmode"), GLITCH_MODE_NAMES.map((t, k) => [k, t]), s.glitch.mode);
+    options($("glitchtarget"), GLITCH_TARGET_NAMES.map((t, k) => [k, t]), s.glitch.target);
+    $("glitchint").value = s.glitch.intensity;
+  }
+  if (s.chord) {
+    options($("chordmode"), CHORD_MODE_NAMES.map((t, k) => [k, t]), s.chord.on);
+    options($("chordcomplex"), CHORD_COMPLEX_NAMES.map((t, k) => [k, t]), s.chord.complex);
+    $("chordbank").value = s.chord.bank;
+  }
 }
 function renderTracks() {
   const box = $("tracks");
@@ -462,7 +491,7 @@ function paintPen() {
                         : Array.from({ length: 127 }, (_, k) => [k + 1, `${noteName(k + 1)} (${k + 1})`]), kit ? penSound : penNote);
 }
 const condItems = (cond) => {
-  const vals = new Set([0, 10, 25, 50, 75, 90, cond]);
+  const vals = new Set([0, 10, 25, 50, 75, 90, COND_FILL, COND_NOFILL, cond]);
   for (let k = 0; k < COND_NAB; k++) vals.add(COND_AB + k);
   return [...vals].sort((a, b) => a - b).map((v) => [v, v === 0 ? "every time" : condText(v)]);
 };
@@ -862,6 +891,21 @@ on($("tempo"), "input", () => {
 });
 on($("tempo"), "change", () => { $("tempo").value = (cur().tempoX10 / 10).toFixed(1); });
 on($("startscene"), "change", () => { cur().scene = +$("startscene").value; touch(); });
+on($("busflavor"), "change", () => { if (cur().glitch) { cur().glitch.busFlavor = +$("busflavor").value; touch(); } });
+on($("busab"), "change", () => { if (cur().glitch) { cur().glitch.busAb = +$("busab").value; touch(); } });
+on($("fillauto"), "change", () => { if (cur().glitch) { cur().glitch.fillAuto = +$("fillauto").value; touch(); } });
+on($("chordmode"), "change", () => { if (cur().chord) { cur().chord.on = +$("chordmode").value; touch(); } });
+on($("chordcomplex"), "change", () => { if (cur().chord) { cur().chord.complex = +$("chordcomplex").value; touch(); } });
+on($("chordbank"), "input", () => {
+  const v = $("chordbank").valueAsNumber;
+  if (cur().chord && Number.isFinite(v)) { cur().chord.bank = Math.round(v); touch(); }
+});
+on($("glitchmode"), "change", () => { if (cur().glitch) { cur().glitch.mode = +$("glitchmode").value; touch(); } });
+on($("glitchtarget"), "change", () => { if (cur().glitch) { cur().glitch.target = +$("glitchtarget").value; touch(); } });
+on($("glitchint"), "input", () => {
+  const v = $("glitchint").valueAsNumber;
+  if (cur().glitch && Number.isFinite(v)) { cur().glitch.intensity = Math.round(v); touch(); }
+});
 on($("trk"), "change", () => { trk = +$("trk").value; paintPen(); pickPattern(); $("mtrk").value = String(trk); targetChanged(); });
 on($("pat"), "change", () => { pat = +$("pat").value; pickPattern(); $("mpat").value = String(pat); targetChanged(); });
 on($("pen"), "change", () => { if (isKit()) penSound = +$("pen").value; else penNote = +$("pen").value; });

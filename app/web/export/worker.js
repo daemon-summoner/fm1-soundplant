@@ -6,7 +6,7 @@
 // ./extras.js is written by tools/make_pages.py next to this file: a module whose default export returns the backup
 // page's EXTRAS (app/web/samples/soundplant_samples.js and app/web/backup/extras.js in one function, as the backup page has
 // them), for a backup's samples.
-import { exportSetup, exportOpen, exportRender, useExtras } from "./render.js";
+import { exportSetup, exportOpen, exportRender, exportStems, useExtras } from "./render.js";
 import extras from "./extras.js";
 
 useExtras(extras);
@@ -20,6 +20,9 @@ self.onmessage = async (e) => {
     } else if (m.type === "render") {
       const bytes = await exportRender(m.pick, (p) => postMessage({ type: "progress", p }));
       postMessage({ type: "wav", bytes }, [bytes.buffer]);
+    } else if (m.type === "stems") {
+      const bytes = await exportStems(m.pick, (p) => postMessage({ type: "progress", p }));
+      postMessage({ type: "zip", bytes }, [bytes.buffer]);
     }
   } catch (err) {
     postMessage({ type: "error", message: err.message || String(err) });

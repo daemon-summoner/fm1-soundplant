@@ -347,6 +347,7 @@ typedef struct {
     uint16_t kick_pocket;             /* 16-bit mask of active kick/downbeat steps for bass/perc interlocking */
     uint8_t prog_bar, prog_idx;       /* Auto-Progression Conductor bar counter & chord slot 0..3 */
     uint8_t prog_seen;                /* last seen P->gen.prog so live change applies cleanly */
+    volatile uint8_t fill_live;       /* 1 = manual live FILL active (gates COND_FILL / COND_NOFILL steps) */
     /* Chord Studio, Split Keyboard & Hold-to-Embellish runtime */
     struct {
         uint8_t lh_deg;               /* 0..6 active degree (or 0..13 in full mode), 0xFF none */
@@ -521,6 +522,7 @@ int seq_chord_gen_prog(seq_t *s, int trk, int pat, int mode);
 void seq_glitch_key(seq_t *s, int gbit, int on);
 uint32_t seq_glitch_active(const seq_t *s);
 int seq_glitch_bake(seq_t *s, int trk, int pat, int bar_off, uint32_t gmask);
+int seq_fill_active(const seq_t *s);
 int glitch_bit_of_key(int key);       /* 0..23 (0..11 time, 12..23 mod), -1 idle */
 void step_set_notes(step_t *st, const uint8_t *notes, int n, int vel);
 void step_toggle_note(step_t *st, int note);

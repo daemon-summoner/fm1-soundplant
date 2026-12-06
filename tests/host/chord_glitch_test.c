@@ -663,6 +663,58 @@ int main(void)
               retime_ok && mut_anchor && mut_changed && brain_synced && drum_refused);
     }
 
+    /* 9. FILL / !FILL step conditions + Manual Fill + Auto-Fill (every 4 bars) */
+    {
+        /* Manual fill_live gates COND_FILL on and COND_NOFILL off */
+        reset();
+        uint8_t n_fill[SN] = {72, 0, 0, 0}, n_main[SN] = {60, 0, 0, 0};
+        P.pat[2][0].len = 16;
+        step_set_notes(&P.pat[2][0].st[0], n_main, 1, 100);
+        P.pat[2][0].st[0].cond = COND_NOFILL;
+        step_set_notes(&P.pat[2][0].st[4], n_fill, 1, 100);
+        P.pat[2][0].st[4].cond = COND_FILL;
+        S.fill_live = 0;
+        P.glitch.rsv[0] = 0; /* auto-fill off */
+        seq_start(&S, 1);
+        run(L16 * 16); /* 1 bar without fill */
+        int m0 = 0, f0 = 0;
+        for (int i = 0; i < nev; i++)
+            if (ev[i].kind == E_ON && ev[i].trk == 2) {
+                if (ev[i].a == 60) m0++;
+                if (ev[i].a == 72) f0++;
+            }
+        nev = 0;
+        S.fill_live = 1;
+        run(L16 * 16); /* 1 bar WITH manual fill */
+        int m1 = 0, f1 = 0;
+        for (int i = 0; i < nev; i++)
+            if (ev[i].kind == E_ON && ev[i].trk == 2) {
+                if (ev[i].a == 60) m1++;
+                if (ev[i].a == 72) f1++;
+            }
+        check("fill: manual FILL gates COND_FILL on and suppresses COND_NOFILL",
+              m0 == 1 && f0 == 0 && m1 == 0 && f1 == 1);
+
+        /* Auto-Fill every 4 bars (rsv[0] = 1): bars 1..3 play main, bar 4 plays fill */
+        reset();
+        P.pat[2][0].len = 16;
+        step_set_notes(&P.pat[2][0].st[0], n_main, 1, 100);
+        P.pat[2][0].st[0].cond = COND_NOFILL;
+        step_set_notes(&P.pat[2][0].st[4], n_fill, 1, 100);
+        P.pat[2][0].st[4].cond = COND_FILL;
+        S.fill_live = 0;
+        P.glitch.rsv[0] = 1; /* every 4 bars */
+        seq_start(&S, 1);
+        run(L16 * 64); /* 4 bars */
+        int am = 0, af = 0;
+        for (int i = 0; i < nev; i++)
+            if (ev[i].kind == E_ON && ev[i].trk == 2) {
+                if (ev[i].a == 60) am++;
+                if (ev[i].a == 72) af++;
+            }
+        check("fill: auto-fill 4-bar fires COND_FILL only on bar 4 (3 main, 1 fill)", am == 3 && af == 1);
+    }
+
     printf("%s (%d failures)\n", bad ? "FAIL" : "PASS", bad);
     return bad != 0;
 }

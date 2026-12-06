@@ -49,6 +49,7 @@ volatile uint32_t eng_guard_count;
 volatile uint8_t eng_usb_stereo;
 volatile uint32_t eng_punch_drum, eng_punch_mel;
 volatile float eng_pump_db;
+volatile float eng_gr_db;
 volatile float eng_clip;
 volatile uint8_t eng_scene_now, eng_scene_cue = 0xFF;
 int16_t eng_scope[SCOPE_N];
@@ -648,6 +649,7 @@ static void pump_drum(int trk, int sound, int vel)
     if (sound == 0 || epar[trk][TP_DRUM(sound, DP_MODEL)] == DM_KICK) {
         eng_master_key(PB_KICK, vel, 1);
         eng_master_key(PB_T1 + trk, vel, 1);
+        synth_duck_kick(SY, vel);
     }
 }
 /* A note starting on a track, for the garden (the UI keeps the count it last saw and takes any difference as a hit). The
@@ -2024,6 +2026,7 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
     snd_n = n;                                           /* this block's sends: the next block's effects' */
     eng_scene_cue = seq.cue;
     eng_pump_db = master_pump_db(MST);
+    eng_gr_db = master_gr_db(MST);
     eng_clip = master_clip_depth(MST);
     PROF_T(po);
     float pk = 0.0f, chk = 0.0f;                         /* (quiet: every sample under -60 dB; the autosave waits for

@@ -58,6 +58,22 @@ function labMessage(fm1, c) {
       if (!whole(c.index) || c.index >= n) throw new Error(`There is no preset ${c.index}: the firmware has ${n}.`);
       if (!whole(c.track) || ex.web_preset(c.track, c.index) < 0) throw new Error(`There is no track ${c.track} to put a preset on.`);
       reply({ ok: true, state: labState(fm1) });
+    } else if (c.op === "scramble") {
+      if (!ex.web_scramble) throw new Error("This build of SoundPlant does not support patch randomize.");
+      if (!whole(c.track) || ex.web_scramble(c.track) < 0) throw new Error(`There is no track ${c.track} to randomize.`);
+      reply({ ok: true, state: labState(fm1) });
+    } else if (c.op === "getPatch") {
+      if (!ex.web_patch_get || !ex.web_patch_buf) throw new Error("This build of SoundPlant does not support patch links.");
+      const n = whole(c.track) ? ex.web_patch_get(c.track) >>> 0 : 0;
+      if (!n) throw new Error(`There is no track ${c.track} to copy a patch from.`);
+      const bytes = Array.from(new Uint8Array(fm1.mem.buffer, ex.web_patch_buf(), n));
+      reply({ ok: true, state: { ...labState(fm1), bytes } });
+    } else if (c.op === "setPatch") {
+      if (!ex.web_patch_set || !ex.web_patch_buf) throw new Error("This build of SoundPlant does not support patch links.");
+      if (!whole(c.track) || !Array.isArray(c.bytes) || !c.bytes.length || c.bytes.length > 128) throw new Error("Invalid patch link.");
+      new Uint8Array(fm1.mem.buffer, ex.web_patch_buf(), c.bytes.length).set(c.bytes);
+      if (ex.web_patch_set(c.track, c.bytes.length) < 0) throw new Error("This patch link is not valid for SoundPlant.");
+      reply({ ok: true, state: labState(fm1) });
     } else {
       throw new Error(`The preset lab has no command ${c.op}.`);
     }

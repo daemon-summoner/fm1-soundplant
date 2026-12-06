@@ -30,7 +30,13 @@ export class ProjectError extends Error {
 // ---- constants, from app/app.h, app/project.c, app/seq/pattern.h and app/dsp/synth.h
 export const NTRK = 8, NALLTRK = 13, NSEQT = 10, NPATT = 8, NSTEP = 64, SN = 4, NSCENE = 32, NSONG = 64, NHIT = 48;
 export const NPROJ = 3, NDRUM = 11, NAME_LEN = 12, NENGINE = 3, NTS = 9, NBS = 10, SONG_BARS = 64;
-export const COND_AB = 100, COND_NAB = 35, LEN_MAX = NSTEP + 48, NSC = 16;
+export const COND_AB = 100, COND_NAB = 35, COND_FILL = 135, COND_NOFILL = 136, COND_MAX = COND_NOFILL, LEN_MAX = NSTEP + 48, NSC = 16;
+export const BUS_FLAVOR_NAMES = ["clean", "tape", "punch", "lo-fi"];
+export const FILL_AUTO_NAMES = ["off", "4 bars", "8 bars", "16 bars"];
+export const CHORD_MODE_NAMES = ["off", "split", "chord", "arp"];
+export const CHORD_COMPLEX_NAMES = ["triad", "7th", "9th", "open", "drop-2"];
+export const GLITCH_MODE_NAMES = ["throws", "glitch lab"];
+export const GLITCH_TARGET_NAMES = ["all", "drums", "melodic", "T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"];
 export const TEMPO_MIN = 400, TEMPO_MAX = 3000;     // tempo x10
 export const EG_DRUMLINE = 1;                       // the kit engine: a step's notes are its sounds as bits
 // parameter indices in a track's par[] (synth.h TP_*)
@@ -55,6 +61,7 @@ const SONG_LEN = 4 + NSONG * 2, HIT_LEN = 5, NLANE = 96;
 const WEAVE0 = NSEQT * NPATT * TPAT_LEN, LANE0 = WEAVE0 + NPATT * WVPAT_LEN, SCENE0 = LANE0 + NLANE * LANE_LEN;
 const SONG0 = SCENE0 + NSCENE * SCENE_LEN, HIT0 = SONG0 + SONG_LEN, MOD0 = HIT0 + NHIT * HIT_LEN;
 const GEN0 = MOD0 + NPATT * 2 + NSCENE;
+const CHORD0 = GEN0 + GEN_BYTES, GLITCH0 = CHORD0 + 24;
 const RAW_LEN = GEN0 + GEN_BYTES + CHORD_GLITCH_BYTES; // 71804: MOD + gen_store_t (144) + chord/glitch (40)
 const NTP_SOUND = 39, KIT_KEYS = 264, KIT_NSLOT = 6, UP_PER = 32, NUSER_PRESETS = NUP * UP_PER, NUSER_KITS = 8;
 const PRESET_LEN = NAME_LEN + 1 + NTP_SOUND + 27, KIT_LEN = NAME_LEN + NTP_SOUND + KIT_KEYS + KIT_NSLOT;   // user_preset_t (79), a kit's image
@@ -222,6 +229,8 @@ export function condAB(k) {
 }
 export function condText(cond) {
   if (cond === 0) return "always";
+  if (cond === COND_FILL) return "FILL";
+  if (cond === COND_NOFILL) return "!FILL";
   if (cond < COND_AB) return `${cond} %`;
   const [a, b] = condAB(cond - COND_AB);
   return `${a}:${b}`;
@@ -455,6 +464,18 @@ function decodeSlot(n, objs) {
       len: pats[SONG0], loop: pats[SONG0 + 1],
       slots: Array.from({ length: NSONG }, (_, k) => ({ scene: pats[SONG0 + 4 + 2 * k], rep: pats[SONG0 + 5 + 2 * k] })),
     },
+    chord: {
+      on: pats[CHORD0], bank: pats[CHORD0 + 1], complex: pats[CHORD0 + 2], perform: pats[CHORD0 + 3],
+      vlead: pats[CHORD0 + 4], lNbr: pats[CHORD0 + 5], chTrk: pats[CHORD0 + 6], melTrk: pats[CHORD0 + 7],
+      brainLock: pats[CHORD0 + 8], gravity: pats[CHORD0 + 9], rArpSpd: pats[CHORD0 + 10], rArpPat: pats[CHORD0 + 11],
+      latch: pats[CHORD0 + 12], oct: pats[CHORD0 + 13], progRhythm: pats[CHORD0 + 14], progType: pats[CHORD0 + 15],
+      progBars: pats[CHORD0 + 16], progSpice: pats[CHORD0 + 17], progSeed: pats[CHORD0 + 18],
+    },
+    glitch: {
+      mode: pats[GLITCH0], target: pats[GLITCH0 + 1], intensity: pats[GLITCH0 + 2], latch: pats[GLITCH0 + 3],
+      gatePat: pats[GLITCH0 + 4], stairMode: pats[GLITCH0 + 5], busFlavor: pats[GLITCH0 + 6], busAb: pats[GLITCH0 + 7],
+      fillAuto: pats[GLITCH0 + 8] & 3,
+    },
     _src: { objects: objs, head: s.slice(0, SET_HDR), trk, trkPacked: s.slice(SET_HDR + 4, SET_HDR + 4 + tlen), pats },
   };
 }
@@ -505,6 +526,20 @@ function patchPatterns(slot) {
   raw[SONG0] = slot.song.len;
   raw[SONG0 + 1] = slot.song.loop;
   slot.song.slots.forEach((s, k) => { raw[SONG0 + 4 + 2 * k] = s.scene; raw[SONG0 + 5 + 2 * k] = s.rep; });
+  if (slot.chord) {
+    const c = slot.chord;
+    raw[CHORD0] = c.on; raw[CHORD0 + 1] = c.bank; raw[CHORD0 + 2] = c.complex; raw[CHORD0 + 3] = c.perform;
+    raw[CHORD0 + 4] = c.vlead; raw[CHORD0 + 5] = c.lNbr; raw[CHORD0 + 6] = c.chTrk; raw[CHORD0 + 7] = c.melTrk;
+    raw[CHORD0 + 8] = c.brainLock; raw[CHORD0 + 9] = c.gravity; raw[CHORD0 + 10] = c.rArpSpd; raw[CHORD0 + 11] = c.rArpPat;
+    raw[CHORD0 + 12] = c.latch; raw[CHORD0 + 13] = c.oct; raw[CHORD0 + 14] = c.progRhythm; raw[CHORD0 + 15] = c.progType;
+    raw[CHORD0 + 16] = c.progBars; raw[CHORD0 + 17] = c.progSpice; raw[CHORD0 + 18] = c.progSeed;
+  }
+  if (slot.glitch) {
+    const g = slot.glitch;
+    raw[GLITCH0] = g.mode; raw[GLITCH0 + 1] = g.target; raw[GLITCH0 + 2] = g.intensity; raw[GLITCH0 + 3] = g.latch;
+    raw[GLITCH0 + 4] = g.gatePat; raw[GLITCH0 + 5] = g.stairMode; raw[GLITCH0 + 6] = g.busFlavor; raw[GLITCH0 + 7] = g.busAb;
+    raw[GLITCH0 + 8] = (raw[GLITCH0 + 8] & ~3) | (g.fillAuto & 3);
+  }
   return raw;
 }
 
@@ -554,7 +589,7 @@ function slotProblems(slot, n, bad) {
       need(isInt(s.nudge, -12, 12), `${ss}: the nudge is -12 to 12`);
       need(isInt(s.comp, 0, NSC - 1) && isInt(s.comp2, 0, NSC - 1), `${ss}: its tricks are 0 to ${NSC - 1}`);
       need(isInt(s.cval, 0, 255) && isInt(s.cval2, 0, 255), `${ss}: its trick values are bytes`);
-      need(isInt(s.cond, 0, COND_AB + COND_NAB - 1), `${ss}: its condition is 0 to ${COND_AB + COND_NAB - 1}`);
+      need(isInt(s.cond, 0, COND_MAX), `${ss}: its condition is 0 to ${COND_MAX}`);
     });
   }));
   slot.scenes.forEach((s, k) => {
@@ -574,6 +609,17 @@ function slotProblems(slot, n, bad) {
     need(isInt(s.scene, 0, live ? NSCENE - 1 : 255), `song part ${k + 1}: its scene is 1 to ${NSCENE}`);
     need(isInt(s.rep, live ? 1 : 0, live ? SONG_BARS : 255), `song part ${k + 1}: its bars are 1 to ${SONG_BARS}`);
   });
+  if (slot.chord) {
+    const c = slot.chord;
+    need(isInt(c.on, 0, 3) && isInt(c.bank, 0, 15) && isInt(c.complex, 0, 4), "chord studio mode/bank/voicing out of range");
+    need(isInt(c.chTrk, 0, NTRK - 1) && isInt(c.melTrk, 0, NTRK - 1), "chord studio target tracks must be 1 to 8");
+    need(isInt(c.gravity, 0, 100) && isInt(c.progSpice, 0, 127) && isInt(c.progSeed, 0, 127), "chord studio gravity/spice/seed out of range");
+  }
+  if (slot.glitch) {
+    const g = slot.glitch;
+    need(isInt(g.mode, 0, 1) && isInt(g.target, 0, 10) && isInt(g.intensity, 0, 127), "glitch lab mode/target/intensity out of range");
+    need(isInt(g.busFlavor, 0, 3) && isInt(g.busAb, 0, 1) && isInt(g.fillAuto, 0, 3), "master bus flavor/A-B or auto-fill out of range");
+  }
 }
 
 function packStream(pats, packed) {

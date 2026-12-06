@@ -18,7 +18,7 @@ SELF = "tests/host/name_test.py"  # holds the old name in its detector's own sam
 OLD = re.compile(r"(?<![A-Za-z])loom(?![A-Za-z])", re.IGNORECASE)
 SKIP_PREFIX = ("base/", "app/build/", "build/", ".git/", ".ruff_cache/")
 SKIP_EXT = {".png", ".pyc", ".gif", ".jpg", ".webp", ".wav", ".apng"}
-CREDIT_FILES = {"README.md": 12, "LICENSING.md": 8}
+CREDIT_FILES = {"README.md": 12, "LICENSING.md": 8, "docs/firmware-hub-submission.md": 35}
 OUTSIDE_NAMES = {
     "docs/superpowers/2026-10-18-handoff.md": "loom-hooks",
     "docs/superpowers/2026-10-23-handoff.md": "loom-mdkit",

@@ -186,16 +186,23 @@ int app_sysex(const uint8_t *p, uint32_t n) { return smp_frame(p, n); }
 void app_splash(void)
 {
     const theme_t *t = &THEMES[THEME_DEFAULT];
+    static const int8_t PX[8] = {0, 13, 18, 13, 0, -13, -18, -13};
+    static const int8_t PY[8] = {-18, -13, 0, 13, 18, 13, 0, -13};
     soundplant_large_load();
     lcd_fill(0, 0, 240, 240, t->bg);
-    for (pic_begin(76, 96, t->bg); pic_next(); pic_send()) {
-        int32_t w = text_w(&FONT_L, "SoundPlant");
-        cv_text((240 - w) / 2, 0, &FONT_L, "SoundPlant", t->text);
-        for (int i = 0; i < 8; i++)                  /* the warp: eight threads, each over and under the weft */
-            for (int j = 0; j < 12; j++)
-                cv_rect(56 + i * 16, 44 + j * 3, 8, (i + j) & 1 ? 3 : 2, (i + j) & 1 ? t->ink[i] : t->panel2);
+    for (pic_begin(48, 144, t->bg); pic_next(); pic_send()) {
+        int32_t w;
+        /* SoundPlant 8-petal Night Garden bloom emblem in the 8 track inks */
+        for (int i = 0; i < 8; i++)
+            cv_round(120 + PX[i] - 6, 28 + PY[i] - 6, 12, 12, 6, t->ink[i]);
+        cv_round(120 - 7, 28 - 7, 14, 14, 7, t->bg);
+        cv_round(120 - 4, 28 - 4, 8, 8, 4, t->text);
+        w = text_w(&FONT_L, "SoundPlant");
+        cv_text((240 - w) / 2, 64, &FONT_L, "SoundPlant", t->text);
+        for (int i = 0; i < 8; i++)
+            cv_round(60 + i * 16, 102, 8, 4, 2, t->ink[i]);
         w = text_w(&FONT_S, "a pocket groovebox");
-        cv_text((240 - w) / 2, 76, &FONT_S, "a pocket groovebox", t->dim);
+        cv_text((240 - w) / 2, 114, &FONT_S, "a pocket groovebox", t->dim);
     }
 }
 

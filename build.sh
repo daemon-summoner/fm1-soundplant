@@ -12,7 +12,9 @@
 set -e
 case $0 in */*) cd -- "${0%/*}";; esac      # (the repository: this script's folder, wherever it is called from)
 : "${JIELI_TOOLCHAIN:=$HOME/.jieli/toolchain}" "${AC79_SDK:=$HOME/fw-AC79_AIoT_SDK}"
-: "${FM1B_OPEN_CFLAGS:=-fdata-sections -fmerge-all-constants -fno-unroll-loops -mllvm -enable-machine-outliner -mllvm -machine-outliner-reruns=2}"
+# No machine outliner: pi32v2-llvm outlines call sequences without saving rets, so an outlined helper returns into
+# itself (the FM-1 crashed in pat_loop at start).
+: "${FM1B_OPEN_CFLAGS:=-fdata-sections -fmerge-all-constants -fno-unroll-loops}"
 : "${FM1B_OPEN_LDFLAGS:=--icf=safe}"
 export JIELI_TOOLCHAIN AC79_SDK FM1B_OPEN_CFLAGS FM1B_OPEN_LDFLAGS
 PY="${PYTHON:-python3}"

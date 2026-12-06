@@ -24,7 +24,7 @@ expect page Play
 expect knobs vmode porta bend oct
 turn SELECT 1
 expect page Play_2
-expect knobs ksub - - volume
+expect knobs ksub penv vel volume
 turn SELECT 1
 expect page Engine
 turn SELECT -1

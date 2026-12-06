@@ -126,7 +126,7 @@ turn ALGO 1
 row NOTES
 turn ALGO -1
 tap HOME
-expect theme 0
+expect theme 5
 expect sendnotes 0
 # SAVE TO its own slot (GLO's list): the settings reach the slot's header, kept over a restart
 tap GLO
@@ -135,12 +135,12 @@ row SAVE TO
 tap SEL
 wait 100
 expect spat2.2 2
-expect theme 0
+expect theme 5
 expect sendnotes 0
 reboot
 wait 400
-expect theme 0
+expect theme 5
 expect sendnotes 0
 projnew
-expect theme 0
+expect theme 5
 expect sendnotes 0

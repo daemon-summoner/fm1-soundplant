@@ -659,7 +659,20 @@ try {
     refuses("   a pattern of 65 steps", edit((s) => { s.patterns[0][0].len = 65; }), /length/);
     refuses("   a step length of 113", edit((s) => { s.patterns[0][0].steps[0].len = 113; }), /length/);
     refuses("   a nudge of 13", edit((s) => { s.patterns[0][0].steps[0].nudge = 13; }), /nudge/);
-    refuses("   a condition of 135", edit((s) => { s.patterns[0][0].steps[0].cond = 135; }), /condition/);
+    refuses("   a condition of 137", edit((s) => { s.patterns[0][0].steps[0].cond = 137; }), /condition/);
+    check("   conditions FILL (135) and !FILL (136) are accepted", thrown(edit((s) => {
+      s.patterns[0][0].steps[0].cond = P.COND_FILL;
+      s.patterns[0][0].steps[1].cond = P.COND_NOFILL;
+    })) === null);
+    check("   Format 38 chord/glitch/bus/autofill round-trip cleanly", (() => {
+      const m = P.decode(images.B);
+      m.slots[1].chord.on = 2; m.slots[1].chord.bank = 5; m.slots[1].chord.complex = 3;
+      m.slots[1].glitch.mode = 1; m.slots[1].glitch.busFlavor = 2; m.slots[1].glitch.busAb = 1; m.slots[1].glitch.fillAuto = 2;
+      const m2 = P.decode(P.encode(m));
+      return m2.slots[1].chord.on === 2 && m2.slots[1].chord.bank === 5 && m2.slots[1].chord.complex === 3 &&
+             m2.slots[1].glitch.mode === 1 && m2.slots[1].glitch.busFlavor === 2 && m2.slots[1].glitch.busAb === 1 && m2.slots[1].glitch.fillAuto === 2;
+    })());
+    refuses("   an out-of-range master bus flavor (4)", edit((s) => { s.glitch.busFlavor = 4; }), /master bus/);
     refuses("   a scene's pattern 9 (there are eight)", edit((s) => { s.scenes[0].pat[0] = 8; }), /pattern/);
     refuses("   a song of 65 parts", edit((s) => { s.song.len = 65; }), /song/);
     refuses("   a song part of 0 bars in the song", edit((s) => { s.song.slots[0].rep = 0; }), /bars/);
@@ -715,9 +728,9 @@ try {
           P.stepLenQuarters(0) === 0 && P.stepLenQuarters(1) === 1 && P.stepLenQuarters(64) === 64 && P.stepLenQuarters(65) === 68 && P.stepLenQuarters(112) === 256);
     check("   ... a code survives quarters and back, the whole range", Array.from({ length: 112 }, (_, k) => k + 1).every((c) => P.stepLenCode(P.stepLenQuarters(c)) === c));
     check("   ... quarters between whole steps round up, and past 64 steps stop at the longest", P.stepLenCode(69) === 66 && P.stepLenCode(1000) === 112 && P.stepLenCode(0) === 1);
-    check("   conditions: always, a chance in %, and the A:B cycles from 100 (1:2 2:2 1:3 ... 8:8)",
+    check("   conditions: always, a chance in %, A:B cycles from 100, and FILL/!FILL (135/136)",
           P.condText(0) === "always" && P.condText(1) === "1 %" && P.condText(99) === "99 %" && P.condText(100) === "1:2" && P.condText(101) === "2:2" &&
-          P.condText(102) === "1:3" && P.condText(134) === "8:8");
+          P.condText(102) === "1:3" && P.condText(134) === "8:8" && P.condText(135) === "FILL" && P.condText(136) === "!FILL");
     check("   there are 35 cycles: a count of 8 beats makes 36", P.COND_NAB === 35 && P.condAB(34).join(":") === "8:8" && P.condAB(35).join(":") === "8:8");
     check("   notes are named from C4 = 60 (the FM-1's own, middle C)", P.noteName(60) === "C4" && P.noteName(61) === "C#4" && P.noteName(0) === "C-1" && P.noteName(127) === "G9");
   }

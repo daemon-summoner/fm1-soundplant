@@ -648,6 +648,14 @@ int app_expect(const char *what, int *got)
         *got = (int)(meter_peak + 0.5f);
     else if (!strcmp(what, "cores"))
         *got = engine_core2_state();
+    else if (!strcmp(what, "fill_active"))
+        *got = seq_fill_active(&seq);
+    else if (!strcmp(what, "autofill"))
+        *got = pats.glitch.rsv[0] & 3;
+    else if (!strcmp(what, "ctrlall"))
+        *got = ui.ctrl_all;
+    else if (!strcmp(what, "pcat"))
+        *got = ui.pcat;
     else if (!strcmp(what, "dirty"))
         *got = ui_dirty();
     else if (!strcmp(what, "ask"))
@@ -1127,8 +1135,14 @@ static int param_of(const char *s)                 /* a TP_* name, dK.NAME (drum
     if ((s[0] == 's' || s[0] == 'S') && (s[1] == '1' || s[1] == '2') && (s[2] == 'x' || s[2] == 'X') && s[3] >= '1' &&
         s[3] <= '4' && !s[4])
         return (s[1] == '1' ? TP_S1X1 : TP_S2X1) + (s[3] - '1');
-    if (ieq(s, "rops") || ieq(s, "rratio") || ieq(s, "rdepth") || ieq(s, "rfb"))
-        return ieq(s, "rops") ? TP_ROPS : ieq(s, "rratio") ? TP_RRATIO : ieq(s, "rdepth") ? TP_RDEPTH : TP_RFB;
+    if (ieq(s, "rops") || ieq(s, "penv"))
+        return TP_FL_PENV;
+    if (ieq(s, "rratio") || ieq(s, "vel") || ieq(s, "velsens"))
+        return TP_FL_VEL;
+    if (ieq(s, "rdepth") || ieq(s, "duck"))
+        return TP_DUCK;
+    if (ieq(s, "rfb") || ieq(s, "tilt"))
+        return TP_TILT;
     host_die("no parameter", s);
     return 0;
 }
@@ -1792,7 +1806,11 @@ static int song_cmd(const char *cmd)
         step_t *st = step_or_die(pat_or_die(w[1], w[2]), w[3]);
         if (n < 5)
             host_die("chance T PAT S PCT|A:B", "");
-        if (strchr(w[4], ':')) {
+        if (ieq(w[4], "fill"))
+            k = COND_FILL;
+        else if (ieq(w[4], "nofill") || ieq(w[4], "!fill"))
+            k = COND_NOFILL;
+        else if (strchr(w[4], ':')) {
             int A = atoi(w[4]), B = atoi(strchr(w[4], ':') + 1), a2, b2;
             for (k = 0; k < COND_NAB; k++) {
                 cond_ab(k, &a2, &b2);
@@ -2368,6 +2386,27 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         run_ms(1);
     } else if (!strcmp(cmd, "glitchbake")) {        /* glitchbake TRK PAT BAR HEXMASK */
         seq_glitch_bake(&seq, (atoi(a) - 1) & 7, (atoi(b) - 1) & (NPATT - 1), atoi(c) & 3, (uint32_t)strtoul(d, 0, 0));
+    } else if (!strcmp(cmd, "fill")) {              /* fill on|off: live manual FILL condition */
+        seq.fill_live = (uint8_t)(!strcmp(a, "on") || atoi(a) != 0);
+        run_ms(1);
+    } else if (!strcmp(cmd, "autofill")) {          /* autofill 0..3: 0=off 1=4b 2=8b 3=16b */
+        pats.glitch.rsv[0] = (uint8_t)((pats.glitch.rsv[0] & ~3u) | (atoi(a) & 3u));
+        run_ms(1);
+    } else if (!strcmp(cmd, "ctrlall")) {           /* ctrlall 0|1: Elektron-style Control-All toggle */
+        ui.ctrl_all = (uint8_t)(!strcmp(a, "on") || atoi(a) != 0);
+        run_ms(1);
+    } else if (!strcmp(cmd, "perfsnap")) {          /* perfsnap: save live performance snapshot */
+        perf_snap_take();
+        run_ms(1);
+    } else if (!strcmp(cmd, "perfreload")) {        /* perfreload: restore live performance snapshot */
+        perf_snap_reload();
+        run_ms(1);
+    } else if (!strcmp(cmd, "macro")) {             /* macro SLOT 0..127: apply 4-slot live macro (0..3) */
+        perf_macro_apply(atoi(a) & 3, atoi(b));
+        run_ms(1);
+    } else if (!strcmp(cmd, "pcat")) {              /* pcat 0..7: preset category filter */
+        ui.pcat = (uint8_t)(atoi(a) % 8);
+        run_ms(1);
     } else if (!strcmp(cmd, "bpm"))
         set_tempo_x10((int)(atof(a) * 10.0 + 0.5));     /* the project's tempo (saved with it), as SELECT turns it */
     else if (!strcmp(cmd, "projnew"))              /* as Setup's NEW PROJECT */

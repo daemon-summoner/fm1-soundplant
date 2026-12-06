@@ -31,6 +31,22 @@ export function titleOf(list, state) {
 
 export const knobText = (state) => state.knobs.filter((k) => k.label).map((k) => `${k.label} ${k.value}`).join(", ");
 
+// Shareable Flora/track patch links: #preset=<base64url of user_preset_t>
+export function encodePatchHash(bytes) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i] & 0xFF);
+  return "#preset=" + btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+export function decodePatchHash(hash) {
+  if (typeof hash !== "string" || !hash.startsWith("#preset=")) return null;
+  const b64 = hash.slice(8).replace(/-/g, "+").replace(/_/g, "/");
+  if (!b64 || b64.length > 256 || !/^[A-Za-z0-9+/]+$/.test(b64)) return null;
+  const pad = b64 + "=".repeat((4 - b64.length % 4) % 4);
+  const raw = atob(pad);
+  if (raw.length < 16 || raw.length > 128) return null;
+  return Array.from(raw, (c) => c.charCodeAt(0) & 0xFF);
+}
+
 // the worklet's lab commands as promises: apply(track, index), track(track), info(), watch(on) answer with the firmware's
 // state { track, engine, name, knobs } (watch: nothing) or reject with the firmware's words; onState(f) takes the
 // states it posts while watched. No answer in `timeout` ms rejects.
@@ -62,6 +78,9 @@ export function client(port, timeout = 4000) {
   });
   return {
     apply: (track, index) => call({ op: "apply", track, index }),
+    scramble: (track) => call({ op: "scramble", track }),
+    getPatch: (track) => call({ op: "getPatch", track }),
+    setPatch: (track, bytes) => call({ op: "setPatch", track, bytes }),
     track: (track) => call({ op: "track", track }),
     info: () => call({ op: "info" }),
     watch: (on) => call({ op: "watch", on }),
@@ -120,7 +139,8 @@ async function build() {
   const list = await res.json();
   if (list.presets.length !== list.count) throw new Error(`presets.json lists ${list.presets.length} presets and says ${list.count}.`);
 
-  const search = $("presets-search"), trackSel = $("presets-track"), again = $("presets-again"), count = $("presets-count"),
+  const search = $("presets-search"), trackSel = $("presets-track"), again = $("presets-again"),
+    randomBtn = $("presets-random"), shareBtn = $("presets-share"), count = $("presets-count"),
     listEl = $("presets-list"), nowTitle = $("presets-now-title"), nowKnobs = $("presets-now-knobs"), off = $("presets-off"),
     note = $("presets-status"), problem = $("presets-error");
   let link = null, latest = 0, tabbed = null;
@@ -270,6 +290,38 @@ async function build() {
       fail(e && e.message || String(e));
     }
   });
+  if (randomBtn) {
+    randomBtn.addEventListener("click", async () => {
+      try {
+        const track = Number(trackSel.value);
+        const got = await link.client.scramble(track);
+        show(got);
+        say(`Randomized T${track + 1}. Knobs: ${knobText(got)}.`);
+        await link.play();
+      } catch (e) {
+        fail(e && e.message || String(e));
+      }
+    });
+  }
+  if (shareBtn) {
+    shareBtn.addEventListener("click", async () => {
+      try {
+        const track = Number(trackSel.value);
+        const got = await link.client.getPatch(track);
+        const hash = encodePatchHash(got.bytes);
+        const url = `${location.origin}${location.pathname}${location.search}${hash}`;
+        try { history.replaceState(null, "", hash); } catch {}
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(url);
+          say(`Copied shareable patch link for T${track + 1} to your clipboard.`);
+        } else {
+          say(`Shareable link ready in the address bar: ${url}`);
+        }
+      } catch (e) {
+        fail(e && e.message || String(e));
+      }
+    });
+  }
   trackSel.addEventListener("change", async () => {
     try {
       const got = await link.client.track(Number(trackSel.value));
@@ -287,11 +339,22 @@ async function build() {
         link = connection;
         link.client.onState(show);
         await link.client.watch(true);
-        show(await link.client.info());
+        const cur = await link.client.info();
+        show(cur);
         for (const b of buttons) b.removeAttribute("aria-disabled");
         trackSel.disabled = again.disabled = false;
+        if (randomBtn) randomBtn.disabled = false;
+        if (shareBtn) shareBtn.disabled = false;
         off.hidden = true;
-        say("");
+        const shared = typeof location !== "undefined" ? decodePatchHash(location.hash) : null;
+        if (shared) {
+          const t = cur.engine === 1 ? 1 : cur.track;
+          const got = await link.client.setPatch(t, shared);
+          show(got);
+          say(`Loaded shared patch "${got.name || "custom"}" onto T${got.track + 1}.`);
+        } else {
+          say("");
+        }
       } catch (e) {
         link = null;
         fail(`The Preset lab could not start: ${e && e.message || e}`);

@@ -44,6 +44,34 @@ WEB_EXPORT int soundplant_x_start(int scene, int loops)   /* scene < 0: the song
     return soundplant_render_start(scene, loops);
 }
 WEB_EXPORT int soundplant_x_playing(void) { return soundplant_render_playing(); }
+WEB_EXPORT void soundplant_x_solo(uint32_t mask) { synth_host_solo = (uint16_t)(mask ? mask : 0xFFFFu); }
+WEB_EXPORT uint32_t soundplant_x_track_mask(int scene)
+{
+    uint32_t mask = 0u;
+    for (int t = 0; t < NTRK; t++) {
+        uint32_t pmask = 0u;
+        if (scene >= 0 && scene < NSCENE)
+            pmask |= 1u << (pats.scene[scene].pat[t] % NPATT);
+        else if (pats.song.len > 0) {
+            for (int k = 0; k < pats.song.len && k < NSONG; k++) {
+                int sc = pats.song.slot[k].scene % NSCENE;
+                pmask |= 1u << (pats.scene[sc].pat[t] % NPATT);
+            }
+        } else
+            pmask = 0xFFu;
+        for (int p = 0; p < NPATT && !(mask >> t & 1u); p++) {
+            if (!(pmask >> p & 1u))
+                continue;
+            const tpat_t *tp = &pats.pat[t][p];
+            for (int s = 0; s < tp->len && s < NSTEP; s++)
+                if (!step_empty(&tp->st[s])) {
+                    mask |= 1u << t;
+                    break;
+                }
+        }
+    }
+    return mask ? mask : 0xFFu;
+}
 
 /* the presets page's level fit (app/web/presets/convert.js fitVolume, as tools/soundplant_presets.py level_fit): a preset as
  * saved (presets format fmt) in soundplant_x_pbuf, on track 2 (ui.c preset_apply_u), a two-octave chord at full velocity

@@ -155,6 +155,63 @@ export async function exportRender(pick, progress = () => {}) {
   return wavOf(chunks, frames);
 }
 
+/** files: [{name, data: Uint8Array}] -> uncompressed Store-ZIP (PKZIP method 0, zero dependencies) */
+export function zipOf(files) {
+  const enc = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0) & 0xFF);
+  const recs = files.map((f) => ({ name: enc(f.name), data: f.data, crc: crc32(f.data), off: 0 }));
+  let localLen = 0, cdLen = 0;
+  for (const r of recs) {
+    r.off = localLen;
+    localLen += 30 + r.name.length + r.data.length;
+    cdLen += 46 + r.name.length;
+  }
+  const out = new Uint8Array(localLen + cdLen + 22), v = new DataView(out.buffer);
+  let p = 0;
+  for (const r of recs) {
+    v.setUint32(p, 0x04034B50, true); v.setUint16(p + 4, 20, true);
+    v.setUint32(p + 14, r.crc, true); v.setUint32(p + 18, r.data.length, true); v.setUint32(p + 22, r.data.length, true);
+    v.setUint16(p + 26, r.name.length, true);
+    out.set(r.name, p + 30); p += 30 + r.name.length;
+    out.set(r.data, p); p += r.data.length;
+  }
+  const cdOff = p;
+  for (const r of recs) {
+    v.setUint32(p, 0x02014B50, true); v.setUint16(p + 4, 20, true); v.setUint16(p + 6, 20, true);
+    v.setUint32(p + 16, r.crc, true); v.setUint32(p + 20, r.data.length, true); v.setUint32(p + 24, r.data.length, true);
+    v.setUint16(p + 28, r.name.length, true); v.setUint32(p + 42, r.off, true);
+    out.set(r.name, p + 46); p += 46 + r.name.length;
+  }
+  v.setUint32(p, 0x06054B50, true);
+  v.setUint16(p + 8, recs.length, true); v.setUint16(p + 10, recs.length, true);
+  v.setUint32(p + 12, cdLen, true); v.setUint32(p + 16, cdOff, true);
+  return out;
+}
+
+/** pick {slot, scene, loops}: Master WAV + each active track stem (T1..T8) packed in a Store-ZIP */
+export async function exportStems(pick, progress = () => {}) {
+  exportOpen(pick.slot);
+  const mask = ex.soundplant_x_track_mask ? (ex.soundplant_x_track_mask(pick.scene) >>> 0) : 0xFF;
+  const active = [];
+  for (let t = 0; t < 8; t++) if (mask & (1 << t)) active.push(t);
+  const total = 1 + active.length;
+  const files = [];
+  try {
+    if (ex.soundplant_x_solo) ex.soundplant_x_solo(0xFFFF);
+    const master = await exportRender(pick, (p) => progress(p / total));
+    files.push({ name: "00-master.wav", data: master });
+    for (let i = 0; i < active.length; i++) {
+      const t = active[i];
+      if (ex.soundplant_x_solo) ex.soundplant_x_solo((1 << t) | 0xFF00);
+      const stem = await exportRender(pick, (p) => progress((1 + i + p) / total));
+      files.push({ name: `0${t + 1}-track-${t + 1}.wav`, data: stem });
+    }
+  } finally {
+    if (ex.soundplant_x_solo) ex.soundplant_x_solo(0xFFFF);
+  }
+  progress(1);
+  return zipOf(files);
+}
+
 function wavOf(chunks, frames) {
   const data = frames * 4, out = new Uint8Array(44 + data), v = new DataView(out.buffer);
   const str = (o, s) => { for (let i = 0; i < 4; i++) out[o + i] = s.charCodeAt(i); };

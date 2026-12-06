@@ -1856,6 +1856,17 @@ static void fire_aux(seq_t *s, int t, const step_t *st, int p, uint32_t L, const
     }
 }
 
+int seq_fill_active(const seq_t *s)
+{
+    if (s->fill_live)
+        return 1;
+    unsigned fa = s->P ? (s->P->glitch.rsv[0] & 3u) : 0u;
+    if (!fa)
+        return 0;
+    uint32_t period = 2u << fa; /* 1->4 bars, 2->8 bars, 3->16 bars */
+    return ((s->step_tick >> 4) % period) == period - 1u;
+}
+
 /* a step's (or a kit hit's) condition c: does it play on this pass? */
 static int cond_plays(seq_t *s, int t, int c)
 {
@@ -1868,6 +1879,10 @@ static int cond_plays(seq_t *s, int t, int c)
         cond_ab(c - COND_AB, &a, &b);
         if ((int)(tr->pass % (uint32_t)b) != a - 1)
             return 0;
+    } else if (c == COND_FILL) {
+        return seq_fill_active(s);
+    } else if (c == COND_NOFILL) {
+        return !seq_fill_active(s);
     }
     return 1;
 }

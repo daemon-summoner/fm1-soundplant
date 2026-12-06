@@ -81,6 +81,11 @@
         <option value="1">once</option><option value="2">2 times</option><option value="4">4 times</option>
         <option value="8">8 times</option><option value="16">16 times</option>
       </select>
+      <label for="format">Output</label>
+      <select id="format" disabled>
+        <option value="wav">Master WAV</option>
+        <option value="stems">Master + Track Stems (ZIP)</option>
+      </select>
     </div></li>
     <li><div class="row">
       <button id="go" aria-disabled="true">Export</button>
@@ -131,7 +136,7 @@ function setGo() {                                  // (aria-disabled: focus sta
 }
 function lock(on) {
   busy = on;
-  for (const id of ["file", "proj", "what"]) $(id).disabled = on || (id !== "file" && !ready);
+  for (const id of ["file", "proj", "what", "format"]) $(id).disabled = on || (id !== "file" && !ready);
   $("loops").disabled = on || !ready || $("what").value === "song";
   setGo();
 }
@@ -234,17 +239,18 @@ async function openProject(slot) {
 
 async function exportIt() {
   if (busy || !ready) return;
-  const slot = Number($("proj").value), what = $("what").value;
+  const slot = Number($("proj").value), what = $("what").value, stems = $("format").value === "stems";
   const pick = what === "song" ? { slot, scene: -1 } : { slot, scene: Number(what), loops: Number($("loops").value) };
-  const name = `soundplant-8-proj-${slot + 1}-` + (what === "song" ? "song" : `scene-${Number(what) + 1}`) + ".wav";
+  const base = `soundplant-8-proj-${slot + 1}-` + (what === "song" ? "song" : `scene-${Number(what) + 1}`);
+  const name = stems ? `${base}-stems.zip` : `${base}.wav`;
   lock(true);
   const bar = $("bar");
   bar.value = 0; bar.hidden = false;
   shown = { at: 0, pct: -100 };
-  say("Exporting…");
+  say(stems ? "Exporting stems…" : "Exporting…");
   try {
-    const m = await ask({ type: "render", pick }, [], (p) => { bar.value = p; sayPct(p); });
-    const url = URL.createObjectURL(new Blob([m.bytes], { type: "audio/wav" }));
+    const m = await ask({ type: stems ? "stems" : "render", pick }, [], (p) => { bar.value = p; sayPct(p, stems ? "Exporting stems" : "Exporting"); });
+    const url = URL.createObjectURL(new Blob([m.bytes], { type: stems ? "application/zip" : "audio/wav" }));
     const a = document.createElement("a");
     a.href = url; a.download = name;
     document.body.append(a); a.click(); a.remove();

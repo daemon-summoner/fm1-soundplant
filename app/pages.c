@@ -40,6 +40,18 @@ static const theme_t THEMES[] = {
      RGB(142, 156, 214), RGB(240, 246, 255), RGB(122, 138, 206), RGB(255, 48, 64), RGB(32, 220, 255),
      {RGB(255, 72, 208), RGB(40, 255, 178), RGB(255, 232, 120), RGB(32, 220, 255), RGB(82, 138, 255),
       RGB(189, 90, 255), RGB(166, 255, 92), RGB(255, 166, 238)}, 6, 10, 1},
+    {"biolume", RGB(5, 9, 18), RGB(11, 20, 36), RGB(20, 36, 62), RGB(32, 56, 92), RGB(62, 98, 138),
+     RGB(132, 190, 214), RGB(232, 252, 255), RGB(94, 234, 212), RGB(255, 48, 64), RGB(94, 234, 212),
+     {RGB(64, 244, 204), RGB(255, 108, 224), RGB(156, 255, 96), RGB(72, 176, 255), RGB(255, 228, 96),
+      RGB(184, 108, 255), RGB(214, 236, 255), RGB(255, 172, 116)}, 6, 10, 1},
+    {"acid lab", RGB(7, 10, 8), RGB(15, 22, 17), RGB(26, 38, 29), RGB(40, 58, 44), RGB(74, 104, 80),
+     RGB(148, 198, 156), RGB(234, 255, 236), RGB(120, 224, 132), RGB(255, 44, 48), RGB(164, 255, 72),
+     {RGB(164, 255, 72), RGB(255, 208, 56), RGB(64, 244, 184), RGB(255, 128, 216), RGB(96, 224, 255),
+      RGB(196, 132, 255), RGB(104, 156, 255), RGB(240, 248, 176)}, 6, 10, 1},
+    {"studio", RGB(18, 16, 15), RGB(34, 30, 28), RGB(54, 48, 44), RGB(68, 60, 56), RGB(112, 100, 92),
+     RGB(184, 168, 156), RGB(246, 238, 228), RGB(218, 136, 98), RGB(232, 52, 44), RGB(242, 186, 122),
+     {RGB(238, 142, 82), RGB(96, 204, 184), RGB(242, 208, 92), RGB(108, 176, 238), RGB(218, 124, 198),
+      RGB(148, 204, 108), RGB(156, 136, 226), RGB(228, 212, 184)}, 6, 9, 0},
 };
 #define NTHEMES (sizeof THEMES / sizeof THEMES[0])
 #define THEME_DEFAULT 4
@@ -432,6 +444,7 @@ static struct {
     uint8_t mpick_t, mpick_p, mpick_k;               /* its SEL list's ADD LANE: the track (T1-T8, FX I, FX II, the
                                                       * master), its page (of mod_pages), its knob */
     uint8_t glo_pg;                                  /* the GLO page last visited (GLO opens it again; 0: Mix) */
+    uint8_t ctrl_all, pcat, perf_macro[4];           /* Control-All; Preset category filter; 4-slot live macro amounts */
     uint8_t cat_k, cat_n;                            /* the centre catch: the knob holding at the centre + 1, the
                                                       * detents it still holds for (centre_catch) */
 } ui;
@@ -459,6 +472,8 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_RO
        A_CH_GEN_PROG, A_CH_RETIME, A_CH_MUTATE, A_CH_RHYTHM, A_CH_CTYPE, A_CH_BARS, A_CH_SPICE, A_CH_SEED,
        A_GL_BAKE, A_GL_GATE, A_GL_STAIR,
        A_BUS_FLAVOR, A_BUS_AB,
+       A_TRK_DUCK, A_TRK_TILT, A_FILL_LIVE, A_FILL_AUTO, A_CTRL_ALL, A_PERF_SNAP, A_PERF_RELOAD, A_PRESET_CAT,
+       A_MACRO_0, A_MACRO_1, A_MACRO_2, A_MACRO_3,
        A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4, NACTIONS };   /* (A_SLOT_X*: a slot page's
                                                      * extras, the last: pick_sets; A_GO_FX*: Sends' way to GLO's FX I, FX II) */
 static const char ACTION_NAMES[] =
@@ -483,7 +498,24 @@ static const char ACTION_NAMES[] =
     "GENERATE PROG\0RE-TIME PROG\0MUTATE PROG\0PROG TIMING\0PROG STYLE\0PROG BARS\0PROG SPICE\0PROG SEED\0"
     "BAKE GLITCH TO BAR\0GATE PATTERN\0STAIR MODE\0"
     "BUS FLAVOR\0BUS A/B\0"
+    "SC DUCK\0TILT EQ\0FILL NOW\0AUTO-FILL\0CONTROL ALL\0SNAP STATE\0RELOAD STATE\0CATEGORY\0"
+    "RISER\0DROP\0MELT\0BREAKDOWN\0"
     "EXTRA 1\0EXTRA 2\0EXTRA 3\0EXTRA 4";
+static const char *const PCAT_N[8] = {"all", "bass", "lead", "chord", "pluck", "pad", "keys", "fx"};
+static const char *const FILL_AUTO_N[4] = {"off", "4 bars", "8 bars", "16 bars"};
+static int pcat_match(int cat, int role)
+{
+    switch (cat & 7) {
+    case 1: return role == RL_BASS;
+    case 2: return role == RL_LEAD || role == RL_BRASS || role == RL_STRINGS;
+    case 3: return role == RL_CHORD || role == RL_STAB;
+    case 4: return role == RL_PLUCK || role == RL_BELL;
+    case 5: return role == RL_PAD || role == RL_VOICE;
+    case 6: return role == RL_KEYS;
+    case 7: return role == RL_FX || role == RL_LOOP || role == RL_DRUM;
+    default: return 1;
+    }
+}
 #define NFL_TYPE 9
 static const char *const FL_TYPE_N[NFL_TYPE] = {
     "analog", "acid 303", "wtable", "fm 2-op", "chord", "modal", "sample", "slice 8", "grain"};
@@ -547,6 +579,8 @@ static int pick_sets(int a)
     case A_CH_RHYTHM: case A_CH_CTYPE: case A_CH_BARS: case A_CH_SPICE: case A_CH_SEED:
     case A_GL_GATE: case A_GL_STAIR:
     case A_BUS_FLAVOR: case A_BUS_AB:
+    case A_TRK_DUCK: case A_TRK_TILT: case A_FILL_LIVE: case A_FILL_AUTO: case A_CTRL_ALL: case A_PRESET_CAT:
+    case A_MACRO_0: case A_MACRO_1: case A_MACRO_2: case A_MACRO_3:
         return 1;
     default:
         return 0;
@@ -557,7 +591,7 @@ static const char MIDI_CC_ROWS[] =
     "KNOB 1 CC\0KNOB 2 CC\0KNOB 3 CC\0KNOB 4 CC\0KNOB 5 CC\0KNOB 6 CC\0KNOB 7 CC\0KNOB 8 CC";
 /* the weave's ways (pattern.h WV_*): what this pattern keeps of itself */
 static const char *const WEAVE_NAME[NWV] = {"bars", "steps", "rhythm", "pitch"};
-#define LIST_ROWS 40                  /* (HOME's, EDIT's: their pages' knobs, their actions, the sections' names) */
+#define LIST_ROWS 48                  /* (HOME's, EDIT's, GLO's: their pages' knobs, their actions, the sections' names) */
 #define LIST_SHOWN 10                 /* rows of LIST_RH on the screen (a section's name is LIST_HH) */
 #define LIST_RH (LARGE ? 26 : 20)     /* (large type: taller rows, about seven on the screen) */
 #define LIST_HH (LARGE ? 20 : 14)
@@ -1185,8 +1219,10 @@ static int tp_page_param(int p, int k, int trk)
             static const uint16_t MX[4] = {TP_O2FINE, TP_X3, TP_X4, TP_HPF};
             return MX[k];
         }
-        if (p == P_PLAY2)
-            return k == 0 ? TP_KSUB : k == 3 ? TP_VOLUME : -1;
+        if (p == P_PLAY2) {
+            static const uint16_t P2[4] = {TP_KSUB, TP_FL_PENV, TP_FL_VEL, TP_VOLUME};
+            return P2[k];
+        }
     }
     if (p == P_SUB && !x_page(trk))
         return -1;
@@ -2113,6 +2149,10 @@ static void cond_text(int c, char *t)
         s_cat(t, "always");
     else if (c < COND_AB)
         s_cat(num_s((uint32_t)c, t), "%");
+    else if (c == COND_FILL)
+        s_cat(t, "FILL");
+    else if (c == COND_NOFILL)
+        s_cat(t, "!FILL");
     else {
         int a, b;
         cond_ab(c - COND_AB, &a, &b);
@@ -4250,8 +4290,10 @@ static void list_sound(int trk)
     } else if (!is_aux(trk)) {
         list_head("sound");
         int np = preset_count();
-        if (np > 0)
+        if (np > 0) {
+            list_p(A_PRESET_CAT, PCAT_N[ui.pcat & 7]);
             list_p(A_PRESET, preset_name_of(ui.pick_preset % np));
+        }
         if (is_flora(trk))
             list_p(A_FLORA_TYPE, FL_TYPE_N[ui.pick_ftype % NFL_TYPE]);
         list_p(A_ENGINE, EG_NAME[ui.pick_engine % NENGINE]);
@@ -4337,12 +4379,28 @@ static void list_slot(int pg)
  * list_slot) */
 static void list_mix(int g)
 {
-    static char by[8], rel[12], lev[8], pol[8];
+    static char by[8], rel[12], lev[8], pol[8], dk[12], tl[12];
+    int trk = sel_trk();
     for (int gi = 0; gi < group_n(g); gi++) {
         int p = grp_page(g, gi);
         if (p == P_SETUP || p == P_STATUS || fx_page(p))   /* (FX I and FX II: their own lists, the effects) */
             continue;
         list_page_section(p);
+        if (p == P_MIX && !is_aux(trk) && !is_drum(trk)) {
+            char un[8];
+            tp_text_par(TP_DUCK, proj.trk[trk].par[TP_DUCK], proj.trk[trk].par, dk, un);
+            if (un[0]) s_cat(dk, un);
+            list_p(A_TRK_DUCK, dk);
+            tp_text_par(TP_TILT, proj.trk[trk].par[TP_TILT], proj.trk[trk].par, tl, un);
+            if (un[0]) s_cat(tl, un);
+            list_p(A_TRK_TILT, tl);
+            list_head("perform");
+            list_p(A_CTRL_ALL, ui.ctrl_all ? "on" : "off");
+            list_p(A_FILL_LIVE, seq.fill_live ? "on" : "off");
+            list_p(A_FILL_AUTO, FILL_AUTO_N[pats.glitch.rsv[0] & 3u]);
+            list_a(A_PERF_SNAP);
+            list_a(A_PERF_RELOAD);
+        }
         if (p == P_MASTER) {
             list_p(A_BUS_FLAVOR, MBUS_NAME[pats.glitch.bus_flavor % NMBUS]);
             list_p(A_BUS_AB, pats.glitch.bus_ab ? "B active" : "A bypass");
@@ -4511,6 +4569,19 @@ static void list_build(void)
         num_s((uint32_t)(pats.glitch.gate_pat & 7) + 1u, s_cat(gp_t, "G"));
         list_p(A_GL_GATE, gp_t);
         list_p(A_GL_STAIR, ST_N[pats.glitch.stair_mode % 3]);
+        list_head("perform");
+        list_p(A_FILL_LIVE, seq.fill_live ? "on" : "off");
+        list_p(A_FILL_AUTO, FILL_AUTO_N[pats.glitch.rsv[0] & 3u]);
+        list_p(A_CTRL_ALL, ui.ctrl_all ? "on" : "off");
+        {
+            static char mv[4][6];
+            for (int mi = 0; mi < 4; mi++) {
+                num_s(ui.perf_macro[mi], mv[mi]);
+                list_p(A_MACRO_0 + mi, mv[mi]);
+            }
+        }
+        list_a(A_PERF_SNAP);
+        list_a(A_PERF_RELOAD);
     } else if (keep == P_WEAVE) {
         if (wv_from(trk)) {
             int to = pat_first_empty(trk);
@@ -5871,9 +5942,10 @@ static void pic_flora(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
         for (int j = n - 1; j >= 0; j--) {
             pen_t pn = {0};
             float o = n > 1 ? OFF[j] : 0.0f, dr = n > 1 ? o * det * (float)f / 24.0f : 0.0f;
+            float al = amp * (0.68f + 0.28f * pic_lvl);
             for (int32_t x = 0; x <= w; x += 2) {
                 float ph = (float)x / (float)w * 2.5f + dr, fr = ph - fm_floorf(ph);
-                pen_to(&pn, (float)(x0 + x), cy - o * fan - flora_wave_y(fr, wv) * amp * 0.75f, j == 0 ? K_NOW : K_DIM);
+                pen_to(&pn, (float)(x0 + x), cy - o * fan - flora_wave_y(fr, wv) * al, j == 0 ? K_NOW : K_DIM);
             }
         }
         if (acid) {
@@ -5888,7 +5960,7 @@ static void pic_flora(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
             }
         }
         if (!LARGE && h >= 66) {
-            char st[36], *e = st;
+            char st[48], *e = st;
             *e = 0;
             if (p[TP_VMODE] == VM_MONO || p[TP_VMODE] == VM_LEGATO)
                 e = s_cat(e, p[TP_VMODE] == VM_LEGATO ? "legato" : "mono");
@@ -5900,6 +5972,10 @@ static void pic_flora(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8_
                 e = s_cat(e, " +sub");
             if (p[TP_KSYNC])
                 e = s_cat(e, " +fold");
+            if (p[TP_FL_PENV])
+                e = s_cat(e, " +penv");
+            if (p[TP_FTYPE] == FT_FORMANT)
+                e = s_cat(e, " fmt");
             cv_text(x0, y0 + h - 12, &FONT_XS, st, K_DIM);
         }
     }
@@ -6741,9 +6817,26 @@ static void draw_filter(void)
             int steep = ft == FT_LP24 || ft == FT_LADDER, hp = ft == FT_HP12, bp = ft == FT_BP12;
             pen_t pn = {0};
             (void)py;
-            for (int32_t x = 0; x <= w; x++) {
-                float y = filt_y(filt_db((float)(x0 + x - fm), q, hp, bp, steep), y0, hh);
-                ys[x] = y < (float)y0 ? (float)y0 : y > (float)(y0 + hh) ? (float)(y0 + hh) : y;
+            if (ft == FT_FORMANT) {
+                static const float VF1[5] = {730.0f, 530.0f, 270.0f, 570.0f, 300.0f};
+                static const float VF2[5] = {1090.0f, 1840.0f, 2290.0f, 840.0f, 870.0f};
+                float u = (float)cut * (4.0f / 127.0f);
+                int idx = (int)u;
+                float fr = u - (float)idx;
+                if (idx >= 4) { idx = 3; fr = 1.0f; }
+                float f1x = (float)x0 + fm_log2f((VF1[idx] + (VF1[idx + 1] - VF1[idx]) * fr) * 0.02f) * 22.0f;
+                float f2x = (float)x0 + fm_log2f((VF2[idx] + (VF2[idx + 1] - VF2[idx]) * fr) * 0.02f) * 22.0f;
+                for (int32_t x = 0; x <= w; x++) {
+                    float d1 = filt_db((float)(x0 + x) - f1x, q * 0.85f, 0, 1, 0);
+                    float d2 = filt_db((float)(x0 + x) - f2x, q * 0.85f, 0, 1, 0);
+                    float y = filt_y(d1 > d2 ? d1 : d2, y0, hh);
+                    ys[x] = y < (float)y0 ? (float)y0 : y > (float)(y0 + hh) ? (float)(y0 + hh) : y;
+                }
+            } else {
+                for (int32_t x = 0; x <= w; x++) {
+                    float y = filt_y(filt_db((float)(x0 + x - fm), q, hp, bp, steep), y0, hh);
+                    ys[x] = y < (float)y0 ? (float)y0 : y > (float)(y0 + hh) ? (float)(y0 + hh) : y;
+                }
             }
             for (int32_t x = 0; x < w; x++) {            /* under the curve, the track's colour thinned */
                 int32_t yt = f_floor(ys[x] + 1.5f);
@@ -6754,7 +6847,12 @@ static void draw_filter(void)
                 pen_to(&pn, (float)(x0 + x), ys[x], K_NOW);
         }
         cv_rect(fc, y0, 1, hh, K_FAINT);
-        cv_text(x0, y0 + hh + 3, &FONT_XS, tp_info_par(TP_FTYPE, p)->names[ft], K_DIM);
+        if (ft == FT_FORMANT) {
+            static const char *const VN[5] = {"formant A", "formant E", "formant I", "formant O", "formant U"};
+            int vi = (cut * 4 + 63) / 127;
+            cv_text(x0, y0 + hh + 3, &FONT_XS, VN[vi > 4 ? 4 : vi], K_DIM);
+        } else
+            cv_text(x0, y0 + hh + 3, &FONT_XS, tp_info_par(TP_FTYPE, p)->names[ft], K_DIM);
         text_r(x0 + w, y0 + hh + 3, &FONT_XS, p[TP_KTRK] ? "key tracking on" : "", K_DIM);
     }
 }
@@ -7419,11 +7517,15 @@ static void draw_master(void)
     int32_t x0 = 16, y0 = LARGE ? 20 : 17, w = 208, hh = LARGE ? 74 : 78, cy = y0 + hh / 2;
     int pv = pg == 2 ? (int)(eng_pump_db * (float)(hh - 10) / 24.0f)   /* the pump's duck, now (pixels) */
                      : (int)(eng_clip * (float)(hh - 10));   /* how deep CLIP is clipping, now (its ceiling: all) */
+    int grv = (pg == 2 && !an.still) ? (int)(eng_gr_db * (float)(hh - 10) / 18.0f) : 0;   /* compressor gain reduction (pixels) */
     int8_t sc[SC_N];
     unsigned pk = pg == 0 ? scope_grab(sc) : 0u;     /* the EQ page: the master's wave behind its curve */
     for (int i = 0; i < NMS; i++)
         h = hash_u(h, m[i]);
-    h = hash_u(h, (uint32_t)pv);
+    h = hash_u(h, (uint32_t)pv | (uint32_t)grv << 16);
+    if (pg == 0 && !an.still)
+        for (int t = 0; t < NTRK; t++)
+            h = hash_u(h, (uint32_t)(ui_peak[t] >> 9));
     if (pk)
         h = scope_hash(h, sc);
     if (!begin_main(h))
@@ -7441,6 +7543,15 @@ static void draw_master(void)
                 text_r(224, 1, &FONT_XS, ba ? "B: active" : "A: bypass", ba ? K_TEXT : K_DIM);
         }
         cv_rect(x0, cy, w, 1, K_LINE);
+        if (pg == 0 && !an.still) {
+            /* Live 8-track energy bar strip along bottom of EQ frame */
+            for (int t = 0; t < NTRK; t++) {
+                int32_t bh = (int32_t)((uint32_t)ui_peak[t] * 18u >> 15);
+                if (bh > 18) bh = 18;
+                if (bh > 0)
+                    cv_round(x0 + 2 + t * 18, y0 + hh - bh, 14, bh, 2, col_mix(K_BG, theme->ink[t], 8));
+            }
+        }
         if (pk) {
             pen_t sp = {0};
             for (uint32_t i = 0; i < SC_N; i++)
@@ -7475,6 +7586,8 @@ static void draw_master(void)
                 int32_t x = x0 + i * 52, v = m[MS_PERC + i] * (hh - 10) / 127;
                 cv_round(x + 8, y0, 30, hh, 4, K_PANEL);
                 cv_round(x + 8, y0 + hh - v, 30, v, 4, i == 2 ? K_NOW_M : K_NOW);
+                if (i == 2 && grv > 0)                   /* compressor gain reduction hanging from top */
+                    cv_round(x + 12, y0 + 2, 22, grv < hh - 4 ? grv : hh - 4, 3, K_REC);
                 if (i == 3 && pv > 0)                    /* the pump: its duck now, hanging from the top */
                     cv_round(x + 12, y0 + 2, 22, pv < hh - 4 ? pv : hh - 4, 3, K_NOW_M);
                 text_c(x + 23, y0 + hh + 3, &FONT_XS, NM[i], K_DIM);

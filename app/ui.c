@@ -445,15 +445,25 @@ static int preset_apply(int trk, int i);
 static void preset_step(int trk, int d)
 {
     int eng = proj.trk[trk].par[TP_ENGINE], n = 0, at = -1, i, to, all, last = ui.preset_i, np = preset_count();
+    int cat = eng == EG_FLORA ? (ui.pcat & 7) : 0;
     char a[16], b[24];
+    if (cat) {                                       /* fall back to all if no preset matches the active category */
+        int any = 0;
+        for (i = 0; i < np; i++)
+            if (preset_engine(i) == eng && pcat_match(cat, preset_role_of(i)))
+                any = 1;
+        if (!any)
+            cat = 0;
+    }
     /* where it is: the preset picked last while the track still has its name (a user preset keeps the name of the
      * factory sound it came from: by name alone it is that sound, and its neighbours came next), else the first of
      * that name */
     if (last >= presets_all() || preset_engine(last) != eng ||
+        (cat && (last >= np || !pcat_match(cat, preset_role_of(last)))) ||
         !name_is(last < np ? preset_name_of(last) : user_name[last - np], proj.trk[trk].name))
         last = -1;
     for (i = 0; i < presets_all(); i++)
-        if (preset_engine(i) == eng) {
+        if (preset_engine(i) == eng && (!cat || (i < np && pcat_match(cat, preset_role_of(i))))) {
             if (last >= 0 ? i == last : at < 0 && i < np && name_is(preset_name_of(i), proj.trk[trk].name))
                 at = n;
             n++;
@@ -465,7 +475,7 @@ static void preset_step(int trk, int d)
     all = n;
     to = at < 0 ? (d > 0 ? 0 : n - 1) : ((at + d) % n + n) % n;
     for (i = 0, n = 0; i < presets_all(); i++)
-        if (preset_engine(i) == eng && n++ == to)
+        if (preset_engine(i) == eng && (!cat || (i < np && pcat_match(cat, preset_role_of(i)))) && n++ == to)
             break;
     preset_apply(trk, i);
     ui.preset_i = (uint16_t)i;
@@ -1038,15 +1048,15 @@ static void step_knob(int k, int32_t e)          /* k 4: the nudge (OCT-/OCT+) *
                 if (mine)
                     hit_get(trk, cur_pat(trk), sh, ui.dsound % NDRUM, &h);
                 c = mine ? h.cond : st->cond;
-                c = c < COND_AB ? c + (int)e : COND_AB + clampi(c - COND_AB + (int)e, -1, COND_NAB);
+                c = c < COND_AB ? c + (int)e : COND_AB + clampi(c - COND_AB + (int)e, -1, COND_MAX - COND_AB);
                 if (c < 0)
                     c = 0;
                 if (c >= 100 && c < COND_AB)
                     c = COND_AB;
                 if (c == COND_AB - 1 && e < 0)
                     c = 99;
-                if (c >= COND_AB + COND_NAB)
-                    c = COND_AB + COND_NAB - 1;
+                if (c > COND_MAX)
+                    c = COND_MAX;
                 if (!mine)
                     st->cond = (uint8_t)c;
                 else if (r == HIT_OK) {
@@ -3076,7 +3086,7 @@ static void knob_clear(int k)
 /* a track's parameter turned by e: its value then (the centre catch on a centred one) */
 static int tp_turn(int trk, int p, int k, int32_t e)
 {
-    const int v = proj.trk[trk].par[p], nv = v + (int)e;
+    const int raw = proj.trk[trk].par[p], v = (p == TP_TILT && raw == 0) ? 64 : raw, nv = v + (int)e;
     return tp_centred(trk, p) ? centre_catch(k, v, nv, 64) : nv;
 }
 /* HOME held, a knob turned: that knob back to its default, said ("melodic", "off"): a track's parameter tp_info's (a
@@ -3201,6 +3211,7 @@ static void chord_knob(int k, int32_t e)
     }
     mark_dirty();
 }
+static void ctrl_all_apply(int trk, int p, int32_t e);
 static void knob_do(int k, int32_t e)
 {
     int trk = sel_trk(), p;
@@ -3301,9 +3312,116 @@ static void knob_do(int k, int32_t e)
     if (p < 0)
         return;
     set_tp(trk, p, tp_turn(trk, p, k, e));
+    ctrl_all_apply(trk, p, e);
     if (seq.rec && playing() && !is_aux(trk))
         seq_rec_knob(&seq, trk, p, proj.trk[trk].par[p]);
 }
+/* Elektron-style Live Performance Snapshot + Control-All + 4-Knob Perform Macros (~120 B RAM) */
+#define NPERF_P 13
+static const uint16_t PERF_P[NPERF_P] = {
+    TP_CUT, TP_RES, TP_FENV, TP_D, TP_R, TP_SEND1, TP_SEND2, TP_LEVEL, TP_PAN, TP_KSYNC, TP_X4, TP_DUCK, TP_TILT};
+static struct {
+    uint8_t valid;
+    uint8_t trk[NTRK][NPERF_P];
+    uint8_t bus_flavor, bus_ab;
+    uint8_t mfilt, dfilt, melf, comp, perc;
+    uint8_t energy;
+} perf_snap;
+
+static void perf_snap_take(void)
+{
+    for (int t = 0; t < NTRK; t++)
+        for (int i = 0; i < NPERF_P; i++)
+            perf_snap.trk[t][i] = proj.trk[t].par[PERF_P[i]];
+    perf_snap.bus_flavor = pats.glitch.bus_flavor;
+    perf_snap.bus_ab = pats.glitch.bus_ab;
+    perf_snap.mfilt = proj.master[MS_MFILT];
+    perf_snap.dfilt = proj.master[MS_DFILT];
+    perf_snap.melf = proj.master[MS_MELF];
+    perf_snap.comp = proj.master[MS_COMP];
+    perf_snap.perc = proj.master[MS_PERC];
+    perf_snap.energy = pats.gen.energy;
+    perf_snap.valid = 1;
+    memset(ui.perf_macro, 0, sizeof ui.perf_macro);
+}
+static void perf_snap_reload(void)
+{
+    if (!perf_snap.valid)
+        return;
+    for (int t = 0; t < NTRK; t++)
+        for (int i = 0; i < NPERF_P; i++)
+            set_tp(t, PERF_P[i], perf_snap.trk[t][i]);
+    pats.glitch.bus_flavor = perf_snap.bus_flavor;
+    pats.glitch.bus_ab = perf_snap.bus_ab;
+    engine_master_bus(pats.glitch.bus_flavor, pats.glitch.bus_ab);
+    master_to(MS_MFILT, perf_snap.mfilt);
+    master_to(MS_DFILT, perf_snap.dfilt);
+    master_to(MS_MELF, perf_snap.melf);
+    master_to(MS_COMP, perf_snap.comp);
+    master_to(MS_PERC, perf_snap.perc);
+    pats.gen.energy = perf_snap.energy;
+    memset(ui.perf_macro, 0, sizeof ui.perf_macro);
+}
+/* 4-slot live macro engine (0=Riser, 1=Drop, 2=Melt, 3=Breakdown; val=0 restores snapshot) */
+static void perf_macro_apply(int slot, int val)
+{
+    val = clampi(val, 0, 127);
+    if (!perf_snap.valid)
+        perf_snap_take();
+    ui.perf_macro[slot & 3] = (uint8_t)val;
+    if (val == 0) {
+        perf_snap_reload();
+        return;
+    }
+    if (slot == 0) { /* Riser: HPF sweep + reverb swell + energy boost */
+        master_to(MS_MFILT, 64 + (val * 44) / 127);
+        for (int t = 0; t < NTRK; t++)
+            if (!is_drum(t))
+                set_tp(t, TP_SEND2, clampi((int)perf_snap.trk[t][6] + (val * 60) / 127, 0, 127));
+        pats.gen.energy = (uint8_t)clampi((int)perf_snap.energy + (val * 45) / 127, 0, 127);
+    } else if (slot == 1) { /* Drop: punch bus + tight comp + melodic LPF slam */
+        pats.glitch.bus_flavor = MB_PUNCH;
+        pats.glitch.bus_ab = 1;
+        engine_master_bus(MB_PUNCH, 1);
+        master_to(MS_COMP, clampi((int)perf_snap.comp + (val * 48) / 127, 0, 127));
+        master_to(MS_MELF, 64 - (val * 30) / 127);
+    } else if (slot == 2) { /* Melt: delay + reverb + shaper warmth */
+        for (int t = 0; t < NTRK; t++)
+            if (!is_drum(t)) {
+                set_tp(t, TP_SEND1, clampi((int)perf_snap.trk[t][5] + (val * 54) / 127, 0, 127));
+                set_tp(t, TP_SEND2, clampi((int)perf_snap.trk[t][6] + (val * 48) / 127, 0, 127));
+                set_tp(t, TP_KSYNC, clampi((int)perf_snap.trk[t][9] + (val * 40) / 127, 0, 127));
+            }
+    } else if (slot == 3) { /* Breakdown: pull drums down + HPF drums + wash melodies */
+        master_to(MS_PERC, clampi((int)perf_snap.perc - (val * 85) / 127, 0, 127));
+        master_to(MS_DFILT, 64 + (val * 48) / 127);
+        for (int t = 0; t < NTRK; t++)
+            if (!is_drum(t))
+                set_tp(t, TP_SEND2, clampi((int)perf_snap.trk[t][6] + (val * 56) / 127, 0, 127));
+    }
+}
+static void ctrl_all_apply(int trk, int p, int32_t e)
+{
+    if (!ui.ctrl_all || is_aux(trk))
+        return;
+    if (is_drum(trk) && tp_is_dkey(p)) {
+        int sub = (p - TP_DRUM0) % DP_N;
+        if (sub == DP_CUT || sub == DP_RES || sub == DP_DECAY || sub == DP_DRIVE || sub == DP_SEND1 || sub == DP_SEND2)
+            for (int k = 0; k < DL_NSOUND; k++)
+                if (k != ui.dsound % DL_NSOUND)
+                    set_tp(trk, TP_DRUM(k, sub), proj.trk[trk].par[TP_DRUM(k, sub)] + (int)e);
+    } else if (!is_drum(trk)) {
+        for (int i = 0; i < NPERF_P; i++)
+            if (PERF_P[i] == p) {
+                for (int t = 0; t < NTRK; t++)
+                    if (t != trk && !is_drum(t) && !is_midi(t))
+                        set_tp(t, p, tp_turn(t, p, 0, e));
+                say("ALL TRACKS", tp_info_par(p, proj.trk[trk].par)->name);
+                break;
+            }
+    }
+}
+
 static void knob(int k, int32_t e)               /* a knob turned by hand: what it changes goes out as its CC */
 {
     uint8_t was = cc_hand;
@@ -3696,9 +3814,27 @@ static void list_change_do(int32_t e)
             }
             break;
         }
-        case A_PRESET: {
+        case A_PRESET_CAT: {
             int np = preset_count();
-            ui.pick_preset = (uint16_t)((ui.pick_preset + d + np) % (np ? np : 1));
+            ui.pcat = (uint8_t)((ui.pcat + d + 8) & 7);
+            if (ui.pcat && np) {
+                for (int i = 0; i < np; i++)
+                    if (pcat_match(ui.pcat, preset_role_of(i))) {
+                        ui.pick_preset = (uint16_t)i;
+                        break;
+                    }
+            }
+            break;
+        }
+        case A_PRESET: {
+            int np = preset_count(), cat = ui.pcat & 7;
+            if (np) {
+                for (int step = 0; step < np; step++) {
+                    ui.pick_preset = (uint16_t)((ui.pick_preset + d + np) % np);
+                    if (!cat || pcat_match(cat, preset_role_of(ui.pick_preset)))
+                        break;
+                }
+            }
             break;
         }
         case A_GEN_OCT:
@@ -3787,6 +3923,34 @@ static void list_change_do(int32_t e)
             engine_master_bus(pats.glitch.bus_flavor, pats.glitch.bus_ab);
             mark_dirty();
             break;
+        case A_TRK_DUCK:
+            if (!is_aux(sel_trk()) && !is_drum(sel_trk()))
+                set_tp(sel_trk(), TP_DUCK, proj.trk[sel_trk()].par[TP_DUCK] + (int)accel(EN_ALGO, e));
+            break;
+        case A_TRK_TILT:
+            if (!is_aux(sel_trk()) && !is_drum(sel_trk())) {
+                int raw = proj.trk[sel_trk()].par[TP_TILT], base = raw == 0 ? 64 : raw;
+                set_tp(sel_trk(), TP_TILT, clampi(base + (int)accel(EN_ALGO, e), 1, 127));
+            }
+            break;
+        case A_FILL_LIVE:
+            seq.fill_live = (uint8_t)(d > 0 ? 1 : 0);
+            break;
+        case A_FILL_AUTO:
+            pats.glitch.rsv[0] = (uint8_t)((pats.glitch.rsv[0] & ~3u) | (((pats.glitch.rsv[0] & 3u) + (unsigned)(d + 4)) & 3u));
+            mark_dirty();
+            break;
+        case A_CTRL_ALL:
+            ui.ctrl_all = (uint8_t)(d > 0 ? 1 : 0);
+            if (ui.ctrl_all && !perf_snap.valid)
+                perf_snap_take();
+            break;
+        case A_MACRO_0: case A_MACRO_1: case A_MACRO_2: case A_MACRO_3: {
+            int mi = lst.row[lst.sel].id - A_MACRO_0;
+            int nv = clampi((int)ui.perf_macro[mi] + (int)accel(EN_ALGO, e) * 4, 0, 127);
+            perf_macro_apply(mi, nv);
+            break;
+        }
         case A_GL_GATE:
             pats.glitch.gate_pat = (uint8_t)((pats.glitch.gate_pat + d + 8) % 8);
             mark_dirty();
@@ -4681,6 +4845,7 @@ static void after_load(void)
         weave_apply(t);
     engine_tempo(proj.tempo_x10);
     engine_groove(proj.groove);
+    perf_snap_take();
     undo.valid = 0;
     ui.held = 0;
     ui.trickpg = 0;
@@ -5128,6 +5293,17 @@ static void action_run(int a)
             say("NO STEPS", TRACK_NAME[trk]);
         break;
     }
+    case A_PERF_SNAP:
+        perf_snap_take();
+        say("SNAPSHOT", "saved");
+        break;
+    case A_PERF_RELOAD:
+        if (perf_snap.valid) {
+            perf_snap_reload();
+            say("RELOADED", "snapshot");
+        } else
+            say_no("NO SNAPSHOT", "snap first");
+        break;
     case A_GDN_PLANT:
     case A_GDN_PLANT_STATIC: {
         static uint32_t g_roll = 1u;
@@ -6489,6 +6665,7 @@ void ui_init(void)
     apply_brain();
     engine_tempo(proj.tempo_x10);
     engine_groove(proj.groove);
+    perf_snap_take();
 #if defined(PLAT_HOST) && !defined(PLAT_WEB)
     if (getenv("SOUNDPLANT_THEME"))                        /* the host's screenshots in another theme */
         proj.rsv[1] = (uint8_t)(THEME_SET | (uint32_t)atoi(getenv("SOUNDPLANT_THEME")) % NTHEMES);

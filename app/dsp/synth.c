@@ -59,7 +59,7 @@ static const char *const FSM_N[NFSM] = {"one-shot", "loop", "reverse", "slice 8"
 static const char *const FL_MAT_N[NFL_MAT] = {"string", "marimba", "glass", "bell", "pipe", "drum"};
 
 static const char *const VMODE_N[4] = {"poly", "mono", "legato", "retrig"};
-static const char *const FTYPE_N[NFT] = {"lp24", "ladder", "lp12", "hp12", "bp12", "off", "acid"};
+static const char *const FTYPE_N[NFT] = {"lp24", "ladder", "lp12", "hp12", "bp12", "off", "acid", "formant"};
 static const char *const LTYPE_N[NLT] = {"off", "wave", "wobble", "drift", "pump"};
 static const char *const VSHAPE_N[5] = {"square", "sine", "ramp", "saw", "random"};
 static const char *const TSHAPE_N[5] = {"sine", "saw", "expo", "square", "blip"};
@@ -214,6 +214,7 @@ typedef struct {
     uint8_t nbus, nins, wowon, wetq;
     float bus_g, bus_gn, bus_s1, bus_s2;
     float wow[2], wowc[NCK];
+    float tilt_lp[2];
     uint16_t ins_tail;
     const float *ins_in;
 } trk_t;
@@ -1980,6 +1981,10 @@ void synth_cut(synth_t *s)
             v->f[j] = v->cz[j] = 0.0f;
         flora_init(v);
     }
+    for (int i = 0; i < NTRK; i++) {
+        s->t[i].tilt_lp[0] = s->t[i].tilt_lp[1] = 0.0f;
+        s->t[i].duck = 0.0f;
+    }
 }
 void synth_all_off(synth_t *s, int trk)
 {
@@ -2052,6 +2057,13 @@ void synth_duck_trigger(synth_t *s, int src)
             s->t[i].duck = 1.0f;
             s->t[i].duck_hold = env_seconds((float)P(s, i, TP_LDEST) * (1.0f / 127.0f));
         }
+}
+void synth_duck_kick(synth_t *s, int vel)
+{
+    float v = vel < 1 ? 0.5f : vel > 127 ? 1.0f : 0.5f + 0.5f * ((float)vel * (1.0f / 127.0f));
+    for (int i = 0; i < NTRK; i++)
+        if (P(s, i, TP_LTYPE) != LT_PUMP && P2(s, i, TP_DUCK) > 0)
+            s->t[i].duck = v;
 }
 
 void synth_init(synth_t *s, uint8_t (*par)[NTP])
@@ -2281,6 +2293,13 @@ void synth_prepare(synth_t *s, uint32_t n)
                 break;
             default: break;
             }
+            if (type != LT_PUMP) {
+                int td = P2(s, i, TP_DUCK);
+                if (td > 0 && t->duck > 1e-4f) {
+                    t->duck = fm_flush(t->duck * fm_expf(-6.9f * CHUNK_S / 0.14f));
+                    gain *= 1.0f - (float)td * (0.94f / 127.0f) * t->duck;
+                }
+            }
             t->loff[k] = val;
             t->lpitch[k] = pitch;
             t->lgain[k] = gain;
@@ -2435,12 +2454,15 @@ static void voice_chunk(synth_t *s, voice_t *v)
     /* Gen 1 knobs */
     {
         int src = P(s, trk, TP_E1) % NFL_SRC;
+        int vsens = P2(s, trk, TP_FL_VEL);
         int gm = v->fresh ? 0 : (src == FL_ANALOG ? 0x6 : src == FL_WT ? 0xC : src == FL_FM ? 0xC : src == FL_CHORD ? 0xC :
                                  src == FL_MODAL ? 0xC : 0x0);
         c->src = (uint8_t)src;
         for (i = 0; i < 4; i++) {
             float kv = fm_clampf(pf(s, trk, TP_E1 + i, dest, off), 0.0f, 127.0f);
             float e = kv * (1.0f / 127.0f);
+            if (vsens && i == 2 && src != FL_SAMPLE)
+                e = fm_clampf(e + (v->vel - 0.5f) * (float)vsens * (0.45f / 127.0f), 0.0f, 1.0f);
             c->ek[i] = (uint8_t)(kv + 0.5f);
             c->e[i] = gm >> i & 1 ? glide_to(c->e[i], e) : e;
         }
@@ -2487,8 +2509,11 @@ static void voice_chunk(synth_t *s, voice_t *v)
 
     /* Filter */
     {
+        int vsens = P2(s, trk, TP_FL_VEL);
         float co = (pf(s, trk, TP_CUT, dest, off) + (float)t->perf.cut + (gd == GD_CUT ? g : 0.0f)) * (8.64385619f / 127.0f) +
                    pf(s, trk, TP_KTRK, dest, off) * (1.0f / 127.0f) * (v->pitch - 60.0f) * (1.0f / 12.0f);
+        if (vsens)
+            co += (v->vel - 0.5f) * (float)vsens * (5.0f / 127.0f);
         if (c->drift)
             co += v->kan_c * (float)c->drift * (0.35f / 127.0f);
         c->cut_oct = v->fresh ? co : glide_to(c->cut_oct, co);
@@ -2545,6 +2570,11 @@ static void voice_chunk(synth_t *s, voice_t *v)
     {
         int oc = P(s, trk, TP_OCT);
         c->pitch_off += (float)((oc > 4 ? 4 : oc) - 2) * 1200.0f;
+    }
+    {
+        int penv = P2(s, trk, TP_FL_PENV);
+        if (penv && v->tsec < 0.16f)
+            c->pitch_off += (float)penv * (3600.0f / 127.0f) * fm_exp2f(-v->tsec * 42.0f);
     }
     if (s->grp[v->vi] && t->wowon)
         c->pitch_off += t->wowc[k];
@@ -2604,6 +2634,25 @@ static void voice_subblock(synth_t *s, voice_t *v, int aligned)
     } else if (c->ftype == FT_LADDER || c->ftype == FT_ACID) {
         v->b1 = fm_minf(1.0f - fm_expf(-FM_TWO_PI * hz * INV_SR), 0.9f);
         v->b2 = c->ftype == FT_ACID ? c->kres * 1.15f : c->kres;
+    } else if (c->ftype == FT_FORMANT) {
+        /* 5-vowel A-E-I-O-U dual formant SVF (F1 in a1..a3, F2 in b1..b3) */
+        static const float VF1[5] = {730.0f, 530.0f, 270.0f, 570.0f, 300.0f};
+        static const float VF2[5] = {1090.0f, 1840.0f, 2290.0f, 840.0f, 870.0f};
+        float u = fm_clampf(fm_log2f(hz * 0.02f) * (4.0f / 8.64385619f), 0.0f, 4.0f);
+        int idx = (int)u;
+        float fr = u - (float)idx;
+        if (idx >= 4) { idx = 3; fr = 1.0f; }
+        float f1 = VF1[idx] + (VF1[idx + 1] - VF1[idx]) * fr;
+        float f2 = VF2[idx] + (VF2[idx + 1] - VF2[idx]) * fr;
+        float qf = fm_clampf(c->kq * 0.42f, 0.09f, 0.45f);
+        float g1 = fm_tanf(FM_PI * f1 * INV_SR);
+        float g2 = fm_tanf(FM_PI * f2 * INV_SR);
+        v->a1 = 1.0f / (1.0f + g1 * (g1 + qf));
+        v->a2 = g1 * v->a1;
+        v->a3 = g1 * v->a2;
+        v->b1 = 1.0f / (1.0f + g2 * (g2 + qf));
+        v->b2 = g2 * v->b1;
+        v->b3 = g2 * v->b2;
     } else {
         g = fm_tanf(FM_PI * fm_minf(hz, 0.45f * SY_SR) * INV_SR);
         v->a1 = 1.0f / (1.0f + g * (g + c->kq));
@@ -2668,6 +2717,15 @@ SY_INLINE void sample_loop(voice_t *v, float *xl, float *xr, float *l, float *r,
             f1 += b1 * (f0 - f1);
             f2 += b1 * (f1 - f2);
             yl = f2 * (1.0f + b2 * 0.22f);
+        } else if (ftype == FT_FORMANT) {
+            float t3 = xl[j] - f1, t1 = a1 * f0 + a2 * t3, t2 = f1 + a2 * f0 + a3 * t3;
+            f0 = 2.0f * t1 - f0;
+            f1 = 2.0f * t2 - f1;
+            float w3 = xl[j] - f3, w1 = b1 * f2 + b2 * w3, w2 = f3 + b2 * f2 + b3 * w3;
+            f2 = 2.0f * w1 - f2;
+            f3 = 2.0f * w2 - f3;
+            float qf = fm_clampf(kq * 0.42f, 0.09f, 0.45f);
+            yl = soft3((t1 + w1) * (qf * 1.1f) + xl[j] * 0.16f);
         } else if (ftype == FT_DYNAMIC) {
             yl = xl[j];
         } else {
@@ -2698,6 +2756,15 @@ SY_INLINE void sample_loop(voice_t *v, float *xl, float *xr, float *l, float *r,
                 f5 += b1 * (f4 - f5);
                 f6 += b1 * (f5 - f6);
                 yr = f6 * (1.0f + b2 * 0.22f);
+            } else if (ftype == FT_FORMANT) {
+                float u3 = xr[j] - f5, u1 = a1 * f4 + a2 * u3, u2 = f5 + a2 * f4 + a3 * u3;
+                f4 = 2.0f * u1 - f4;
+                f5 = 2.0f * u2 - f5;
+                float w3 = xr[j] - f7, w1 = b1 * f6 + b2 * w3, w2 = f7 + b2 * f6 + b3 * w3;
+                f6 = 2.0f * w1 - f6;
+                f7 = 2.0f * w2 - f7;
+                float qf = fm_clampf(kq * 0.42f, 0.09f, 0.45f);
+                yr = soft3((u1 + w1) * (qf * 1.1f) + xr[j] * 0.16f);
             } else if (ftype == FT_DYNAMIC) {
                 yr = xr[j];
             } else {
@@ -2775,6 +2842,15 @@ SY_INLINE void flt_loop(voice_t *v, float *x, int k, const int ftype, const int 
             f1 += b1 * (f0 - f1);
             f2 += b1 * (f1 - f2);
             y = f2 * (1.0f + b2 * 0.22f);
+        } else if (ftype == FT_FORMANT) {
+            float t3 = x[j] - f1, t1 = a1 * f0 + a2 * t3, t2 = f1 + a2 * f0 + a3 * t3;
+            f0 = 2.0f * t1 - f0;
+            f1 = 2.0f * t2 - f1;
+            float w3 = x[j] - f3, w1 = b1 * f2 + b2 * w3, w2 = f3 + b2 * f2 + b3 * w3;
+            f2 = 2.0f * w1 - f2;
+            f3 = 2.0f * w2 - f3;
+            float qf = fm_clampf(kq * 0.42f, 0.09f, 0.45f);
+            y = soft3((t1 + w1) * (qf * 1.1f) + x[j] * 0.16f);
         } else {
             float t3 = x[j] - f1, t1 = a1 * f0 + a2 * t3, t2 = f1 + a2 * f0 + a3 * t3;
             f0 = 2.0f * t1 - f0;
@@ -2800,6 +2876,7 @@ static void flt_channel(voice_t *v, float *x, int k, int ch)
     case FT_HP12: flt_loop(v, x, k, FT_HP12, ch); break;
     case FT_BP12: flt_loop(v, x, k, FT_BP12, ch); break;
     case FT_ACID: flt_loop(v, x, k, FT_ACID, ch); break;
+    case FT_FORMANT: flt_loop(v, x, k, FT_FORMANT, ch); break;
     default: break;
     }
 }
@@ -2926,6 +3003,7 @@ static void voice_samples(synth_t *s, voice_t *v, float *l, float *r, float *s1,
             case FT_HP12: SL(FT_HP12, 0); break;
             case FT_BP12: SL(FT_BP12, 0); break;
             case FT_ACID: SL(FT_ACID, 0); break;
+            case FT_FORMANT: SL(FT_FORMANT, 0); break;
             default: SL(FT_DYNAMIC, 0); break;
             }
         } else {
@@ -2936,6 +3014,7 @@ static void voice_samples(synth_t *s, voice_t *v, float *l, float *r, float *s1,
             case FT_HP12: SL(FT_HP12, 1); break;
             case FT_BP12: SL(FT_BP12, 1); break;
             case FT_ACID: SL(FT_ACID, 1); break;
+            case FT_FORMANT: SL(FT_FORMANT, 1); break;
             default: break;
             }
             efx_char_stage(v->c.cx, v->cz, v->c.ctype, v->c.stereo, bl, br, k);
@@ -3260,6 +3339,11 @@ static void bus_prepare(synth_t *s, uint32_t n)
         }
         if (!t->nbus && !kit && ((t->perf.mute & 2u) || t->wetq))
             t->nbus = 1;
+        {
+            int tv = P2(s, i, TP_TILT);
+            if (!t->nbus && !kit && tv != 0 && tv != 64)
+                t->nbus = 1;
+        }
         if (!t->nbus || kit)
             continue;
         vol = pf(s, i, TP_VOLUME, dest, off) * (1.0f / 127.0f);
@@ -3369,6 +3453,21 @@ static void bus_out(synth_t *s, int core, int trk, float *bl, float *br, float *
     const float k1 = t->bus_s1, k2 = t->bus_s2;
     slot_run(s, t, &t->sl[0], 0, bl, br, n);
     slot_run(s, t, &t->sl[1], 0, bl, br, n);
+    {
+        int tv = P2(s, trk, TP_TILT);
+        if (tv != 0 && tv != 64) {
+            float tg = (float)(tv - 64) * (0.75f / 63.0f);
+            float lpl = t->tilt_lp[0], lpr = t->tilt_lp[1];
+            for (uint32_t j = 0; j < n; j++) {
+                lpl = fm_flush(lpl + 0.12f * (bl[j] - lpl));
+                lpr = fm_flush(lpr + 0.12f * (br[j] - lpr));
+                bl[j] += tg * ((bl[j] - lpl) - lpl);
+                br[j] += tg * ((br[j] - lpr) - lpr);
+            }
+            t->tilt_lp[0] = lpl;
+            t->tilt_lp[1] = lpr;
+        }
+    }
     if (!t->wetq && !(t->perf.mute & 2u)) {
         for (uint32_t j = 0; j < n; j++) {
             float ol = bl[j] * g, or_ = br[j] * g, mono = (ol + or_) * 0.5f;
@@ -3612,6 +3711,10 @@ static const tp_info_t FL_MOD_P[4] = {
     {"env dst", 0, NFMD - 1, FMD_TIMBRE, PK_NAMES, FMD_N},
     {"sub wav", 0, NKS - 1, KS_SINE, PK_NAMES, KSUB_N}};
 static const tp_info_t FL_DRIFT_P = {"drift", 0, 127, 0, PK_PCT, 0};
+static const tp_info_t FL_PENV_P = {"pitch env", 0, 127, 0, PK_PCT, 0};
+static const tp_info_t FL_VEL_P = {"vel sens", 0, 127, 0, PK_PCT, 0};
+static const tp_info_t FL_DUCK_P = {"sc duck", 0, 127, 0, PK_PCT, 0};
+static const tp_info_t FL_TILT_P = {"tilt eq", 0, 127, 64, PK_BIP, 0};
 static const tp_info_t HPF_P = {"low cut", 0, 127, 0, PK_LOWCUT, 0};
 static const tp_info_t RUP_P = {"oct up", 0, 3, 0, PK_NUM, 0};
 static const tp_info_t ITYPE_P = {"effect", 0, NEF - 1, EF_OFF, PK_NAMES, EF_N};
@@ -3771,6 +3874,14 @@ const tp_info_t *tp_info(int p, int engine)
         return &FL_MOD_P[p - TP_KSYNC];
     if (p == TP_KANALOG)
         return &FL_DRIFT_P;
+    if (p == TP_FL_PENV)
+        return &FL_PENV_P;
+    if (p == TP_FL_VEL)
+        return &FL_VEL_P;
+    if (p == TP_DUCK)
+        return &FL_DUCK_P;
+    if (p == TP_TILT)
+        return &FL_TILT_P;
     if (p == TP_HPF)
         return &HPF_P;
     if (p == TP_ITYPE)
@@ -4028,6 +4139,11 @@ void tp_text_par(int p, int v, const uint8_t *par, char *num, char *unit)
         int d = fx_delay_div(v);
         char *e = put_i(put_s(num, "1/"), FX_DL_NOTE[d]);
         if (FX_DL_MARK[d]) *e++ = FX_DL_MARK[d], *e = 0;
+        unit[0] = 0;
+        return;
+    }
+    if (p == TP_TILT && (v == 0 || v == 64)) {
+        put_s(num, "flat");
         unit[0] = 0;
         return;
     }

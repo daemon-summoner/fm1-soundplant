@@ -110,7 +110,11 @@ enum {
     TP_FL_SUBWAVE = TP_KSUB,
     TP_FL_SUBLVL = TP_X3,
     TP_FL_WIDTH = TP_X4,
-    TP_FL_DRIFT = TP_KANALOG
+    TP_FL_DRIFT = TP_KANALOG,
+    TP_FL_PENV = TP_ROPS,             /* Transient attack pitch envelope (0..127 -> 0..+36 st) */
+    TP_FL_VEL = TP_RRATIO,            /* Velocity -> filter cutoff + timbre/FM sensitivity (0..127) */
+    TP_DUCK = TP_RDEPTH,              /* Per-track kick sidechain duck depth (0..127) */
+    TP_TILT = TP_RFB                  /* Per-track Baxandall tilt EQ (0/64 flat, 1..63 warm, 65..127 bright) */
 };
 
 enum { TP_S1TYPE = TP_CTYPE, TP_S1K1 = TP_CAMT, TP_S1K2 = TP_CTONE, TP_S1MIX = TP_CMIX,
@@ -153,8 +157,8 @@ static inline int midi_cc_of(int p) { return p >= TP_A && p <= TP_R ? p - TP_A :
 #define NTP_SOUND TP_PLAYER
 
 enum { VM_POLY, VM_MONO, VM_LEGATO, VM_RETRIG };
-/* filter types: lp24, ladder, lp12, hp12, bp12, off (FT_DYNAMIC on kit), acid (18 dB diode ladder) */
-enum { FT_LP24, FT_LADDER, FT_LP12, FT_HP12, FT_BP12, FT_DYNAMIC, FT_ACID, NFT };
+/* filter types: lp24, ladder, lp12, hp12, bp12, off (FT_DYNAMIC on kit), acid (18 dB diode ladder), formant (A-E-I-O-U) */
+enum { FT_LP24, FT_LADDER, FT_LP12, FT_HP12, FT_BP12, FT_DYNAMIC, FT_ACID, FT_FORMANT, NFT };
 
 enum { LT_OFF, LT_WAVE, LT_WOBBLE, LT_DRIFT, LT_PUMP, NLT };
 enum { GS_SINE, GS_TRI, GS_UP, GS_DOWN, GS_SQUARE, GS_RANDOM, NGS };
@@ -233,9 +237,9 @@ typedef struct synth synth_t;
 void synth_glfo_restart(synth_t *s);
 float synth_glfo_now(const synth_t *s);
 #ifdef PLAT_HOST
-#define SYNTH_BYTES 15360
+#define SYNTH_BYTES 15424
 #else
-#define SYNTH_BYTES 15288
+#define SYNTH_BYTES 15360
 #endif
 
 void synth_init(synth_t *s, uint8_t (*par)[NTP]);
@@ -253,6 +257,7 @@ perf_t *synth_perf(synth_t *s, int trk);
 void synth_lock(synth_t *s, int trk, int param, int val);
 #define DUCK_METRO 10
 void synth_duck_trigger(synth_t *s, int src);
+void synth_duck_kick(synth_t *s, int vel);
 void synth_prepare(synth_t *s, uint32_t n);
 void synth_render(synth_t *s, int v0, int v1, float *l, float *r, float *s1, float *s2, uint32_t n);
 void synth_split(synth_t *s, int on);

@@ -168,5 +168,47 @@ __attribute__((used, visibility("default"))) const uint8_t *web_lab(void)
 
 __attribute__((used, visibility("default"))) uint32_t web_lab_size(void) { return (uint32_t)sizeof(lab_t); }
 
+/* Shareable Flora/track patch & Randomize exports (browser build only; 0 B device flash) */
+static uint8_t web_pbuf[sizeof(user_preset_t)];
+__attribute__((used, visibility("default"))) uint8_t *web_patch_buf(void) { return web_pbuf; }
+__attribute__((used, visibility("default"))) uint32_t web_patch_get(uint32_t t)
+{
+    user_preset_t up;
+    if (t >= NTRK)
+        return 0u;
+    memset(&up, 0, sizeof up);
+    up.engine = proj.trk[t].par[TP_ENGINE];
+    memcpy(up.par, proj.trk[t].par, NTP_SOUND);
+    for (int k = 0; k < PS_N - NTP_SOUND; k++)
+        (&up.o2fine)[k] = proj.trk[t].par[PS_X[k]];
+    memcpy(up.name, proj.trk[t].name, NAME_LEN);
+    if (!up.name[0])
+        s_cat(up.name, EG_NAME[up.engine % NENGINE]);
+    memcpy(web_pbuf, &up, sizeof up);
+    return (uint32_t)sizeof up;
+}
+__attribute__((used, visibility("default"))) int32_t web_patch_set(uint32_t t, uint32_t n)
+{
+    user_preset_t up;
+    if (t >= NTRK || n != sizeof up)
+        return -1;
+    memcpy(&up, web_pbuf, sizeof up);
+    if (up.engine >= NENGINE)
+        return -1;
+    lab_select((int)t);
+    preset_apply_u((int)t, &up);
+    say("SHARED PATCH", up.name[0] ? up.name : EG_NAME[up.engine]);
+    return 0;
+}
+__attribute__((used, visibility("default"))) int32_t web_scramble(uint32_t t)
+{
+    if (t >= NTRK)
+        return -1;
+    lab_select((int)t);
+    act_scramble();
+    say("SCRAMBLED", 0);
+    return 0;
+}
+
 /* fm1-base includes one file for APP_WEB: the export page's exports (soundplant_x_*) ride in with this one */
 #include "web_export.c"

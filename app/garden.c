@@ -12,6 +12,7 @@
 #define GU(v) ((v) * h->sc >> 8)                     /* a length of a plant's head (1/16 px) at its row's size */
 
 _Static_assert(GD_N == NTRK, "a plant for each instrument track");
+static void say(const char *a, const char *b);
 
 enum { GS_FLOWER, GS_ACID, GS_FERN, GS_BELL, GS_CHORD, GS_REED, GS_SPORE, GS_POM };
 static const uint8_t GX_FLORA_SP[NFL_SRC] = {
@@ -37,14 +38,23 @@ static uint8_t gdn_rr;                               /* the track whose patterns
 
 static void garden_knob(int k, int32_t e)
 {
-    if (k == 0)
+    char v[16];
+    if (k == 0) {
         pats.gen.energy = (uint8_t)clampi((int)pats.gen.energy + (int)e * 2, 0, 127);
-    else if (k == 1)
+        s_cat(num_s((uint32_t)pats.gen.energy * 100u / 127u, v), "%");
+        say("ENERGY", v);
+    } else if (k == 1) {
         pats.gen.evolve = (uint8_t)clampi((int)pats.gen.evolve + (int)e * 2, 0, 127);
-    else if (k == 2)
+        s_cat(num_s((uint32_t)pats.gen.evolve * 100u / 127u, v), "%");
+        say("EVOLVE", v);
+    } else if (k == 2) {
         pats.gen.prog = (uint8_t)clampi((int)pats.gen.prog + (e > 0 ? 1 : -1), 0, NPROG - 1);
-    else if (k == 3)
+        say("PROG", GEN_PROG_N[pats.gen.prog % NPROG]);
+    } else if (k == 3) {
         pats.gen.bloom = (uint8_t)clampi((int)pats.gen.bloom + (int)e * 2, 0, 127);
+        s_cat(num_s((uint32_t)pats.gen.bloom * 100u / 127u, v), "%");
+        say("BLOOM", v);
+    }
 }
 
 /* ------------------------------------------------------------------ canvas --- */

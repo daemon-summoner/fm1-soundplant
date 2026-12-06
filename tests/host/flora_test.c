@@ -366,6 +366,80 @@ int main(void)
         check(msg, total_nans == 0 && worst_pk > 0.05f && worst_pk < 8.0f && worst_cost <= 16 && !still_on);
     }
 
+    /* 11. Phase 1 DSP upgrades: FT_FORMANT vowels, TP_FL_PENV transient pitch drop, TP_FL_VEL, TP_DUCK, TP_TILT */
+    {
+        /* FT_FORMANT across vowels A-E-I-O-U (mono & stereo) */
+        int f_ok = 1;
+        for (int v = 0; v < 5; v++) {
+            init_fresh();
+            par[0][TP_FTYPE] = FT_FORMANT;
+            par[0][TP_CUT] = (uint8_t)(v * 31);
+            par[0][TP_RES] = 96;
+            par[0][TP_X4] = v & 1 ? 80 : 0;
+            synth_note_on(S, 0, 48, 110, 0, 1);
+            float pk, rms; int nans;
+            render_blocks(25, &pk, &rms, &nans, 0);
+            if (nans || rms < 0.005f || pk > 3.5f) f_ok = 0;
+        }
+        check("FT_FORMANT 5-vowel filter (mono & stereo) audible & finite", f_ok);
+
+        /* TP_FL_PENV: attack pitch envelope changes early waveform vs penv=0 */
+        float l_off[256], l_on[256], r0[256], s10[256], s20[256];
+        init_fresh();
+        par[0][TP_A] = 0; par[0][TP_CUT] = 127; par[0][TP_FL_PENV] = 0;
+        synth_note_on(S, 0, 48, 110, 0, 1);
+        memset(l_off, 0, sizeof l_off); memset(r0, 0, sizeof r0); memset(s10, 0, sizeof s10); memset(s20, 0, sizeof s20);
+        synth_prepare(S, 256); synth_render(S, 0, NVOICE, l_off, r0, s10, s20, 256);
+
+        init_fresh();
+        par[0][TP_A] = 0; par[0][TP_CUT] = 127; par[0][TP_FL_PENV] = 100;
+        synth_note_on(S, 0, 48, 110, 0, 1);
+        memset(l_on, 0, sizeof l_on); memset(r0, 0, sizeof r0); memset(s10, 0, sizeof s10); memset(s20, 0, sizeof s20);
+        synth_prepare(S, 256); synth_render(S, 0, NVOICE, l_on, r0, s10, s20, 256);
+        float penv_diff = 0.0f;
+        for (int i = 0; i < 256; i++) penv_diff += fabsf(l_on[i] - l_off[i]);
+        check("TP_FL_PENV transient pitch drop audibly shapes attack", penv_diff > 5.0f);
+
+        /* TP_FL_VEL: soft vs loud note opens filter when vel sens > 0 */
+        float pk_lo, rms_lo, pk_hi, rms_hi; int n1, n2;
+        init_fresh();
+        par[0][TP_CUT] = 44; par[0][TP_FL_VEL] = 120;
+        synth_note_on(S, 0, 48, 28, 0, 1);
+        render_blocks(20, &pk_lo, &rms_lo, &n1, 0);
+        init_fresh();
+        par[0][TP_CUT] = 44; par[0][TP_FL_VEL] = 120;
+        synth_note_on(S, 0, 48, 124, 0, 1);
+        render_blocks(20, &pk_hi, &rms_hi, &n2, 0);
+        check("TP_FL_VEL velocity sensitivity scales filter/timbre cleanly", n1 == 0 && n2 == 0 && rms_hi > rms_lo * 2.5f);
+
+        /* TP_DUCK: synth_duck_kick ducks track even with LFO off */
+        float rms_dry, rms_duck, pk_d; int nd;
+        init_fresh();
+        par[0][TP_A] = 0; par[0][TP_S] = 127; par[0][TP_LTYPE] = LT_OFF; par[0][TP_DUCK] = 120;
+        synth_note_on(S, 0, 48, 110, 0, 1);
+        render_blocks(10, &pk_d, &rms_dry, &nd, 0);
+        synth_duck_kick(S, 127);
+        render_blocks(4, &pk_d, &rms_duck, &nd, 0);
+        check("TP_DUCK per-track kick sidechain ducks cleanly (LFO free)", nd == 0 && rms_duck < rms_dry * 0.55f);
+
+        /* TP_TILT: 0 and 64 are bit-identical flat bypass; warm (16) and bright (112) differ cleanly */
+        float rms_flat, rms_warm, rms_bright, pk_t; int nt = 0, nt2 = 0;
+        init_fresh();
+        par[0][TP_A] = 0; par[0][TP_S] = 127; par[0][TP_CUT] = 120; par[0][TP_TILT] = 0;
+        synth_note_on(S, 0, 60, 110, 0, 1);
+        render_blocks(15, &pk_t, &rms_flat, &nt, 0);
+        init_fresh();
+        par[0][TP_A] = 0; par[0][TP_S] = 127; par[0][TP_CUT] = 120; par[0][TP_TILT] = 116;
+        synth_note_on(S, 0, 60, 110, 0, 1);
+        render_blocks(15, &pk_t, &rms_bright, &nt2, 0);
+        init_fresh();
+        par[0][TP_A] = 0; par[0][TP_S] = 127; par[0][TP_CUT] = 120; par[0][TP_TILT] = 12;
+        synth_note_on(S, 0, 60, 110, 0, 1);
+        render_blocks(15, &pk_t, &rms_warm, &nt, 0);
+        check("TP_TILT per-track Baxandall tilt EQ finite & shapes spectrum",
+              nt == 0 && nt2 == 0 && rms_flat > 0.02f && fabsf(rms_bright - rms_warm) > 0.005f);
+    }
+
     printf("%s\n", bad ? "FLORA TESTS FAILED" : "flora tests passed");
     return bad ? 1 : 0;
 }
