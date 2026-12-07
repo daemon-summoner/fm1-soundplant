@@ -65,15 +65,20 @@ __attribute__((used, visibility("default"))) const uint8_t *web_garden(void)
         garden_trk_t *k = &g->trk[t];
         const tpat_t *p = &pats.pat[t][seq.ppat[t] % NPATT];
         int held = __builtin_popcount(seq.t[t].off_mask);
+        int n = tp_len(p), at = eng_step[t];
+        int base = at / PAGE_STEPS * PAGE_STEPS;   /* the garden shows 64 steps: the page the playhead is on */
+        if (base >= n)
+            base = 0;
+        int win = n - base < PAGE_STEPS ? n - base : PAGE_STEPS;
         uint64_t mask = 0;
-        for (int i = 0; i < p->len && i < NSTEP; i++)
-            if (!step_empty(&p->st[i]))
+        for (int i = 0; i < win; i++)
+            if (!step_empty(pat_st(&pats, p, base + i)))
                 mask |= 1ull << i;
         k->engine = epar[t][TP_ENGINE];
         k->flags = (uint8_t)((seq.mute >> t & 1u ? GF_MUTE : 0) | (ui.solo >> t & 1u ? GF_SOLO : 0) |
                              (ui.solo ? GF_SOLO_ON : 0));
-        k->step = eng_step[t];
-        k->len = p->len;
+        k->step = (uint8_t)(at >= base ? at - base : 0);
+        k->len = (uint8_t)win;
         k->lstart = p->lstart;
         k->lend = p->lend;
         k->held = (uint8_t)(held > seq.player[t].nheld ? held : seq.player[t].nheld);
