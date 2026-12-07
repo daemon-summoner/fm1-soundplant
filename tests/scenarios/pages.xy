@@ -3,7 +3,7 @@ wait 300
 expect page Steps
 shot steps.png
 turn SELECT 1
-expect page Bar
+expect page Steps_2
 wait 40
 shot bar.png
 tap HOME
@@ -23,7 +23,7 @@ expect page Engine
 wait 40
 shot drum_engine.png
 turn SELECT 1
-expect page Key
+expect page Sound
 wait 40
 shot drum_key.png
 tap SEL

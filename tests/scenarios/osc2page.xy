@@ -93,6 +93,6 @@ knob 3 engine kit
 wait 40
 expect page Engine
 turn SELECT 1
-expect page Key
+expect page Sound
 turn SELECT 2
 expect page Engine

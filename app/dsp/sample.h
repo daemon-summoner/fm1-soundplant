@@ -79,7 +79,8 @@ typedef struct {
     const uint32_t *ck;                   /* a checkpoint a block: (predictor & 0xFFFF) | index << 16 */
     uint32_t n;                           /* samples */
     uint32_t split;                       /* where adp2 takes over (even; n: never) */
-    uint32_t ls, le;                      /* its loop (le 0: none) */
+    uint32_t ls;                          /* its loop (le 0: none) */
+    uint32_t le : 26, ncut : 6;           /* ncut: its own slices (0 none, else 2..SMP_NCUT: smp_cuts) */
     uint16_t rate;                        /* Hz: its root plays it at this rate */
     uint8_t root;                         /* the MIDI note it plays at its own rate (the slice engine: slice 1's) */
     uint8_t bars;                         /* a loop of this many bars (the slice engine follows the tempo with
@@ -95,6 +96,63 @@ typedef struct {
     int16_t b[SMP_WIN + 1];               /* its samples and the next window's first */
 } smp_cache_t;
 
+/* a sample's own slice points (2026-11-30): an entry's byte 35 says how many slices (0: none), and their starts,
+ * u16 fractions of the length (of 65536, little-endian, the first 0, then zeros to 4 bytes), lie right before its
+ * checkpoints, in their window. Each slice is at least SMP_CUT_MIN samples, or smp_user_scan leaves them all out.
+ * A version 2 bank and a wavetable have none; firmware before this ignores them */
+#define SMP_NCUT 32u
+#define SMP_CUT_MIN 64u
+static inline const uint8_t *smp_cuts(const uint32_t *ck, uint32_t ncut)
+{
+    return (const uint8_t *)ck - ((2u * ncut + 3u) & ~3u);
+}
+/* slice points as they play: slice k's start at p[2k], p[2k + 1], n of them (slice 1's: a sample's
+ * own is 0, a track's is in cuts_t's last place); n 0: none, even cuts */
+typedef struct { const uint8_t *p; uint32_t n; } smp_pts_t;
+/* where slice k of ns starts (k = ns: the end) in a length n, the sample's (s->n) or its picture's width: at its point
+ * (read by the points' own count, whatever ns says), or even cuts. In 32 bits: floor(f * n / 65536) in two parts */
+uint32_t smp_cut_at(smp_pts_t pt, uint32_t n, int ns, int k);
+int cuts_valid(smp_pts_t pt, uint32_t n);        /* 2..SMP_NCUT of them, each slice SMP_CUT_MIN samples or more */
+
+/* a track's own slice points (2026-11-30), in the project: a lane's values (pattern.h LANE_CUTS). v[0] the count, v[1]
+ * the check of the sample they were made for (smp_check), then the starts as above, 0xFF past the last; slice
+ * 1's in the last place with 31 slices or fewer (0xFFFF there, or 32 slices: 0). What is before it does not play */
+typedef struct { uint8_t v[2 * SMP_NCUT]; } cuts_t;
+#define SMP_NMAX (2u * SMP_BANK_SIZE)            /* no sample is longer: points not valid for this are for none */
+uint8_t smp_check(const smp_t *s);               /* a hash of its name, length, rate, root and bars (projects hold it) */
+/* which points a track plays at custom: its own (trk: its lane's values, 0 none) when they are made for the sample and
+ * valid for it, else the sample's, else none (SL_NONE even slices). The one rule, for the voices and the pages */
+enum { CUTS_EVEN, CUTS_SMP, CUTS_TRK };
+int smp_from(const smp_t *s, const uint8_t *trk);
+static inline smp_pts_t smp_pts(const smp_t *s, const uint8_t *trk, int from)
+{
+    smp_pts_t p = {0, 0};
+    if (from == CUTS_TRK && trk) {
+        p.p = trk;
+        p.n = trk[0];
+    } else if (from == CUTS_SMP && s->ncut) {
+        p.p = smp_cuts(s->ck, s->ncut);
+        p.n = s->ncut;
+    }
+    return p;
+}
+extern volatile uint16_t smp_gen;         /* moves with each bank read (smp_user_scan): other samples may have the same
+                                           * numbers */
+#ifdef PLAT_HOST
+uint16_t smp_rev(int i);                  /* sample i's: smp_gen, 0 for one built in (none on the FM-1), which stays */
+#else
+static inline uint16_t smp_rev(int i) { (void)i; return smp_gen; }
+#endif
+/* an edit (the samples page's: soundplant_samples.js addCut, moveCut, removeCut, evenCuts) of c's slice k (from 0), for a
+ * sample of n: split in half (ADD), its start moved by d of 65,536 as far as its neighbors let it (MOVE), joined to the
+ * one before (REMOVE), or all d even slices (START). CE_OK, or why not (c is then not to be used) */
+enum { CE_ADD = 1, CE_REMOVE, CE_MOVE, CE_START, CE_CLEAR, CE_RESET };   /* (CLEAR, RESET: ui.c cuts_change) */
+enum { CE_OK, CE_SAME, CE_FIRST, CE_MIN, CE_MAX, CE_SHORT, CE_NOSMP, CE_LANES, CE_COUNT, CE_ROOM };
+                                         /* nothing to change, slice 1 (not removed; not moved with 32 slices), two
+                                          * slices, 32 (31 with slice 1 moved), too short; (ui.c) no sample, no
+                                          * lane; RESET: another count than the points copied, no room there */
+int cuts_edit(cuts_t *c, int what, int k, int d, uint32_t n);
+
 extern const uint16_t smp_nslots;
 static inline int smp_slots(void) { return smp_nslots; }   /* factory + user slots: a knob's range (inline: the
                                                             * note-start code in RAM reads it: size_fns.py) */
@@ -107,6 +165,9 @@ extern const smp_t *(*volatile smp_get_far)(int i);   /* the same through a poin
 const char *smp_name(int i);              /* "kick", an upload's name, "user 3" for an empty slot */
 void smp_fill(smp_cache_t *c, const smp_t *s, int32_t w);     /* decode the window from sample w (a multiple of
                                                                  * SMP_WIN) into the cache */
+#ifdef PLAT_HOST
+extern uint32_t smp_fills;                                     /* the windows decoded so far (a test counts them) */
+#endif
 static inline void smp_cache_reset(smp_cache_t *c) { c->w = -1; c->s = 0; }
 /* sample i (0 outside the sample), as a float -1..1 */
 static inline float smp_one(smp_cache_t *c, const smp_t *s, int32_t i)

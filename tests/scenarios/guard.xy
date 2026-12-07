@@ -63,8 +63,70 @@ expect guard 8
 load 60
 wait 4500
 expect guard 16
+# the average between 85 and 92 % holds the eight: a load the cap relieves does not go on to six
+load 90
+wait 3000
+expect guard 8
+load 60
+wait 4500
+expect guard 16
+# a load the eight do not relieve (the average over 92 % for a second) takes it on to six, a second later to four
+# (the floor), and the voices come back a step a second once it eases
+load 98
+wait 600
+expect guard 8
+wait 1000
+expect guard 6
+wait 1000
+expect guard 4
+wait 2000
+expect guard 4
+load 60
+wait 1200
+expect guard 6
+wait 1000
+expect guard 8
+load 0
+wait 5000
+expect guard 16
+# a trip on the way back goes down again from where it was (eight) rather than from sixteen
+load 98
+wait 200
+expect guard 8
+load 0
+wait 5000
+expect guard 16
 play 3 G3 off
 play 3 B3 off
 play 3 D4 off
-load 0
+wait 3000
+# a cap that comes down releases the held notes above it: six held, all six while the cap is eight, four once it is
+# four (the two highest let go), and the four that are left keep sounding
+play 3 C3 on
+play 3 E3 on
+play 3 G3 on
+play 3 B3 on
+play 3 D4 on
+play 3 F4 on
 wait 500
+expect voices 6
+load 98
+wait 600
+expect guard 8
+expect voices 6
+wait 1000
+expect guard 6
+expect voices 6
+wait 1000
+expect guard 4
+wait 4000
+expect voices 4
+play 3 C3 off
+play 3 E3 off
+play 3 G3 off
+play 3 B3 off
+play 3 D4 off
+play 3 F4 off
+load 0
+wait 8000
+expect guard 16

@@ -1,6 +1,6 @@
 # Projects on GLO
 
-A tester's suggestion (after gfcalvi's Bsoundplanty, which lists its projects on GLO): the projects in one list, on GLO,
+A tester's suggestion (after gfcalvi's Bloomy, which lists its projects on GLO): the projects in one list, on GLO,
 instead of HOME's LOAD PROJECT pick. Three slots, as now; no names.
 
 ## GLO's SEL list

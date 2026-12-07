@@ -28,7 +28,6 @@ autowah	auto wah
 studio S	studio small
 studio M	studio medium
 studio L	studio large
-VEL	velocity
 NOTE LEN	note length
 QUANT	quantise
 LEN	length
@@ -51,7 +50,6 @@ LP	low pass
 BP	band pass
 LFO	L F O
 LFO 2	L F O page 2
-DEST	destination
 AMT	amount
 ARP	arpeggio
 PW	pulse width
@@ -87,9 +85,9 @@ ct	cents
 1/32D	dotted thirty-second
 # in 1	# steps over one octave
 # in 3	# steps over three octaves
-bump dn	bump down
-fade dn	fade down
-fwd/back	forward or back
+fwd or back	forward or back
+semi up	semitone up
+semi down	semitone down
 to fx II	to effects 2
 SEND1	send to effects 1
 SEND2	send to effects 2
@@ -113,21 +111,16 @@ mixolyd	mixolydian
 oct up	octave up
 5th up	fifth up
 3rd up	third up
-chrom up	chromatic up
-chrom dn	chromatic down
 q #%	quantize # percent
 1st of #	first of #
 seg #	segment #
 x1	normal
+# s	# seconds
 tamb	tambourine
 strng	string
-TO FX II	to effects 2
 mel	melodic
 KEYTRK	key tracking
 lowcut	low cut
-hicut	high cut
-keytrk	key tracking
-fdbk	feedback
 res	resonance
 harm	harmonics
 mod decay	modulation decay
@@ -221,5 +214,4 @@ acc dec	accent decay
 env mod	envelope mod
 harmony	harmony
 chord deg	chord degree
-ch. deg	chord degree
-rand	random
+env	envelope

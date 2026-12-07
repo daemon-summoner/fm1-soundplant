@@ -9,6 +9,9 @@
 #define L16 ((uint32_t)(SEQ_FS * 60 / 120 / 4))
 
 static patterns_t P;
+uint32_t pat_lock(void) { return 0; }   /* (pattern.c's page lock: no interrupt here) */
+void pat_unlock(uint32_t f) { (void)f; }
+static const step_t *stq(int t, int p, int i) { return pat_st(&P, &P.pat[t][p], i); }
 static uint8_t par[NALLTRK][NTP];
 static seq_t S;
 static int bad;
@@ -289,9 +292,9 @@ int main(void)
         int ok_b = seq_gen_bake(&S, 0, 0);
         int steps_written = 0;
         for (int i = 0; i < 16; i++)
-            if (!step_empty(&P.pat[0][0].st[i]))
+            if (!step_empty(stq(0, 0, i)))
                 steps_written++;
-        int kl = lane_find(P.lane, 0, 0, TP_CUT);
+        int kl = lane_find(P.lane, 0, 0, TP_CUT, 0);
         int locks_written = 0;
         if (kl >= 0)
             for (int i = 0; i < 16; i++)
@@ -324,6 +327,36 @@ int main(void)
         check("Style scene generator populates active subsets & progressions across all 9 styles", all_ok);
     }
 
+    /* 9b. A planted roll fits the CPU: groove scenes (tracks 2-4) and the peak (2-6) stay inside the cost budget in
+     * every style and seed, the bass keeps its style's voice, and the heavy techno chord track steps down */
+    {
+        static const uint8_t BASS[NGEN_STYLE] = {0, 0, 1, 1, 5, 0, 0, 0, 3}; /* any (random) is not checked */
+        int fits = 1, bass_ok = 1, worst_core = 0, worst_peak = 0;
+        for (int st = 1; st < NGEN_STYLE; st++)
+            for (uint32_t k = 0; k < 64u; k++) {
+                uint8_t ft[NTRK];
+                uint16_t mute = 0;
+                reset();
+                seq_gen_style_seed(&S, st, 0x9E3779B1u * (k + 1u), ft, &mute);
+                int core = seq_gen_plant_cost(ft, st, 3), peak = seq_gen_plant_cost(ft, st, 5);
+                worst_core = core > worst_core ? core : worst_core;
+                worst_peak = peak > worst_peak ? peak : worst_peak;
+                if (core > SEQ_PLANT_CORE_MAX || peak > SEQ_PLANT_PEAK_MAX || ft[0] != 0xFF)
+                    fits = 0;
+                if (ft[1] != BASS[st])
+                    bass_ok = 0;
+            }
+        uint8_t techno[NTRK];
+        reset();
+        seq_gen_style_seed(&S, GST_TECHNO, 1u, techno, NULL);
+        uint8_t heavy[NTRK] = {0xFF, 1, 3, 5, 2, 1, 0, 8}; /* techno as tabled: fm chords, a second 303 */
+        check("Planted rolls fit the CPU budget in every style; the bass keeps its voice; techno's fm chords step down",
+              fits && bass_ok && techno[2] == 2 && seq_gen_plant_cost(heavy, GST_TECHNO, 3) > SEQ_PLANT_CORE_MAX &&
+              seq_gen_plant_cost(techno, GST_TECHNO, 3) < seq_gen_plant_cost(heavy, GST_TECHNO, 3));
+        printf("  plant budget: worst core %d of %d, worst peak %d of %d\n", worst_core, SEQ_PLANT_CORE_MAX, worst_peak,
+               SEQ_PLANT_PEAK_MAX);
+    }
+
     /* 10. Grow Song generates 4 contrasting scenes (Intro/Groove/Break/Peak) wired into Song Mode */
     {
         uint8_t ft[NTRK];
@@ -332,8 +365,8 @@ int main(void)
         int p1_notes = 0, p3_notes = 0;
         for (int t = 0; t < NTRK; t++)
             for (int i = 0; i < 16; i++) {
-                p1_notes += !step_empty(&P.pat[t][0].st[i]);
-                p3_notes += !step_empty(&P.pat[t][2].st[i]);
+                p1_notes += !step_empty(stq(t, 0, i));
+                p3_notes += !step_empty(stq(t, 2, i));
             }
         check("GROW SONG builds 4 contrasting scenes wired into looping Song Mode",
               nsc == 4 && P.song.len == 4 && P.song.loop == 1 &&

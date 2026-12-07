@@ -19,17 +19,29 @@ uint32_t soundplant_render_scenes(void)                /* the scenes that exist:
         m |= (uint32_t)(pats.scene[s].used != 0) << s;
     return m;
 }
-/* a pass of the scene in sixteenths: track 1's loop at its scale (seq.c bar_len_update; its TS_HALVES, half
- * sixteenths a step) */
+/* a pass of the scene in sixteenths: the longest loop, at its scale, of the tracks with notes in it that the scene
+ * does not mute (none: track 1's). Half sixteenths a step as seq.c's TS_HALVES */
 static uint32_t scene_six(int sc)
 {
     static const uint8_t HALVES[NTS] = {1, 2, 4, 6, 8, 10, 12, 16, 32};
-    const tpat_t *p = &pats.pat[0][pats.scene[sc].pat[0] % NPATT];
-    int f, e;
-    pat_loop(p, &f, &e);
-    return (uint32_t)(e - f) * HALVES[p->scale < NTS ? p->scale : TS_1] / 2u;
+    const scene_t *s = &pats.scene[sc];
+    uint32_t most = 0, first = 0;
+    for (int t = 0; t < NSEQT; t++) {
+        const tpat_t *p = &pats.pat[t][s->pat[t] % NPATT];
+        uint32_t len;
+        int f, e, notes = 0;
+        pat_loop(p, &f, &e);
+        len = (uint32_t)(e - f) * HALVES[p->scale < NTS ? p->scale : TS_1] / 2u;
+        if (!t)
+            first = len;
+        for (int k = f; k < e && !notes; k++)
+            notes = !step_empty(pat_st(&pats, p, k));
+        if (notes && !(s->mute >> t & 1u) && len > most)
+            most = len;
+    }
+    return most ? most : first;
 }
-int soundplant_render_start(int scene, int loops)      /* scene < 0: the song once; else scene (0..) loops times. Its bars */
+static int render_song(int scene, int loops)     /* scene < 0: the song once; else scene (0..) loops times. Its bars */
 {
     song_t *sg = &pats.song;
     int bars = 0;
@@ -48,6 +60,11 @@ int soundplant_render_start(int scene, int loops)      /* scene < 0: the song on
     sg->loop = 0;                                /* (once: its end stops the transport) */
     for (int i = 0; i < sg->len; i++)
         bars += sg->slot[i].rep ? sg->slot[i].rep : 1;
+    return bars;
+}
+int soundplant_render_start(int scene, int loops)      /* plays it: its bars */
+{
+    const int bars = render_song(scene, loops);
     ui.rec_armed = 0;                            /* (no count-in, no recording) */
     ui.page = P_SONG;                            /* as PLAY SONG: from the top */
     ui.name_slot = 0;
@@ -57,3 +74,71 @@ int soundplant_render_start(int scene, int loops)      /* scene < 0: the song on
 /* the song still going (or about to start): its end stops the transport at its last bar line (seq.c six_tick);
  * the tail is rendered after */
 int soundplant_render_playing(void) { return seq.playing || seq.req_start; }
+
+/* ---- the notes as written, for a MIDI file: the patterns' own, in the scenes' order, nothing played. Every step
+ * plays, whatever its chance, condition or tricks; no groove, conductor, players or weave. Times in RM_SIX a sixteenth
+ * (384 a quarter: a step's nudge, 1/24 of it, is whole at every scale, the half's too, where it moves half as far) */
+#define RM_SIX 96u
+typedef struct { uint32_t at, len; uint8_t note, vel, rsv[2]; } rm_ev_t;   /* (12 bytes: render.js reads them) */
+static rm_ev_t rm_ev[SONG_BARS * 32 * NDRUM];    /* a song slot of a track: half-sixteenth steps of every sound */
+/* track t's notes in song slot k (of the song render_song left): how many, in rm_ev. As the sequencer: a track starts
+ * its pattern's loop again when a slot gives it another pattern, else it carries on; muted tracks and kit sounds are
+ * silent meanwhile */
+static int render_midi(int t, int k)
+{
+    static const uint8_t HALVES[NTS] = {1, 2, 4, 6, 8, 10, 12, 16, 32};
+    static const uint8_t GM[NDRUM] = {36, 38, 42, 46, 39, 45, 50, 63, 70, 67, 75};   /* (seq.c GM_DRUM) */
+    const song_t *sg = &pats.song;
+    const int kit = t >= 0 && t < NTRK && proj.trk[t].par[TP_ENGINE] == EG_DRUMLINE;
+    uint32_t from = 0, at = 0, to, step, len, km = 0;
+    int n = 0, pat = -1, f, e, kn = 0;
+    const scene_t *sc = 0;
+    const tpat_t *p;
+    if (t < 0 || t >= NTRK || k < 0 || k >= sg->len)
+        return 0;
+    for (int i = 0; i <= k; i++) {                   /* where its pattern started */
+        sc = &pats.scene[sg->slot[i].scene];
+        if (i)
+            at += (sg->slot[i - 1].rep ? sg->slot[i - 1].rep : 1u) * 16u * RM_SIX;
+        f = sc->pat[t] < NPATT ? sc->pat[t] : 0;
+        if (f != pat) {
+            pat = f;
+            from = at;
+        }
+    }
+    if (sc->mute >> t & 1u)
+        return 0;
+    for (int i = 0; i < t; i++)
+        kn += proj.trk[i].par[TP_ENGINE] == EG_DRUMLINE;
+    if (kit && kn < NKITM)
+        km = sc->kmute[kn];
+    to = at + (sg->slot[k].rep ? sg->slot[k].rep : 1u) * 16u * RM_SIX;
+    p = &pats.pat[t][pat];
+    step = RM_SIX / 2u * HALVES[p->scale < NTS ? p->scale : TS_1];
+    pat_loop(p, &f, &e);
+    for (uint32_t j = (at - from) / step; from + j * step < to + step; j++) {   /* (a nudge: half a step at most. A step
+                                                  * is the slot's it sounds in, as one early before a new pattern) */
+        const int q = f + (int)(j % (uint32_t)(e - f));
+        const step_t *st = pat_st(&pats, p, q);
+        const int32_t nd = (int32_t)(step / 24u) * st->nudge / (step == RM_SIX / 2u ? 2 : 1);
+        const uint32_t on = from + j * step + (uint32_t)(j || nd > 0 ? nd : 0);   /* (the first can't start early) */
+        if (step_empty(st) || on < at || on >= to)
+            continue;
+        len = st->len ? (uint32_t)step_len_q(st->len) * step / 4u : step * (p->nlen > 100 ? 100u : p->nlen) / 100u;
+        for (int i = 0; i < (kit ? NDRUM : SN); i++) {
+            int note = kit ? (kit_has(st, i + 1) && !(km >> i & 1u) ? GM[i] : 0) : st->note[i], v = st->vel ? st->vel : 100;
+            if (!note || note > 127 || n >= (int)(sizeof rm_ev / sizeof rm_ev[0]))
+                continue;
+            if (kit) {                               /* a sound's own velocity */
+                const int l = lane_find(pats.lane, t, pat, LANE_VEL0 + i, q);
+                if (l >= 0 && pats.lane[l].val[LV(q)] != LOCK_NONE)
+                    v = pats.lane[l].val[LV(q)];
+            }
+            rm_ev[n].at = on;
+            rm_ev[n].len = len ? len : 1u;
+            rm_ev[n].note = (uint8_t)note;
+            rm_ev[n++].vel = (uint8_t)(v < 1 ? 1 : v > 127 ? 127 : v);
+        }
+    }
+    return n;
+}

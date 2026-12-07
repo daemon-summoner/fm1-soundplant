@@ -130,6 +130,26 @@ int main(void)
         check(msg, nans == 0 && rms > 0.005f && pk < 3.0f);
     }
 
+    /* a grain cloud's two grains each keep their own decoded window: sharing one made every 16-sample slice decode
+     * a window again from its checkpoint (the two cost twice what an analog voice does) */
+    {
+        init_fresh();
+        par[0][TP_E1] = FL_SAMPLE;
+        par[0][TP_E2] = 5;
+        par[0][TP_E3] = 16;
+        par[0][TP_E4] = FSM_GRAIN;
+        par[0][TP_X4] = 80;
+        synth_note_on(S, 0, 60, 110, 0, 1);
+        float pk, rms;
+        int nans;
+        render_blocks(2, &pk, &rms, &nans, 0);
+        uint32_t f0 = smp_fills;
+        render_blocks(40, &pk, &rms, &nans, 0);
+        char msg[96];
+        snprintf(msg, sizeof msg, "grain cloud: %.1f windows decoded per 256-frame block", (double)(smp_fills - f0) / 40.0);
+        check(msg, (smp_fills - f0) < 40u * 14u);
+    }
+
     /* 4. All 5 Gen 2 modes + Dedicated Sub + Pre-filter Shaper + Drift */
     for (int g2 = 1; g2 < NFG2; g2++) {
         init_fresh();

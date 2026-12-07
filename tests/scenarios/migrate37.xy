@@ -1,0 +1,70 @@
+# a SoundPlant format 38 project (tests/fixtures/make_v38_soundplant.xy: each pattern its own 64 steps, the arp's length
+# short / medium / long, "not FILL" as 136) to format 39: the notes and the last pattern of the last track where they were;
+# the arp's length a gate (short 25 %, medium 50 %, long 90 %, and a lock the same way); a random player's late % as it
+# was; "not FILL" on a step and on a kit sound; the generator's, Chord Studio's and Glitch Lab's state kept; saved again as
+# format 39 and loaded the same. Upstream's own formats 36 and 37 are another layout under the same numbers: refused,
+# the defaults in place, no slot open, none of their patterns read
+storeload tests/fixtures/store_v38_soundplant.bin
+reboot
+wait 400
+expect tempo 97
+expect note 2 1 1 60
+expect note 2 1 5 52
+expect note 10 8 1 2
+expect pagesfree 74
+expect par1.ap1 32
+expect par2.ap1 114
+expect lock 2 1 5 ap1 64
+expect par3.ap1 2
+expect par4.ap1 0
+expect kcond1.1.1.1 0
+expect kcond1.1.5.1 143
+expect kcond1.1.9.2 143
+expect genmode2 1
+expect genmode3 0
+expect chord.on 1
+expect chord.bank 5
+expect chord.vlead 0
+expect chord.chtrk 6
+expect glitch.mode 1
+expect glitch.target 1
+expect glitch.intensity 90
+projsave 1 v38_test
+reboot
+wait 400
+expect par1.ap1 32
+expect par2.ap1 114
+expect lock 2 1 5 ap1 64
+expect par3.ap1 2
+expect kcond1.1.5.1 143
+expect kcond1.1.9.2 143
+expect genmode2 1
+expect chord.on 1
+expect chord.bank 5
+expect glitch.intensity 90
+track 4
+tap ARP
+expect page Players
+turn K1 1
+expect par4.player 1
+expect par4.ap1 64
+expect par4.p1 7
+storeload tests/fixtures/store_v37.bin
+reboot
+wait 400
+expect projslot 0
+expect tempo 120
+expect par1.ap1 64
+expect par2.ap1 64
+expect pagesfree 80
+expect note 2 1 1 0
+expect chord.on 0
+storeload tests/fixtures/store_v36.bin
+reboot
+wait 400
+expect projslot 0
+expect tempo 120
+expect par2.ap1 64
+expect pagesfree 80
+expect note 2 1 1 0
+expect note 10 8 1 0

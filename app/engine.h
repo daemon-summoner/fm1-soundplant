@@ -70,6 +70,8 @@ void engine_glide(int trk, int param, int val, int bars);   /* a knob: its value
 void engine_glide_tick(void);                            /* each frame: the walks' steps; a stopped sequencer lands them */
 void engine_glide_land(void);                            /* every walk at its target now */
 void engine_key(int trk, int note, int on, int vel);     /* a key through the sequencer's player and brain */
+int engine_key_heard(int note);                          /* the note that key's last press played (through the conductor), -1
+                                                          * not played yet: the main loop can be ahead of the render */
 void engine_keys_off(int trk);
 void engine_punch(int fx, int on, int target_trk);
 void engine_brain_key(int note, int on);
@@ -107,10 +109,12 @@ void engine_scene(int scene, int when);                  /* a scene: now (seq_se
  * type is not dynamic), and sets perf_t.hp for the synth's sake. */
 #define PUNCH_HP 90
 
-/* MIDI's fixed channels (from 0): tracks 1-8 on 0-7, FX I and FX II on 8 and 9, the master and the scenes on 10;
- * 11-15 the track playing (eng_midi_trk, the main loop's inst_trk()) */
+/* MIDI's channels (from 0): each track on its own (TP_CHAN, tp_midi_ch: T1 on 0 ... T8 on 7 unless set); FX I and
+ * FX II on 8 and 9, the master and the scenes on 10, while no track is set to them; any other channel no track is
+ * set to plays the track playing (eng_midi_trk, the main loop's inst_trk()) */
 enum { CH_FX1 = NTRK, CH_FX2, CH_MASTER };
-extern volatile uint8_t eng_midi_trk;                    /* channels 12-16's track: set once a frame (ui_frame,
+int engine_ch_tracks(int ch);                            /* the tracks a channel plays (bit t), 0 none */
+extern volatile uint8_t eng_midi_trk;                    /* the unset channels' track: set once a frame (ui_frame,
                                                           * before cc_in_drain) from inst_trk() */
 
 /* state for the screen (written by the interrupt) */
@@ -144,5 +148,15 @@ extern int16_t eng_scope[SCOPE_N];                       /* the output's mono su
                                                           * channel at full scale */
 extern volatile uint32_t eng_scope_w;
 int engine_core2_state(void);
+/* a track's own slice points (dsp/sample.h cuts_t, pattern.h LANE_CUTS; the main loop's; any trk: past the tracks,
+ * none). pts: the points in effect at custom with sample s (n 0: even cuts), what the voices play: *from (or 0) CUTS_*.
+ * get: the ones stored, whether or not s could use them (v[0] 0: none). room: they can be stored, a lane theirs or free.
+ * set: stored (v[0] 0: freed), heard from the next slice started: 0, -1 no lane free (nothing changes). refs: 0 before the project in RAM is
+ * replaced (none plays till then), 1 after: as its lanes are */
+smp_pts_t engine_cuts_pts(int trk, const smp_t *s, int *from);
+void engine_cuts_get(int trk, cuts_t *c);
+int engine_cuts_room(int trk);
+int engine_cuts_set(int trk, const cuts_t *c);
+void engine_cuts_refs(int on);
 int engine_slot_room(int trk, int q);               /* its slot q has its memory (synth.h synth_slot_wait) */
-int engine_slice_now(int trk, int *slice, int32_t *pos);  /* the slice engine's slice playing on a track (the picture) */                            /* 0 one core (never had), 1 two, 2 lost, 3 barred */
+int engine_slice_at(int trk, synth_slice_t *q);     /* what the slice engine plays on a track (synth.h; the picture) */                            /* 0 one core (never had), 1 two, 2 lost, 3 barred */

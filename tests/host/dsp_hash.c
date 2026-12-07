@@ -97,38 +97,73 @@ static const struct { const char *name; uint8_t ef, k[2][5], x[2]; } INS_CASE[9]
     {"rumble", EF_RUMBLE, {{55, 80, 0, 70}, {100, 70, 0, 40}}, {0, 0}}};
 static void synth_cases(void)
 {
-    int e, ft, ct, k, it;
+    static const char *const SRC_NAME[NFL_SRC] = {"analog", "wtable", "fm", "chord", "modal", "sample"};
+    int src, ft, ct, k, it;
     char name[64];
-    for (e = 0; e < NENGINE; e++) {
-        if (!eg_synth(e))
-            continue;
+    for (src = 0; src < NFL_SRC; src++)           /* every source through every filter type and character type */
         for (ft = 0; ft < NFT; ft++)
             for (ct = 0; ct < 8; ct++) {
                 int t;
                 for (t = 0; t < NTRK; t++)
-                    sound_default(par[t], e);
+                    sound_default(par[t], EG_FLORA);
+                par[0][TP_FL_SRC] = (uint8_t)src;
                 par[0][TP_FTYPE] = (uint8_t)ft;
                 par[0][TP_RES] = 90;
                 par[0][TP_FENV] = 100;
-                par[0][TP_E1] = 90; par[0][TP_E2] = 30; par[0][TP_E3] = 100; par[0][TP_E4] = 110;
+                par[0][TP_E2] = 30; par[0][TP_E3] = 100; par[0][TP_E4] = 110;
                 par[0][TP_CTYPE] = CT_EF[ct];
                 par[0][TP_CAMT] = 90; par[0][TP_CTONE] = 70; par[0][TP_CMIX] = 110;
                 par[0][TP_LTYPE] = LT_WAVE; par[0][TP_LDEST] = LD_FILTER; par[0][TP_LAMT] = 100;
                 par[0][TP_SEND1] = 60; par[0][TP_SEND2] = 30;
                 par[1][TP_FTYPE] = (uint8_t)((ft + 1) % NFT);
-                if (e == EG_SAMPLE) {             /* the sung ah, looped */
-                    par[0][TP_E1] = 4; par[0][TP_E2] = 0; par[0][TP_E3] = 127; par[0][TP_E4] = SM_LOOP;
+                if (src == FL_SAMPLE) {           /* the sung ah, looped */
+                    par[0][TP_E2] = 4; par[0][TP_E3] = 127; par[0][TP_E4] = FSM_LOOP;
                 }
-                snprintf(name, sizeof name, "synth %s %d %d", EG_NAME[e], ft, ct);
+                snprintf(name, sizeof name, "synth %s %d %d", SRC_NAME[src], ft, ct);
                 synth_case(name);
             }
+    for (k = 0; k < 8; k++)                       /* the analog source's own paths: the unison count, the wave's regions
+                                                   * (sine, triangle, saw, square, pulse), the second generator, the
+                                                   * sub, the shaper's fold, the organic drift, mono and stereo */
+        for (it = 0; it < 7; it++) {
+            static const uint8_t UNI[8] = {1, 2, 3, 4, 5, 6, 7, 7};
+            static const uint8_t WAVE[7] = {0, 16, 40, 64, 80, 100, 127};
+            int t;
+            for (t = 0; t < NTRK; t++)
+                sound_default(par[t], EG_FLORA);
+            par[0][TP_FL_SRC] = FL_ANALOG;
+            par[0][TP_E2] = WAVE[it];
+            par[0][TP_E3] = 60;
+            par[0][TP_E4] = UNI[k];
+            par[0][TP_FTYPE] = (uint8_t)(k % NFT);
+            par[0][TP_FL_WIDTH] = (uint8_t)(k & 1 ? 100 : 0);
+            par[0][TP_FL_G2MODE] = (uint8_t)(k % NFG2);
+            par[0][TP_FL_G2LVL] = 80;
+            par[0][TP_FL_SUBLVL] = (uint8_t)(k & 2 ? 70 : 0);
+            par[0][TP_FL_SHAPER] = (uint8_t)(k & 4 ? 110 : 30);
+            par[0][TP_KANALOG] = (uint8_t)(k & 1 ? 90 : 0);
+            snprintf(name, sizeof name, "analog set %d wave %d", k, (int)WAVE[it]);
+            synth_case(name);
+        }
+    for (k = 0; k < NFSM; k++) {                  /* the sample source's playback modes (one-shot, loop, reverse, slices,
+                                                   * grain), mono and wide */
+        for (it = 0; it < 2; it++) {
+            int t;
+            for (t = 0; t < NTRK; t++)
+                sound_default(par[t], EG_FLORA);
+            par[0][TP_FL_SRC] = FL_SAMPLE;
+            par[0][TP_E2] = 4; par[0][TP_E3] = 64; par[0][TP_E4] = (uint8_t)k;
+            par[0][TP_FL_WIDTH] = (uint8_t)(it ? 100 : 0);
+            snprintf(name, sizeof name, "sample mode %d wide %d", k, it);
+            synth_case(name);
+        }
     }
-    for (it = 0; it < 9; it++)                    /* every insert (slot 2) on knit (its knobs at their defaults, then
+    for (it = 0; it < 9; it++)                    /* every insert (slot 2) on flora (its knobs at their defaults, then
                                                    * moved) */
         for (k = 0; k < 2; k++) {
             int t;
             for (t = 0; t < NTRK; t++)
-                sound_default(par[t], EG_KNIT);
+                sound_default(par[t], EG_FLORA);
             par[0][TP_ITYPE] = INS_CASE[it].ef;
             for (t = 0; t < 3; t++)
                 par[0][TP_I1 + t] = INS_CASE[it].k[k][t];
@@ -144,7 +179,7 @@ static void synth_cases(void)
         for (t = 1; t <= NENGINE && j < 0; t++)
             j = preset_first((e + t) % NENGINE);
         for (t = 0; t < NTRK; t++)
-            sound_default(par[t], EG_KNIT);
+            sound_default(par[t], EG_FLORA);
         preset_sound(par[0], &PRESETS[k]);
         preset_sound(par[1], &PRESETS[j]);
         snprintf(name, sizeof name, "preset %s", PRESETS[k].name);

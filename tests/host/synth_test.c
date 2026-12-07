@@ -691,6 +691,444 @@ static float peak_of(const float *x, int n)
         m = fabs_f(x[i]) > m ? fabs_f(x[i]) : m;
     return m;
 }
+static void cuts_set(const uint16_t *f, int n)
+{
+    bank_ncut = n;
+    for (int i = 0; i < n && i < 40; i++)
+        bank_cut[i] = f[i];
+}
+static void custom_slice_tests(void)
+{
+    static const uint16_t F[5] = {0, 8192, 24576, 32768, 49152};   /* sections 0, 1, 3, 4, 6 of eight */
+    static const int SEC[6] = {0, 1, 3, 4, 6, 8};
+    static float ref[22050];
+    const int root = 60;
+    int n, m, k, ok, stop;
+    const smp_t *sm = 0;
+    char num[16], unit[8];
+    printf("-- custom slices\n");
+    reset();
+    sound_default(par[0], EG_SLICE);
+    par[0][TP_A] = 0;
+    par[0][TP_S] = par[0][TP_R] = par[0][TP_CUT] = 127;
+    par[0][TP_RES] = par[0][TP_KTRK] = 0;
+    par[0][TP_FTYPE] = FT_LP12;
+    par[0][TP_E1] = (uint8_t)smp_factory();
+    par[0][TP_E2] = SL_CUSTOM;
+    tp_text(TP_E2, SL_CUSTOM, EG_SLICE, num, unit);
+    check("slices 4 shows custom", !strcmp(num, "custom"));
+    check("a leftover value is still 32", sl_count(127) == 32 && sl_count(5) == 32);
+    cuts_set(F, 5);
+    bank_gen(gen_sections, 8 * SL_SEC, root, 0);
+    ok = smp_user_scan() == 1 && (sm = smp_get(smp_factory())) && sm->ncut == 5;
+    for (k = -2; ok && k < 8; k++) {
+        int w = ((k % 5) + 5) % 5, len = 2 * (SEC[w + 1] - SEC[w]) * SL_SEC, p;
+        stop = slice_run(root + k, 0.5f, &n, 1);
+        p = period_of(sbuf + 200, 600, 30, 140);
+        if (abs(stop - len) > 64 || sl_slice_seen != w || abs(p - 2 * sl_per(SEC[w])) > 1) {
+            printf("    note root%+d: slice %d (%d), ends %d (%d), period %d\n", k, sl_slice_seen, w, stop, len, p);
+            ok = 0;
+        }
+    }
+    check("five uneven slices: each starts and ends at its points, wrapping both ways", ok);
+    par[0][TP_E4] = 64;
+    stop = slice_run(root + 1, 0.5f, &n, 1);     /* sections 1 and 2 */
+    check("gate 64 on an uneven slice: about half of it", abs(stop - 2 * (int)(64.0f / 127.0f * 2 * SL_SEC)) < 64);
+    par[0][TP_E4] = 127;
+    par[0][TP_VMODE] = VM_LEGATO;                /* past section 3's length, into slice 2 (one section) */
+    {
+        int finite = 1, b, i, sound = 0, first = 0, per;
+        float pk = 0.0f;
+        synth_all_off(S, -1);
+        for (b = 0; b < 400 && synth_sounding(S, 0, NVOICE); b++)
+            block(32, &finite);
+        synth_note_on(S, 0, root + 1, 100, 0, 1);
+        for (b = 0; b < 170; b++) {              /* 5440 frames: 2720 samples into a slice of 4096 */
+            block(32, &finite);
+            for (i = 0; i < 32 && b < 32; i++)   /* (the first 1024 frames, to measure the note) */
+                sbuf[b * 32 + i] = (L[i] + R[i]) * 0.5f;
+        }
+        for (i = 0; i < 32; i++)
+            first |= L[i] != 0.0f;
+        pk = peak_of(sbuf, 1024);
+        per = period_of(sbuf + 200, 600, 30, 140);   /* slice 2 (the loop's sections 1 and 2): its sine's period */
+        first &= synth_sounding(S, 0, NVOICE) == 1 && pk > 0.05f && abs(per - 2 * sl_per(SEC[1])) <= 1;
+        if (!first)
+            printf("    legato's first note: peak %.3f, period %d (%d)\n", (double)pk, per, 2 * sl_per(SEC[1]));
+        synth_note_on(S, 0, root + 2, 100, 0, 2);
+        for (b = 0; b < 20; b++)
+            block(32, &finite);
+        for (i = 0; i < 32; i++)
+            sound |= L[i] != 0.0f;
+        check("legato into a slice shorter than the offset: the first note sounds (slice 2's sine, its peak and period), then it ends", first && !sound &&
+              !synth_sounding(S, 0, NVOICE) && finite);
+        synth_note_off(S, 0, 1);
+        synth_note_off(S, 0, 2);
+    }
+    par[0][TP_VMODE] = VM_POLY;
+    ok = 1;
+    for (k = 0; k < 5; k++) {                    /* k 0..3: even points as the even choice; 4: none as 8 */
+        const int cnt = k < 4 ? 4 << k : 8;
+        uint16_t f[32];
+        for (int i = 0; i < cnt; i++)
+            f[i] = (uint16_t)(i * 65536 / cnt);
+        cuts_set(f, k < 4 ? cnt : 0);
+        bank_gen(gen_sections, 8 * SL_SEC - 37, root, 0);
+        ok &= smp_user_scan() == 1;
+        for (int note = 0; note < cnt; note += 3) {
+            reset();
+            sound_default(par[0], EG_SLICE);
+            par[0][TP_E1] = (uint8_t)smp_factory();
+            par[0][TP_E2] = (uint8_t)(k < 4 ? k : 1);
+            slice_run(root + note, 0.4f, &n, 1);
+            memcpy(ref, sbuf, (size_t)n * sizeof ref[0]);
+            reset();
+            sound_default(par[0], EG_SLICE);
+            par[0][TP_E1] = (uint8_t)smp_factory();
+            par[0][TP_E2] = SL_CUSTOM;
+            slice_run(root + note, 0.4f, &m, 1);
+            ok &= n == m && peak_of(ref, n) > 0.01f && !memcmp(ref, sbuf, (size_t)n * sizeof ref[0]);
+        }
+    }
+    check("even points as 4, 8, 16, 32 and none as 8: the same samples", ok);
+    {   /* an LFO on slices, a square (all its depth from the first chunk), up and down: custom stays as with none; an
+         * even choice plays a sample with points as one without, and the LFO does move it. Note root+6: another slice
+         * at every count */
+        static const uint8_t AMT[3] = {64, 127, 0};
+        static float none[22050];
+        int same = 1, even = 1, moves = 0;
+        for (int v = 0; v <= SL_CUSTOM; v++)
+            for (int a = 0; a < 3; a++)
+                for (int lap = 0; lap < 2; lap++) {   /* 0 with points, 1 without */
+                    cuts_set(F, lap ? 0 : 5);
+                    bank_gen(gen_sections, 8 * SL_SEC, root, 0);
+                    even &= smp_user_scan() == 1;
+                    reset();
+                    sound_default(par[0], EG_SLICE);
+                    par[0][TP_E1] = (uint8_t)smp_factory();
+                    par[0][TP_E2] = (uint8_t)v;
+                    par[0][TP_LTYPE] = LT_WAVE;
+                    par[0][TP_LSPEED] = 30;
+                    par[0][TP_LDEST] = LD_SYNTH;
+                    par[0][TP_LX] = 1;
+                    par[0][TP_LX2] = 0;
+                    par[0][TP_LAMT] = AMT[a];
+                    slice_run(root + 6, 0.3f, &n, 1);
+                    even &= peak_of(sbuf, n) > 0.01f;
+                    if (!lap) {
+                        memcpy(ref, sbuf, (size_t)n * sizeof ref[0]);
+                        if (!a)
+                            memcpy(none, sbuf, (size_t)n * sizeof none[0]);
+                        else if (v == SL_CUSTOM)
+                            same &= !memcmp(none, sbuf, (size_t)n * sizeof none[0]);
+                        else
+                            moves += memcmp(none, sbuf, (size_t)n * sizeof none[0]) != 0;
+                    } else if (v < SL_CUSTOM)
+                        even &= !memcmp(ref, sbuf, (size_t)n * sizeof ref[0]);
+                    else                         /* (its points do sound: not the 8 it has without) */
+                        same &= memcmp(ref, sbuf, (size_t)n * sizeof ref[0]) != 0;
+                }
+        check("an LFO on slices, up or down, does not change custom's", same);
+        check("on 4, 8, 16 and 32 it never reaches custom: points change nothing", even);
+        check("(and it does move them: 6 of 8, 4 down and 32 up being at their ends)", moves == 6);
+    }
+    {   /* a long sample: 32-bit sums, the points at or before their places by at most n / 65536 + 1 */
+        static const uint16_t G[3] = {0, 32769, 65000};
+        const uint32_t len = 200001u;
+        cuts_set(G, 3);
+        bank_gen(gen_sections, (int)len, root, 0);
+        ok = smp_user_scan() == 1 && (sm = smp_get(smp_factory())) && sm->ncut == 3;
+        for (k = 0; ok && k < 3; k++)
+            ok = smp_cut_at(smp_pts(sm, 0, CUTS_SMP), sm->n, 3, k) == (uint32_t)((uint64_t)G[k] * len >> 16);
+        check("200,001 samples: each point is floor(f * n / 65536), the last end n", ok && smp_cut_at(smp_pts(sm, 0, CUTS_SMP), sm->n, 3, 3) == len);
+        for (k = 3, stop = sm != 0; stop && k <= 33; k++)   /* (past its own count, whatever count the caller has: its end) */
+            stop &= smp_cut_at(smp_pts(sm, 0, CUTS_SMP), sm->n, 32, k) == len;
+        check("a slice past the sample's own count starts at its end", stop);
+        reset();
+        sound_default(par[0], EG_SLICE);
+        par[0][TP_E1] = (uint8_t)smp_factory();
+        par[0][TP_E2] = SL_CUSTOM;
+        par[0][TP_E3] = 88;                      /* (+24: two samples a frame, 100,000 in 1.1 s) */
+        for (k = -1; ok && k < 4; k++) {
+            int w = (k + 3) % 3, a = (int)smp_cut_at(smp_pts(sm, 0, CUTS_SMP), sm->n, 3, w), l = (int)smp_cut_at(smp_pts(sm, 0, CUTS_SMP), sm->n, 3, w + 1) - a;
+            stop = slice_run(root + k, 1.3f, &n, 1);
+            if (abs(stop - l / 2) > 64 || sl_slice_seen != w || abs(sl_pos_seen - a - 2 * 11 * 32) > 64) {
+                printf("    note root%+d: slice %d (%d), at %d (from %d), ends %d (%d)\n", k, sl_slice_seen, w,
+                       (int)sl_pos_seen, a, stop, l / 2);
+                ok = 0;
+            }
+        }
+        check("and its slices start and end there, wrapping both ways", ok);
+    }
+    {   /* bad points: none of them, and the bank still loads */
+        static const struct { const char *what; int n; uint16_t f[4]; uint32_t at; } BAD[] = {
+            {"one slice", 1, {0}, 0}, {"33 slices", 33, {0}, 0}, {"the first not 0", 2, {4, 32768}, 0},
+            {"out of order", 3, {0, 40000, 30000}, 0}, {"two too close", 3, {0, 32768, 32800}, 0},
+            {"the last too short", 2, {0, 65500}, 0}, {"before the data", 2, {0, 32768}, SMP_BANK_HDR},
+            {"in another window", 2, {0, 32768}, SMP_REG0_SIZE}};
+        for (k = 0; k < (int)(sizeof BAD / sizeof BAD[0]); k++) {
+            char what[96];
+            memset(bank_cut, 0, sizeof bank_cut);
+            cuts_set(BAD[k].f, BAD[k].n < 4 ? BAD[k].n : 4);
+            if (BAD[k].n == 33)
+                for (int i = 0; i < 33; i++)
+                    bank_cut[i] = (uint16_t)(i * 1900);
+            bank_ncut = BAD[k].n;
+            bank_reset();
+            bank_add_at("x", gen_sections, 8 * SL_SEC, root, 0, SMP_RATE, BAD[k].at);
+            bank_seal();
+            bank_attach();
+            sprintf(what, "bad points (%s): ignored, the bank loads", BAD[k].what);
+            check(what, smp_user_scan() == 1 && (sm = smp_get(smp_factory())) && !sm->ncut && sm->n == 8 * SL_SEC);
+        }
+    }
+    cuts_set(F, 5);
+    bank_blk = SMP_BLK_V2;
+    bank_gen(gen_sections, 8 * SL_SEC, root, 0);
+    check("a version 2 bank's byte 35 is ignored", smp_user_scan() == 1 && (sm = smp_get(smp_factory())) && !sm->ncut);
+    bank_blk = SMP_BLK;
+    for (k = 0; k < 2; k++) {                    /* a step's lock: custom (the knob 8), a leftover (the knob custom) */
+        cuts_set(F, 5);
+        bank_gen(gen_sections, 8 * SL_SEC, root, 0);
+        ok = smp_user_scan() == 1;
+        for (int lap = 0; lap < 2; lap++) {
+            reset();
+            sound_default(par[0], EG_SLICE);
+            par[0][TP_E1] = (uint8_t)smp_factory();
+            par[0][TP_E2] = (uint8_t)(lap ? (k ? 3 : SL_CUSTOM) : k ? SL_CUSTOM : 1);
+            par[0][TP_LTYPE] = LT_WAVE;
+            par[0][TP_LSPEED] = 60;
+            par[0][TP_LDEST] = LD_SYNTH;
+            par[0][TP_LX] = 1;
+            par[0][TP_LAMT] = (uint8_t)(k ? 64 : 127);
+            if (!lap)
+                synth_lock(S, 0, TP_E2, k ? 90 : SL_CUSTOM);
+            slice_run(root + 1, 0.4f, &n, 1);
+            if (!lap)
+                memcpy(ref, sbuf, (size_t)n * sizeof ref[0]);
+            else
+                ok &= peak_of(ref, n) > 0.01f && !memcmp(ref, sbuf, (size_t)n * sizeof ref[0]);
+        }
+        check(k ? "a leftover lock of 90 plays as 32" : "a lock of custom with an LFO on slices plays as the knob's custom", ok);
+    }
+    ok = 1;
+    for (k = 0; k < 4; k++) {                    /* a bank sent while a custom slice plays: 32 points, then 2 or none;
+                                                  * 2 points, then 32 (the voice's count is then another sample's) */
+        static const int FROM[4] = {32, 32, 2, 2}, TO[4] = {2, 0, 32, 0};
+        uint16_t f[32];
+        int finite = 1, b;
+        for (int lap = 0; lap < 2; lap++) {
+            const int cnt = lap ? TO[k] : FROM[k];
+            for (int i = 0; i < cnt; i++)
+                f[i] = (uint16_t)(i * 65536 / cnt);
+            cuts_set(f, cnt);
+            if (lap)
+                smp_user_drop();
+            bank_gen(gen_sections, (lap ? 2 : 8) * SL_SEC, root, 0);
+            ok &= smp_user_scan() == 1;
+            if (!lap) {
+                reset();
+                sound_default(par[0], EG_SLICE);
+                par[0][TP_E1] = (uint8_t)smp_factory();
+                par[0][TP_E2] = SL_CUSTOM;
+                par[0][TP_VMODE] = VM_LEGATO;
+                synth_note_on(S, 0, root + 31, 100, 0, 1);
+                for (b = 0; b < 4; b++)
+                    block(32, &finite);
+            }
+        }
+        for (b = 0; b < 8; b++)
+            block(32, &finite);
+        synth_note_on(S, 0, root + 30, 100, 0, 2);
+        for (b = 0; b < 1400; b++)
+            block(32, &finite);
+        ok &= finite && !synth_sounding(S, 0, NVOICE);
+    }
+    check("the bank changed under a custom slice: finite, and the voice ends", ok);
+    bank_ncut = 0;
+    breaks_attach();
+    reset();
+}
+/* ---- a track's own slice points (synth_cuts: a lane's values in the project) */
+static cuts_t tp_lane[2];
+static void trk_cuts(int t, const smp_t *s, const uint16_t *f, int n)   /* as cuts.c engine_cuts_set; n 0: none */
+{
+    memset(&tp_lane[t], 0xFF, sizeof tp_lane[t]);
+    tp_lane[t].v[0] = (uint8_t)n;
+    tp_lane[t].v[1] = s ? smp_check(s) : 0;
+    for (int k = 1; k < n; k++) {
+        tp_lane[t].v[2 * k] = (uint8_t)f[k];
+        tp_lane[t].v[2 * k + 1] = (uint8_t)(f[k] >> 8);
+    }
+    synth_cuts[t] = n ? tp_lane[t].v : 0;
+}
+static void slice_trk(int smp, int v)
+{
+    reset();
+    sound_default(par[0], EG_SLICE);
+    par[0][TP_E1] = (uint8_t)smp;
+    par[0][TP_E2] = (uint8_t)v;
+    par[0][TP_A] = 0;
+    par[0][TP_S] = par[0][TP_R] = 127;
+}
+/* what sbuf holds (note's 0.5 s on "x" with G as the track's points): "y", which has them as its own, plays the same? */
+static int as_own(int note)
+{
+    static float ref[22050];
+    int a, b;
+    memcpy(ref, sbuf, sizeof ref);               /* (what the caller rendered) */
+    slice_trk(smp_factory() + 1, SL_CUSTOM);
+    a = slice_run(note, 0.5f, &b, 1);
+    return a > 0 && peak_of(ref, b) > 0.01f && !memcmp(ref, sbuf, (size_t)b * sizeof ref[0]);
+}
+static void track_points_tests(void)
+{
+    static const uint16_t F[5] = {0, 8192, 24576, 32768, 49152}, G[3] = {0, 20001, 50003};
+    const int root = 60;
+    int n, ok, k, fa = smp_factory();
+    const smp_t *a, *b;
+    printf("-- a track's own slice points\n");
+    cuts_set(F, 5);                              /* "x" with five points of its own, "y" the same audio with G's */
+    bank_reset();
+    bank_add("x", gen_sections, 8 * SL_SEC, root, 0, SMP_RATE);
+    cuts_set(G, 3);
+    bank_add("y", gen_sections, 8 * SL_SEC, root, 0, SMP_RATE);
+    cuts_set(F, 0);
+    bank_add("z", gen_sections, 8 * SL_SEC, root, 0, SMP_RATE);
+    bank_seal();
+    bank_attach();
+    ok = smp_user_scan() == 3;
+    a = smp_get(fa);
+    b = smp_get(fa + 1);
+    ok &= a && b && a->ncut == 5 && b->ncut == 3 && smp_check(a) != smp_check(b);
+    for (k = -2; ok && k < 5; k++) {
+        trk_cuts(0, a, G, 3);
+        slice_trk(fa, SL_CUSTOM);
+        slice_run(root + k, 0.5f, &n, 1);
+        ok = sl_slice_seen == (k + 3) % 3;
+        trk_cuts(0, 0, 0, 0);
+        ok &= as_own(root + k);
+    }
+    check("the track's points play as a sample's own (the same samples), wrapping both ways", ok);
+    for (k = 0; k < 4; k++) {                    /* the lane can't be used: the sample's own points, or the 8 */
+        static float ref[22050];
+        int same;
+        slice_trk(fa, SL_CUSTOM);
+        trk_cuts(0, 0, 0, 0);
+        slice_run(root + 4, 0.5f, &n, 1);
+        memcpy(ref, sbuf, sizeof ref);
+        slice_trk(fa, SL_CUSTOM);
+        trk_cuts(0, k ? a : b, G, 3);            /* 0: another sample's */
+        if (k == 1)
+            tp_lane[0].v[0] = 33;
+        if (k == 2)
+            tp_lane[0].v[4] = tp_lane[0].v[2], tp_lane[0].v[5] = tp_lane[0].v[3];
+        if (k == 3)
+            tp_lane[0].v[1] ^= 0x80;
+        slice_run(root + 4, 0.5f, &n, 1);
+        same = sl_slice_seen == 4 && peak_of(ref, n) > 0.01f && !memcmp(ref, sbuf, (size_t)n * sizeof ref[0]);
+        check(k == 0 ? "another sample's points are left alone: the sample's own play" : k == 1 ? "(a bad count too)" :
+              k == 2 ? "(two starts the same too)" : "(a check that differs too)", same);
+    }
+    trk_cuts(0, a, G, 3);                        /* chosen away and back; another track has none */
+    slice_trk(fa + 2, SL_CUSTOM);
+    slice_run(root + 7, 0.3f, &n, 1);
+    ok = sl_slice_seen == 7;
+    par[0][TP_E1] = (uint8_t)fa;
+    slice_run(root + 7, 0.3f, &n, 1);
+    ok &= sl_slice_seen == 1;
+    par[0][TP_E1] = (uint8_t)(fa + 2);
+    slice_run(root + 7, 0.3f, &n, 1);
+    ok &= sl_slice_seen == 7;
+    check("another sample plays its 8 even slices, and back on the first one the track's points play again", ok);
+    slice_trk(fa, 1);                            /* 8 even slices: a lock of custom, an LFO, neither */
+    slice_run(root + 7, 0.3f, &n, 1);
+    ok = sl_slice_seen == 7;
+    synth_lock(S, 0, TP_E2, SL_CUSTOM);
+    slice_run(root + 7, 0.3f, &n, 1);
+    ok &= sl_slice_seen == 1;
+    synth_lock(S, 0, TP_E2, (int)LOCK_NONE);
+    par[0][TP_LTYPE] = LT_WAVE;
+    par[0][TP_LSPEED] = 30;
+    par[0][TP_LDEST] = LD_SYNTH;
+    par[0][TP_LX] = 1;
+    par[0][TP_LAMT] = 127;
+    for (k = 0; ok && k < 2; k++) {              /* custom as with no LFO; 8 with one as a track without points */
+        static float ref[22050];
+        for (int lap = 0; lap < 2; lap++) {
+            uint8_t keep[NTP];
+            memcpy(keep, par[0], sizeof keep);
+            trk_cuts(0, k && lap ? 0 : a, G, k && lap ? 0 : 3);
+            reset();
+            memcpy(par[0], keep, sizeof keep);
+            par[0][TP_E2] = k ? 1 : SL_CUSTOM;
+            par[0][TP_LAMT] = !k && lap ? 64 : 127;
+            slice_run(root + 7, 0.3f, &n, 1);
+            if (!lap)
+                memcpy(ref, sbuf, sizeof ref);
+            else
+                ok = peak_of(ref, n) > 0.01f && !memcmp(ref, sbuf, (size_t)n * sizeof ref[0]);
+        }
+    }
+    check("a step's lock of custom plays them, an LFO on slices neither reaches nor leaves them", ok);
+    slice_trk(fa, SL_CUSTOM);                    /* another track's note on the same sample */
+    memcpy(par[1], par[0], sizeof par[0]);
+    synth_note_on(S, 1, root + 4, 100, 0, 5);
+    for (k = 0; k < 11; k++)
+        block(32, &ok);
+    ok = synth_slice_now(S, 1, &n, &sl_pos_seen) && n == 4;
+    synth_note_off(S, 1, 5);
+    check("another track with the sample plays the sample's own", ok);
+    trk_cuts(0, a, G, 3);                        /* the bank sent again in another order: found by the sample's check; a
+                                                  * longer sample of that name: not */
+    for (k = 0; k < 2; k++) {
+        smp_user_drop();
+        cuts_set(F, 0);
+        bank_reset();
+        bank_add("z", gen_sections, 8 * SL_SEC, root, 0, SMP_RATE);
+        bank_add("x", gen_sections, 8 * SL_SEC + k, root, 0, SMP_RATE);
+        bank_seal();
+        bank_attach();
+        ok = smp_user_scan() == 2;
+        slice_trk(fa + 1, SL_CUSTOM);
+        slice_run(root + 7, 0.3f, &n, 1);
+        check(k ? "a sample of its name one sample longer plays its own 8" :
+                  "the bank in another order: the track's points still play on their sample", ok && sl_slice_seen == (k ? 7 : 1));
+    }
+    {   /* the bank replaced while a note plays, the sample in the same place with the same number: none of the old one's */
+        int seen[2] = {0, 0}, fin = 1;
+        for (k = 0; k < 2; k++) {
+            smp_user_drop();
+            bank_reset();
+            bank_add(k ? "new" : "x", gen_sections, k ? 2000 : 8 * SL_SEC, root, 0, SMP_RATE);
+            bank_seal();
+            bank_attach();
+            smp_user_scan();
+            if (!k) {
+                slice_trk(fa, SL_CUSTOM);
+                trk_cuts(0, smp_get(fa), G, 3);
+                par[0][TP_VMODE] = VM_LEGATO;
+                synth_note_on(S, 0, root + 7, 100, 0, 1);
+            }
+            for (int i = 0; i < 9; i++)
+                block(32, &fin);
+            if (!k)
+                synth_slice_now(S, 0, &seen[0], &sl_pos_seen);
+        }
+        synth_note_on(S, 0, root + 7, 100, 0, 2);
+        for (int i = 0; i < 4; i++)
+            block(32, &fin);
+        if (!synth_slice_now(S, 0, &seen[1], &sl_pos_seen))
+            seen[1] = -1;
+        check("a bank replaced under a note: the old sample's match is not kept", fin && seen[0] == 1 && (seen[1] == 7 || seen[1] < 0));
+        synth_all_off(S, -1);
+    }
+
+    trk_cuts(0, 0, 0, 0);
+    bank_ncut = 0;
+    breaks_attach();
+    reset();
+}
 static void slice_tests(void)
 {
     int n, stop, k, ok, root = 60;
@@ -735,7 +1173,7 @@ static void slice_tests(void)
     }
     check("8 slices: note root+k plays slice k mod 8 (its section's pitch, synth_slice_now), wrapping both ways", ok);
     ok = 1;
-    for (k = 0; k < SL_NCOUNT; k++) {            /* 4, 8, 16, 32: a slice of 16384 / count samples */
+    for (k = 0; k < SL_CUSTOM; k++) {            /* 4, 8, 16, 32: a slice of 16384 / count samples */
         int cnt = sl_count(k), len = 8 * SL_SEC / cnt, sl = 3 % cnt, sec = sl * len / SL_SEC, p;
         par[0][TP_E2] = (uint8_t)k;
         stop = slice_run(root + 3, 0.5f, &n, 1);
@@ -2630,6 +3068,90 @@ static void kit_char_tests(void)
     check("kit character: every type finite and bounded", finite);
 }
 
+/* the mod envelopes (synth.h TP_ME): a value of TGT for a TP_* (LD_PITCH: -2), 0 none */
+static int me_tgt(int p)
+{
+    for (int i = 0; i < menv_targets(); i++)
+        if (menv_target_par(i) == p)
+            return i + 1;
+    return 0;
+}
+static int crossings(void)                       /* zero crossings of the left channel in the last block */
+{
+    int c = 0;
+    for (int i = 1; i < N; i++)
+        c += (L[i - 1] < 0.0f) != (L[i] < 0.0f);
+    return c;
+}
+/* a held C6 on track 0, its crossings per four blocks over the first 2 s (cr[40]); sum: every sample, for "the same" */
+static double me_run(int *cr)
+{
+    int finite = 1;
+    double sum = 0.0;
+    synth_init(S, par);                          /* (from the same state each run: its sums compare) */
+    synth_tempo(S, 120.0f);
+    synth_note_on(S, 0, 84, 100, 0, 1);
+    for (int w = 0; w < 40; w++) {
+        cr[w] = 0;
+        for (int b = 0; b < 4; b++) {
+            block(N, &finite);
+            cr[w] += crossings();
+            for (int i = 0; i < N; i++)
+                sum += (double)L[i] * (double)(i + 1);
+        }
+    }
+    synth_note_off(S, 0, 1);
+    return finite ? sum : 1e300;
+}
+static void mod_env_test(void)
+{
+    int base[40], on[40], i, lo = 1000, hi = 0;
+    double s0, s1;
+    reset();
+    par[0][TP_E3] = 0;                           /* (knit: one voice, its crossings clean) */
+    synth_init(S, par);
+    s0 = me_run(base);
+    printf("    crossings off: %d %d %d\n", base[0], base[2], base[30]);
+    check("mod env: off, the note's pitch steady", base[2] - base[30] <= 1 && base[30] - base[2] <= 1 && base[2] > 20);
+    par[0][TP_ME(0, ME_TGT)] = (uint8_t)me_tgt(-2);   /* pitch, +12 semitones falling over ~0.3 s */
+    par[0][TP_ME(0, ME_A)] = 0;
+    par[0][TP_ME(0, ME_D)] = 80;
+    par[0][TP_ME(0, ME_S)] = 0;
+    par[0][TP_ME(0, ME_AMT)] = 127;
+    me_run(on);
+    check("mod env: pitch up an octave at the note's start", on[0] > base[0] * 17 / 10);
+    printf("    crossings with pitch: %d %d\n", on[0], on[30]);
+    check("mod env: and back to the note by its decay's end", on[30] - base[30] <= 1 && base[30] - on[30] <= 1);
+    par[0][TP_ME(0, ME_AMT)] = 64;               /* amount 0: as off, every sample */
+    s1 = me_run(on);
+    check("mod env: amount at the middle moves nothing", s1 == s0);
+    par[0][TP_ME(0, ME_AMT)] = 127;
+    par[0][TP_ME(0, ME_D)] = 70;                 /* (~160 ms: a cycle longer than the four blocks counted) */
+    par[0][TP_ME(0, ME_LOOP)] = 1;               /* LOOP: up again and again while held */
+    me_run(on);
+    for (i = 10; i < 40; i++) {
+        lo = on[i] < lo ? on[i] : lo;
+        hi = on[i] > hi ? on[i] : hi;
+    }
+    printf("    crossings with LOOP: %d .. %d (off %d)\n", lo, hi, base[30]);
+    check("mod env: LOOP keeps rising again while the key is held", hi > base[30] * 13 / 10 && lo < hi);
+    par[0][TP_ME(0, ME_LOOP)] = 0;
+    par[0][TP_ME(0, ME_TGT)] = (uint8_t)me_tgt(TP_CUT);   /* the cutoff, down from its knob (110: bright) */
+    par[0][TP_ME(0, ME_AMT)] = 0;
+    par[0][TP_ME(0, ME_D)] = 127;
+    par[0][TP_ME(0, ME_S)] = 127;
+    s1 = me_run(on);
+    check("mod env: the cutoff moved (the sound differs)", s1 != s0);
+    par[0][TP_ME(0, ME_TGT)] = (uint8_t)me_tgt(TP_RDEPTH);   /* rayon's: not a knit target, moves nothing */
+    s1 = me_run(on);
+    check("mod env: a target the engine lacks moves nothing", s1 == s0 && !menv_target_ok(EG_KNIT, me_tgt(TP_RDEPTH) - 1));
+    check("mod env: rayon has it", menv_target_ok(EG_RAYON, me_tgt(TP_RDEPTH) - 1));
+    menv_defaults(par[0]);
+    s1 = me_run(on);
+    check("mod env: back to its defaults, as off", s1 == s0);
+    reset();
+}
+
 int main(void)
 {
     wt_host_init();
@@ -2643,6 +3165,7 @@ int main(void)
         int synth_sizeof(void);
         printf("synth_t: %d of %d bytes\n", synth_sizeof(), SYNTH_BYTES);
     }
+    mod_env_test();
     /* the parameter tables */
     check("every parameter has info and text", 1);
     for (k = 0; k < NTP; k++) {
@@ -2692,8 +3215,8 @@ int main(void)
         check("a drum key's default kit", p[TP_DRUM(0, DP_MODEL)] == DM_KICK && p[TP_DRUM(0, DP_VOLUME)] == 76);
         tp_text_par(TP_DRUM(0, DP_VOLUME), 76, p, num, unit);
         check("drum volume 76 is 0 dB", !strcmp(num, "0") && !strcmp(unit, "dB"));
-        check("a drum track's filter is dynamic", p[TP_FTYPE] == FT_DYNAMIC && !strcmp(tp_info(TP_CUT, EG_DRUMLINE)->name, "lowcut"));
-        check("a drum track's envelope is lag / attack / random / length", !strcmp(tp_info(TP_A, EG_DRUMLINE)->name, "lag"));
+        check("a drum track's filter is dynamic", p[TP_FTYPE] == FT_DYNAMIC && !strcmp(tp_info(TP_CUT, EG_DRUMLINE)->name, "low cut"));
+        check("a drum track's envelope is delay / attack / random / length", !strcmp(tp_info(TP_A, EG_DRUMLINE)->name, "delay"));
     }
     {
         uint8_t p[NTP];
@@ -2712,7 +3235,7 @@ int main(void)
         check("arp pattern 3 is bounce+", !strcmp(num, "bounce+"));
         p[TP_PLAYER] = PL_RAND;
         check("the random knobs follow the player",
-              !strcmp(tp_info_par(TP_P1, p)->name, "note %") && !strcmp(tp_info_par(TP_AP2, p)->name, "length") &&
+              !strcmp(tp_info_par(TP_P1, p)->name, "density") && !strcmp(tp_info_par(TP_AP2, p)->name, "length") &&
                   !strcmp(tp_info_par(TP_P4, p)->name, "oct down") && !strcmp(tp_info_par(TP_RUP, p)->name, "oct up"));
         check("the random octaves: down and up 0..3, 0 by default",
               tp_info_par(TP_P4, p)->lo == 0 && tp_info_par(TP_P4, p)->hi == 3 && tp_info_par(TP_P4, p)->def == 0 &&
@@ -2743,13 +3266,34 @@ int main(void)
         check("wave LFO: the voice module's knob 1 is pitch", !strcmp(num, "pitch"));
         tp_text_par(TP_LX2, 2, p, num, unit);
         check("wave LFO: shape 2 is ramp", !strcmp(num, "ramp") && !strcmp(tp_info_par(TP_LX2, p)->name, "shape"));
+        /* controls past a module's four (#52): the synth's, the engine's other continuous knobs (the mod envelopes'
+         * targets); the filter's, the low cut */
+        p[TP_LDEST] = LD_SYNTH;
+        check("wave LFO on knit: the synth module's controls go on past four", tp_info_par(TP_LX, p)->hi > 3);
+        {
+            int k, sweep = -1;
+            for (k = 4; k <= tp_info_par(TP_LX, p)->hi; k++) {
+                tp_text_par(TP_LX, k, p, num, unit);
+                if (!strcmp(num, "sweep"))
+                    sweep = k;
+            }
+            check("... knit's sync sweep among them", sweep > 3);
+        }
+        p[TP_LDEST] = LD_FILTER;
+        tp_text_par(TP_LX, 4, p, num, unit);
+        check("wave LFO: the filter module's fifth control is the low cut", tp_info_par(TP_LX, p)->hi == 4 && !strcmp(num, "low cut"));
+        p[TP_LDEST] = LD_ENV;
+        check("wave LFO: the envelope module keeps four", tp_info_par(TP_LX, p)->hi == 3);
+        p[TP_LDEST] = LD_AMP;
         p[TP_LTYPE] = LT_PUMP;
         check("pump: source / amount / hold / release", !strcmp(tp_info_par(TP_LSPEED, p)->name, "source")
                                                              && !strcmp(tp_info_par(TP_LDEST, p)->name, "hold")
                                                              && !strcmp(tp_info_par(TP_LX, p)->name, "release"));
         tp_text_par(TP_LSPEED, DUCK_METRO, p, num, unit);
         check("pump source 10 is the metronome (no tape before it)", DUCK_METRO == 10 && !strcmp(num, "metro") &&
-                                                                     tp_info_par(TP_LSPEED, p)->hi == DUCK_METRO);
+                                                                     tp_info_par(TP_LSPEED, p)->hi == DUCK_KICK);
+        tp_text_par(TP_LSPEED, DUCK_KICK, p, num, unit);
+        check("pump source 11 is every kit's kick, the last", !strcmp(num, "kicks"));
         tp_text_par(TP_LSPEED, 8, p, num, unit);
         check("pump source 8 is the conductor", !strcmp(num, "conductor"));
         p[TP_LTYPE] = LT_WOBBLE;
@@ -3055,6 +3599,48 @@ int main(void)
             fingerprint(0, none);
             check("wavetable: the region back: the sound is the same as before", wt_res_ok() && !differ(live, none));
         }
+    }
+    {   /* the tables missing (the resource region not yet written): every table is a sine that scan turns into a
+         * triangle. A held note: no click; the tables gone and back under it: finite */
+        const int8_t *const there = synth_wt;
+        float first = wt_value(5, 0.3f, 0.2f), step = 0.0f, last = 0.0f, pk = 0.0f;
+        int fin = 1, same = 1, inside = 1;
+        check("wavetables there: none missing", !wt_missing(0) && !wt_missing(8));
+        synth_wt = 0;
+        check("wavetables missing: the nine, not the bank's own", wt_missing(0) && wt_missing(8) && !wt_missing(9));
+        for (k = 0; k < 9; k++)
+            for (int q = 0; q < 2 * 64; q++) {
+                float v = wt_value(k, (float)(q & 1), (float)(q >> 1) / 64.0f);
+                inside &= fabs_f(v) <= 1.0f;
+                same &= v == wt_value(0, (float)(q & 1), (float)(q >> 1) / 64.0f);
+            }
+        check("  every table the same, within full scale", same && inside);
+        check("  a sine at scan 0", fabs_f(wt_value(4, 0.0f, 0.25f) - 0.976f) < 0.02f && fabs_f(wt_value(4, 0.0f, 0.0f)) < 0.01f);
+        reset();
+        sound_default(par[0], EG_JACQUARD);
+        par[0][TP_E1] = 7;
+        par[0][TP_E2] = par[0][TP_E3] = par[0][TP_E4] = 0;
+        synth_note_on(S, 0, 48, 100, 0, 1);
+        for (int b = 0; b < 200; b++) {
+            pk = fm_fmaxf_t(pk, block(N, &fin));
+            for (uint32_t n = 0; n < N; n++) {
+                step = fm_fmaxf_t(step, fabs_f(L[n] - last));
+                last = L[n];
+            }
+        }
+        /* (a 131 Hz sine moves by 2 pi 131 / 44100 = 1.9 % of its peak a sample; a click would be most of it) */
+        check("  a note sounds, without a click", fin && pk > 0.02f && step < 0.05f * pk);
+        for (int b = 0; b < 400; b++) {
+            if (b % 10 == 5)
+                synth_wt = synth_wt ? 0 : there;
+            par[0][TP_E1] = (uint8_t)(b / 7 % 9);
+            par[0][TP_E2] = par[0][TP_E3] = par[0][TP_E4] = (uint8_t)(b % 6 < 3 ? 0 : 127);
+            (void)block(N, &fin);
+        }
+        synth_wt = there;
+        check("  gone and back under a note, the knobs at their ends: finite, then as before",
+              fin && wt_value(5, 0.3f, 0.2f) == first);
+        synth_all_off(S, -1);
     }
 
     /* a six-note chord of the loudest kind stays inside full scale */
@@ -3392,6 +3978,53 @@ int main(void)
         block(N, &finite);
         c = block(N, &finite);
         check("the metronome (source 10) pumps too", c < a * 0.3f);
+        par[0][TP_LSPEED] = DUCK_KICK;
+        for (b = 0; b < 172 * 4; b++)
+            block(N, &finite);
+        synth_duck_trigger(S, 3);                /* (a kit track's other hits: not its) */
+        block(N, &finite);
+        c = block(N, &finite);
+        check("a pump on kick leaves a track's hits alone", c > a * 0.8f);
+        synth_duck_trigger(S, DUCK_KICK);
+        block(N, &finite);
+        c = block(N, &finite);
+        check("a pump on kick (source 11) ducks on a kit's kick", c < a * 0.3f);
+    }
+
+    /* the LFO on a control past its module's four (#52): the filter's low cut, a knit's noise; each changes the sound */
+    {
+        float sum[3] = {0.0f, 0.0f, 0.0f};
+        char num[24], unit[8];
+        int w, k, noise = -1;
+        for (w = 0; w < 3; w++) {
+            reset();
+            sound_default(par[0], EG_KNIT);
+            par[0][TP_LSPEED] = 40;
+            par[0][TP_LAMT] = 127;
+            par[0][TP_LX2] = 0;                  /* square */
+            if (w == 1) {
+                par[0][TP_LTYPE] = LT_WAVE;
+                par[0][TP_LDEST] = LD_FILTER + LD_FREE;
+                par[0][TP_LX] = 4;
+            } else if (w == 2) {
+                par[0][TP_LTYPE] = LT_WAVE;
+                par[0][TP_LDEST] = LD_SYNTH + LD_FREE;
+                for (k = 4; k <= tp_info_par(TP_LX, par[0])->hi; k++) {
+                    tp_text_par(TP_LX, k, par[0], num, unit);
+                    if (!strcmp(num, "noise"))
+                        noise = k;
+                }
+                par[0][TP_LX] = (uint8_t)(noise > 0 ? noise : 4);
+            }
+            synth_note_on(S, 0, 36, 100, 0, 1);
+            for (b = 0; b < 200; b++) {
+                block(N, &finite);
+                sum[w] += last_rms;
+            }
+        }
+        check("an LFO on the filter's low cut thins a low note", finite && sum[1] < sum[0] * 0.9f);
+        check("an LFO on knit's noise (a control past four) changes the sound", noise > 3 && finite &&
+              (sum[2] > sum[0] * 1.02f || sum[2] < sum[0] * 0.98f));
     }
 
     /* perf: mute, pitch */
@@ -3650,6 +4283,11 @@ int main(void)
     kit_char_tests();
     sample_tests();
     slice_tests();
+    custom_slice_tests();
+    track_points_tests();
+    bank_ncut = 0;
+    breaks_attach();
+    reset();
     acid_tests();
     bench();
     bench_char();

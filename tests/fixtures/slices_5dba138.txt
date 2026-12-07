@@ -1,0 +1,312 @@
+sample none, mode 3, to 3, nothing, voice mode 0: 79a42ba9
+sample none, mode 3, to 3, nothing, voice mode 1: c2e4d437
+sample none, mode 3, to 3, nothing, voice mode 2: c2e4d437
+sample none, mode 3, to 3, legato, voice mode 0: c4d873be
+sample none, mode 3, to 3, legato, voice mode 1: 37eb1d87
+sample none, mode 3, to 3, legato, voice mode 2: 37eb1d87
+sample none, mode 3, to 3, the same slice again, voice mode 0: 268cbde6
+sample none, mode 3, to 3, the same slice again, voice mode 1: 6ec5e2e1
+sample none, mode 3, to 3, the same slice again, voice mode 2: 6104169c
+sample none, mode 3, to 3, mono back, voice mode 0: 57a6bef5
+sample none, mode 3, to 3, mono back, voice mode 1: 8cecec0d
+sample none, mode 3, to 3, mono back, voice mode 2: 8cecec0d
+sample none, mode 3, to 3, off, voice mode 0: c96d7b1d
+sample none, mode 3, to 3, off, voice mode 1: 97c60dd5
+sample none, mode 3, to 3, off, voice mode 2: 97c60dd5
+sample none, mode 3, to 3, sample, voice mode 0: 79a42ba9
+sample none, mode 3, to 3, sample, voice mode 1: c2e4d437
+sample none, mode 3, to 3, sample, voice mode 2: c2e4d437
+sample none, mode 3, to 3, pitch, voice mode 0: 7e6d9b41
+sample none, mode 3, to 3, pitch, voice mode 1: 12f83520
+sample none, mode 3, to 3, pitch, voice mode 2: 12f83520
+sample none, mode 3, to 3, sample, a later slice, voice mode 0: 47b473a5
+sample none, mode 3, to 3, sample, a later slice, voice mode 1: 7e51013e
+sample none, mode 3, to 3, sample, a later slice, voice mode 2: 7e51013e
+sample none, mode 3, to 4, nothing, voice mode 0: 4ba918ec
+sample none, mode 3, to 4, nothing, voice mode 1: ac85d561
+sample none, mode 3, to 4, nothing, voice mode 2: ac85d561
+sample none, mode 3, to 4, legato, voice mode 0: 46b21dcc
+sample none, mode 3, to 4, legato, voice mode 1: e84cb10c
+sample none, mode 3, to 4, legato, voice mode 2: e84cb10c
+sample none, mode 3, to 4, the same slice again, voice mode 0: 70d34885
+sample none, mode 3, to 4, the same slice again, voice mode 1: e55160a5
+sample none, mode 3, to 4, the same slice again, voice mode 2: 52b4cb73
+sample none, mode 3, to 4, mono back, voice mode 0: 57577d3c
+sample none, mode 3, to 4, mono back, voice mode 1: 889fedd9
+sample none, mode 3, to 4, mono back, voice mode 2: 889fedd9
+sample none, mode 3, to 4, off, voice mode 0: 3f35a528
+sample none, mode 3, to 4, off, voice mode 1: e7a69595
+sample none, mode 3, to 4, off, voice mode 2: e7a69595
+sample none, mode 3, to 4, sample, voice mode 0: 4ba918ec
+sample none, mode 3, to 4, sample, voice mode 1: ac85d561
+sample none, mode 3, to 4, sample, voice mode 2: ac85d561
+sample none, mode 3, to 4, pitch, voice mode 0: f74f9768
+sample none, mode 3, to 4, pitch, voice mode 1: 7c93267b
+sample none, mode 3, to 4, pitch, voice mode 2: 7c93267b
+sample none, mode 3, to 4, sample, a later slice, voice mode 0: 8fbca1ea
+sample none, mode 3, to 4, sample, a later slice, voice mode 1: 7d07d638
+sample none, mode 3, to 4, sample, a later slice, voice mode 2: 7d07d638
+sample none, mode 3, kept 3, nothing, voice mode 0: 4a55075c
+sample none, mode 3, kept 3, nothing, voice mode 1: 88a5ad5e
+sample none, mode 3, kept 3, nothing, voice mode 2: 88a5ad5e
+sample none, mode 3, kept 3, legato, voice mode 0: b2031026
+sample none, mode 3, kept 3, legato, voice mode 1: 825408be
+sample none, mode 3, kept 3, legato, voice mode 2: 825408be
+sample none, mode 3, kept 3, the same slice again, voice mode 0: 6fc0ab4e
+sample none, mode 3, kept 3, the same slice again, voice mode 1: 4f94adb9
+sample none, mode 3, kept 3, the same slice again, voice mode 2: 9de63601
+sample none, mode 3, kept 3, mono back, voice mode 0: dbefec3a
+sample none, mode 3, kept 3, mono back, voice mode 1: d7b2f733
+sample none, mode 3, kept 3, mono back, voice mode 2: d7b2f733
+sample none, mode 3, kept 3, off, voice mode 0: ded994fe
+sample none, mode 3, kept 3, off, voice mode 1: c3eff0bf
+sample none, mode 3, kept 3, off, voice mode 2: c3eff0bf
+sample none, mode 3, kept 3, sample, voice mode 0: 4a55075c
+sample none, mode 3, kept 3, sample, voice mode 1: 88a5ad5e
+sample none, mode 3, kept 3, sample, voice mode 2: 88a5ad5e
+sample none, mode 3, kept 3, pitch, voice mode 0: fafd60f7
+sample none, mode 3, kept 3, pitch, voice mode 1: 3fe8fc4b
+sample none, mode 3, kept 3, pitch, voice mode 2: 3fe8fc4b
+sample none, mode 3, kept 3, sample, a later slice, voice mode 0: 739e8351
+sample none, mode 3, kept 3, sample, a later slice, voice mode 1: 2744f6ce
+sample none, mode 3, kept 3, sample, a later slice, voice mode 2: 2744f6ce
+sample none, mode 4, to 3, nothing, voice mode 0: 2f208014
+sample none, mode 4, to 3, nothing, voice mode 1: c1270fec
+sample none, mode 4, to 3, nothing, voice mode 2: c1270fec
+sample none, mode 4, to 3, legato, voice mode 0: 052553d8
+sample none, mode 4, to 3, legato, voice mode 1: d6517c94
+sample none, mode 4, to 3, legato, voice mode 2: d6517c94
+sample none, mode 4, to 3, the same slice again, voice mode 0: b970d4fe
+sample none, mode 4, to 3, the same slice again, voice mode 1: 9c9a7153
+sample none, mode 4, to 3, the same slice again, voice mode 2: 7a5df9af
+sample none, mode 4, to 3, mono back, voice mode 0: 73b73c90
+sample none, mode 4, to 3, mono back, voice mode 1: b0452e20
+sample none, mode 4, to 3, mono back, voice mode 2: b0452e20
+sample none, mode 4, to 3, off, voice mode 0: 6c049428
+sample none, mode 4, to 3, off, voice mode 1: 1e72f238
+sample none, mode 4, to 3, off, voice mode 2: 1e72f238
+sample none, mode 4, to 3, sample, voice mode 0: 2f208014
+sample none, mode 4, to 3, sample, voice mode 1: c1270fec
+sample none, mode 4, to 3, sample, voice mode 2: c1270fec
+sample none, mode 4, to 3, pitch, voice mode 0: 430a4c06
+sample none, mode 4, to 3, pitch, voice mode 1: 877615e2
+sample none, mode 4, to 3, pitch, voice mode 2: 877615e2
+sample none, mode 4, to 3, sample, a later slice, voice mode 0: e1c91950
+sample none, mode 4, to 3, sample, a later slice, voice mode 1: 7b5cf9f0
+sample none, mode 4, to 3, sample, a later slice, voice mode 2: 7b5cf9f0
+sample none, mode 4, to 4, nothing, voice mode 0: e409f380
+sample none, mode 4, to 4, nothing, voice mode 1: a5530a0e
+sample none, mode 4, to 4, nothing, voice mode 2: a5530a0e
+sample none, mode 4, to 4, legato, voice mode 0: 31e6ebc0
+sample none, mode 4, to 4, legato, voice mode 1: d2e75fa2
+sample none, mode 4, to 4, legato, voice mode 2: d2e75fa2
+sample none, mode 4, to 4, the same slice again, voice mode 0: e6961baa
+sample none, mode 4, to 4, the same slice again, voice mode 1: 7f6310c2
+sample none, mode 4, to 4, the same slice again, voice mode 2: cca6a874
+sample none, mode 4, to 4, mono back, voice mode 0: 18506790
+sample none, mode 4, to 4, mono back, voice mode 1: a561f866
+sample none, mode 4, to 4, mono back, voice mode 2: a561f866
+sample none, mode 4, to 4, off, voice mode 0: 3bce8cac
+sample none, mode 4, to 4, off, voice mode 1: ab304892
+sample none, mode 4, to 4, off, voice mode 2: ab304892
+sample none, mode 4, to 4, sample, voice mode 0: e409f380
+sample none, mode 4, to 4, sample, voice mode 1: a5530a0e
+sample none, mode 4, to 4, sample, voice mode 2: a5530a0e
+sample none, mode 4, to 4, pitch, voice mode 0: 0ca5b222
+sample none, mode 4, to 4, pitch, voice mode 1: 79f1cb24
+sample none, mode 4, to 4, pitch, voice mode 2: 79f1cb24
+sample none, mode 4, to 4, sample, a later slice, voice mode 0: 29617527
+sample none, mode 4, to 4, sample, a later slice, voice mode 1: 7700ae5d
+sample none, mode 4, to 4, sample, a later slice, voice mode 2: 7700ae5d
+sample none, mode 4, kept 4, nothing, voice mode 0: b45e1288
+sample none, mode 4, kept 4, nothing, voice mode 1: 9d9e7b49
+sample none, mode 4, kept 4, nothing, voice mode 2: 9d9e7b49
+sample none, mode 4, kept 4, legato, voice mode 0: 6846a7a5
+sample none, mode 4, kept 4, legato, voice mode 1: 04cc6dfd
+sample none, mode 4, kept 4, legato, voice mode 2: 04cc6dfd
+sample none, mode 4, kept 4, the same slice again, voice mode 0: 920b46e5
+sample none, mode 4, kept 4, the same slice again, voice mode 1: 846afbf3
+sample none, mode 4, kept 4, the same slice again, voice mode 2: a8854e28
+sample none, mode 4, kept 4, mono back, voice mode 0: 03e68fec
+sample none, mode 4, kept 4, mono back, voice mode 1: c59bd672
+sample none, mode 4, kept 4, mono back, voice mode 2: c59bd672
+sample none, mode 4, kept 4, off, voice mode 0: e34e2ece
+sample none, mode 4, kept 4, off, voice mode 1: b77367a8
+sample none, mode 4, kept 4, off, voice mode 2: b77367a8
+sample none, mode 4, kept 4, sample, voice mode 0: b45e1288
+sample none, mode 4, kept 4, sample, voice mode 1: 9d9e7b49
+sample none, mode 4, kept 4, sample, voice mode 2: 9d9e7b49
+sample none, mode 4, kept 4, pitch, voice mode 0: eaea439f
+sample none, mode 4, kept 4, pitch, voice mode 1: 358bec84
+sample none, mode 4, kept 4, pitch, voice mode 2: 358bec84
+sample none, mode 4, kept 4, sample, a later slice, voice mode 0: 0dd1a51d
+sample none, mode 4, kept 4, sample, a later slice, voice mode 1: bec83635
+sample none, mode 4, kept 4, sample, a later slice, voice mode 2: bec83635
+sample own, mode 3, to 3, nothing, voice mode 0: 79a42ba9
+sample own, mode 3, to 3, nothing, voice mode 1: c2e4d437
+sample own, mode 3, to 3, nothing, voice mode 2: c2e4d437
+sample own, mode 3, to 3, legato, voice mode 0: c4d873be
+sample own, mode 3, to 3, legato, voice mode 1: 37eb1d87
+sample own, mode 3, to 3, legato, voice mode 2: 37eb1d87
+sample own, mode 3, to 3, the same slice again, voice mode 0: 268cbde6
+sample own, mode 3, to 3, the same slice again, voice mode 1: 6ec5e2e1
+sample own, mode 3, to 3, the same slice again, voice mode 2: 6104169c
+sample own, mode 3, to 3, mono back, voice mode 0: 57a6bef5
+sample own, mode 3, to 3, mono back, voice mode 1: 8cecec0d
+sample own, mode 3, to 3, mono back, voice mode 2: 8cecec0d
+sample own, mode 3, to 3, off, voice mode 0: c96d7b1d
+sample own, mode 3, to 3, off, voice mode 1: 97c60dd5
+sample own, mode 3, to 3, off, voice mode 2: 97c60dd5
+sample own, mode 3, to 3, sample, voice mode 0: 79a42ba9
+sample own, mode 3, to 3, sample, voice mode 1: c2e4d437
+sample own, mode 3, to 3, sample, voice mode 2: c2e4d437
+sample own, mode 3, to 3, pitch, voice mode 0: 7e6d9b41
+sample own, mode 3, to 3, pitch, voice mode 1: 12f83520
+sample own, mode 3, to 3, pitch, voice mode 2: 12f83520
+sample own, mode 3, to 3, sample, a later slice, voice mode 0: 47b473a5
+sample own, mode 3, to 3, sample, a later slice, voice mode 1: 7e51013e
+sample own, mode 3, to 3, sample, a later slice, voice mode 2: 7e51013e
+sample own, mode 3, to 4, nothing, voice mode 0: 4ba918ec
+sample own, mode 3, to 4, nothing, voice mode 1: ac85d561
+sample own, mode 3, to 4, nothing, voice mode 2: ac85d561
+sample own, mode 3, to 4, legato, voice mode 0: 46b21dcc
+sample own, mode 3, to 4, legato, voice mode 1: e84cb10c
+sample own, mode 3, to 4, legato, voice mode 2: e84cb10c
+sample own, mode 3, to 4, the same slice again, voice mode 0: 70d34885
+sample own, mode 3, to 4, the same slice again, voice mode 1: e55160a5
+sample own, mode 3, to 4, the same slice again, voice mode 2: 52b4cb73
+sample own, mode 3, to 4, mono back, voice mode 0: 57577d3c
+sample own, mode 3, to 4, mono back, voice mode 1: 889fedd9
+sample own, mode 3, to 4, mono back, voice mode 2: 889fedd9
+sample own, mode 3, to 4, off, voice mode 0: 3f35a528
+sample own, mode 3, to 4, off, voice mode 1: e7a69595
+sample own, mode 3, to 4, off, voice mode 2: e7a69595
+sample own, mode 3, to 4, sample, voice mode 0: 4ba918ec
+sample own, mode 3, to 4, sample, voice mode 1: ac85d561
+sample own, mode 3, to 4, sample, voice mode 2: ac85d561
+sample own, mode 3, to 4, pitch, voice mode 0: f74f9768
+sample own, mode 3, to 4, pitch, voice mode 1: 7c93267b
+sample own, mode 3, to 4, pitch, voice mode 2: 7c93267b
+sample own, mode 3, to 4, sample, a later slice, voice mode 0: 8fbca1ea
+sample own, mode 3, to 4, sample, a later slice, voice mode 1: 7d07d638
+sample own, mode 3, to 4, sample, a later slice, voice mode 2: 7d07d638
+sample own, mode 3, kept 3, nothing, voice mode 0: 4a55075c
+sample own, mode 3, kept 3, nothing, voice mode 1: 88a5ad5e
+sample own, mode 3, kept 3, nothing, voice mode 2: 88a5ad5e
+sample own, mode 3, kept 3, legato, voice mode 0: b2031026
+sample own, mode 3, kept 3, legato, voice mode 1: 825408be
+sample own, mode 3, kept 3, legato, voice mode 2: 825408be
+sample own, mode 3, kept 3, the same slice again, voice mode 0: 6fc0ab4e
+sample own, mode 3, kept 3, the same slice again, voice mode 1: 4f94adb9
+sample own, mode 3, kept 3, the same slice again, voice mode 2: 9de63601
+sample own, mode 3, kept 3, mono back, voice mode 0: dbefec3a
+sample own, mode 3, kept 3, mono back, voice mode 1: d7b2f733
+sample own, mode 3, kept 3, mono back, voice mode 2: d7b2f733
+sample own, mode 3, kept 3, off, voice mode 0: ded994fe
+sample own, mode 3, kept 3, off, voice mode 1: c3eff0bf
+sample own, mode 3, kept 3, off, voice mode 2: c3eff0bf
+sample own, mode 3, kept 3, sample, voice mode 0: 4a55075c
+sample own, mode 3, kept 3, sample, voice mode 1: 88a5ad5e
+sample own, mode 3, kept 3, sample, voice mode 2: 88a5ad5e
+sample own, mode 3, kept 3, pitch, voice mode 0: fafd60f7
+sample own, mode 3, kept 3, pitch, voice mode 1: 3fe8fc4b
+sample own, mode 3, kept 3, pitch, voice mode 2: 3fe8fc4b
+sample own, mode 3, kept 3, sample, a later slice, voice mode 0: 739e8351
+sample own, mode 3, kept 3, sample, a later slice, voice mode 1: 2744f6ce
+sample own, mode 3, kept 3, sample, a later slice, voice mode 2: 2744f6ce
+sample own, mode 4, to 3, nothing, voice mode 0: 2f208014
+sample own, mode 4, to 3, nothing, voice mode 1: c1270fec
+sample own, mode 4, to 3, nothing, voice mode 2: c1270fec
+sample own, mode 4, to 3, legato, voice mode 0: 052553d8
+sample own, mode 4, to 3, legato, voice mode 1: d6517c94
+sample own, mode 4, to 3, legato, voice mode 2: d6517c94
+sample own, mode 4, to 3, the same slice again, voice mode 0: b970d4fe
+sample own, mode 4, to 3, the same slice again, voice mode 1: 9c9a7153
+sample own, mode 4, to 3, the same slice again, voice mode 2: 7a5df9af
+sample own, mode 4, to 3, mono back, voice mode 0: 73b73c90
+sample own, mode 4, to 3, mono back, voice mode 1: b0452e20
+sample own, mode 4, to 3, mono back, voice mode 2: b0452e20
+sample own, mode 4, to 3, off, voice mode 0: 6c049428
+sample own, mode 4, to 3, off, voice mode 1: 1e72f238
+sample own, mode 4, to 3, off, voice mode 2: 1e72f238
+sample own, mode 4, to 3, sample, voice mode 0: 2f208014
+sample own, mode 4, to 3, sample, voice mode 1: c1270fec
+sample own, mode 4, to 3, sample, voice mode 2: c1270fec
+sample own, mode 4, to 3, pitch, voice mode 0: 430a4c06
+sample own, mode 4, to 3, pitch, voice mode 1: 877615e2
+sample own, mode 4, to 3, pitch, voice mode 2: 877615e2
+sample own, mode 4, to 3, sample, a later slice, voice mode 0: e1c91950
+sample own, mode 4, to 3, sample, a later slice, voice mode 1: 7b5cf9f0
+sample own, mode 4, to 3, sample, a later slice, voice mode 2: 7b5cf9f0
+sample own, mode 4, to 4, nothing, voice mode 0: e409f380
+sample own, mode 4, to 4, nothing, voice mode 1: a5530a0e
+sample own, mode 4, to 4, nothing, voice mode 2: a5530a0e
+sample own, mode 4, to 4, legato, voice mode 0: 31e6ebc0
+sample own, mode 4, to 4, legato, voice mode 1: d2e75fa2
+sample own, mode 4, to 4, legato, voice mode 2: d2e75fa2
+sample own, mode 4, to 4, the same slice again, voice mode 0: e6961baa
+sample own, mode 4, to 4, the same slice again, voice mode 1: 7f6310c2
+sample own, mode 4, to 4, the same slice again, voice mode 2: cca6a874
+sample own, mode 4, to 4, mono back, voice mode 0: 18506790
+sample own, mode 4, to 4, mono back, voice mode 1: a561f866
+sample own, mode 4, to 4, mono back, voice mode 2: a561f866
+sample own, mode 4, to 4, off, voice mode 0: 3bce8cac
+sample own, mode 4, to 4, off, voice mode 1: ab304892
+sample own, mode 4, to 4, off, voice mode 2: ab304892
+sample own, mode 4, to 4, sample, voice mode 0: e409f380
+sample own, mode 4, to 4, sample, voice mode 1: a5530a0e
+sample own, mode 4, to 4, sample, voice mode 2: a5530a0e
+sample own, mode 4, to 4, pitch, voice mode 0: 0ca5b222
+sample own, mode 4, to 4, pitch, voice mode 1: 79f1cb24
+sample own, mode 4, to 4, pitch, voice mode 2: 79f1cb24
+sample own, mode 4, to 4, sample, a later slice, voice mode 0: 29617527
+sample own, mode 4, to 4, sample, a later slice, voice mode 1: 7700ae5d
+sample own, mode 4, to 4, sample, a later slice, voice mode 2: 7700ae5d
+sample own, mode 4, kept 4, nothing, voice mode 0: b45e1288
+sample own, mode 4, kept 4, nothing, voice mode 1: 9d9e7b49
+sample own, mode 4, kept 4, nothing, voice mode 2: 9d9e7b49
+sample own, mode 4, kept 4, legato, voice mode 0: 6846a7a5
+sample own, mode 4, kept 4, legato, voice mode 1: 04cc6dfd
+sample own, mode 4, kept 4, legato, voice mode 2: 04cc6dfd
+sample own, mode 4, kept 4, the same slice again, voice mode 0: 920b46e5
+sample own, mode 4, kept 4, the same slice again, voice mode 1: 846afbf3
+sample own, mode 4, kept 4, the same slice again, voice mode 2: a8854e28
+sample own, mode 4, kept 4, mono back, voice mode 0: 03e68fec
+sample own, mode 4, kept 4, mono back, voice mode 1: c59bd672
+sample own, mode 4, kept 4, mono back, voice mode 2: c59bd672
+sample own, mode 4, kept 4, off, voice mode 0: e34e2ece
+sample own, mode 4, kept 4, off, voice mode 1: b77367a8
+sample own, mode 4, kept 4, off, voice mode 2: b77367a8
+sample own, mode 4, kept 4, sample, voice mode 0: b45e1288
+sample own, mode 4, kept 4, sample, voice mode 1: 9d9e7b49
+sample own, mode 4, kept 4, sample, voice mode 2: 9d9e7b49
+sample own, mode 4, kept 4, pitch, voice mode 0: eaea439f
+sample own, mode 4, kept 4, pitch, voice mode 1: 358bec84
+sample own, mode 4, kept 4, pitch, voice mode 2: 358bec84
+sample own, mode 4, kept 4, sample, a later slice, voice mode 0: 0dd1a51d
+sample own, mode 4, kept 4, sample, a later slice, voice mode 1: bec83635
+sample own, mode 4, kept 4, sample, a later slice, voice mode 2: bec83635
+at every frame of a chunk, mode 3 to 3 and a note, poly: fc29a541
+at every frame of a chunk, mode 3 to 3 and a note, mono: 564f0925
+at every frame of a chunk, mode 3 to 3 and a note, mono again: c85afe81
+at every frame of a chunk, mode 3 to 3 and a note, legato: 564f0925
+at every frame of a chunk, mode 3 to 3 and a note, back mono: 564f0925
+at every frame of a chunk, mode 3 to 3 and a note, back legato: 564f0925
+at every frame of a chunk, mode 3 to 4 and a note, poly: d349fa11
+at every frame of a chunk, mode 3 to 4 and a note, mono: 044799d9
+at every frame of a chunk, mode 3 to 4 and a note, mono again: 7788cb89
+at every frame of a chunk, mode 3 to 4 and a note, legato: 044799d9
+at every frame of a chunk, mode 3 to 4 and a note, back mono: 044799d9
+at every frame of a chunk, mode 3 to 4 and a note, back legato: 044799d9
+at every frame of a chunk, mode 4 to 3 and a note, poly: d86b6f9d
+at every frame of a chunk, mode 4 to 3 and a note, mono: f940cf89
+at every frame of a chunk, mode 4 to 3 and a note, mono again: a7137d71
+at every frame of a chunk, mode 4 to 3 and a note, legato: f940cf89
+at every frame of a chunk, mode 4 to 3 and a note, back mono: f940cf89
+at every frame of a chunk, mode 4 to 3 and a note, back legato: f940cf89
+at every frame of a chunk, mode 4 to 4 and a note, poly: 2df29d81
+at every frame of a chunk, mode 4 to 4 and a note, mono: 0b0b41c5
+at every frame of a chunk, mode 4 to 4 and a note, mono again: b2d49a9d
+at every frame of a chunk, mode 4 to 4 and a note, legato: 0b0b41c5
+at every frame of a chunk, mode 4 to 4 and a note, back mono: 0b0b41c5
+at every frame of a chunk, mode 4 to 4 and a note, back legato: 0b0b41c5

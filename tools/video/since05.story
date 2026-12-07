@@ -131,5 +131,5 @@ wait 6400
 
 card -
 wait 640
-card SoundPlant | charlesvestal.github.io/fm1-soundplant
+card SoundPlant | daemon-summoner.github.io/fm1-soundplant
 wait 6400

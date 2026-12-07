@@ -94,14 +94,6 @@ void app_backup_flush(void);
 void app_backup_hold(int on);
 void app_backup_restored(void);
 
-/* the live mirror (fm1-base device/mirror.c's events mode; web/emu/live.html runs SoundPlant's browser build fed by the
- * FM-1's inputs): app.c app_state_get / app_state_set. On the FM-1 only in the demo build (./build.sh --demo: fm1.toml
- * keeps mirror = false for the RAM); the browser build always has it. The project comes first, read as a backup reads
- * it (APP_MIRROR_PROJECT); the state is small (MR_STATE_MAX) */
-#define APP_MIRROR_STATE
-#define APP_MIRROR_PROJECT
-#define MR_STATE_MAX 256u
-
 /* the contract: the platform calls these (app.c) */
 void app_init(void);                    /* boot: the user bank, the project, the presets, the engine, the second core */
 void app_render(int32_t *lr, uint32_t n, uint32_t gain_q12);   /* audio interrupt: n stereo frames, 24-bit */
@@ -117,9 +109,6 @@ void app_say(const char *a, const char *b);
 #define APP_SPLASH                      /* the name over the eight tracks' inks woven as threads */
 void app_splash(void);
 #define APP_REDRAW                      /* the screen mirror lost a part (or a viewer came): every band again */
-#define MRQ 2048u                       /* the mirror's frame ring (fm1-base's 4096: RAM), a rect frame 1.1 KB at most */
-#define MR_SEGW 240u                    /* what the viewer has, a whole row a segment (80: 1.9 KB more pool, 30: 6.7 KB):
-                                         * the live mirror (events) sends no pixels; the pixel mirror sends whole rows */
 void app_redraw(void);
 #define APP_CPU_396                     /* Setup's CPU: 396 MHz from the next start (project.c, the slot opened at power-on) */
 int app_cpu_396(void);
@@ -167,11 +156,20 @@ void soundplant_lights(uint32_t buttons, uint32_t keys, int glow, uint32_t dim_k
 #define DEBUG_BUILD (APP_VERSION[0] == 'D' && APP_VERSION[1] == 'E' && APP_VERSION[2] == 'V' && \
                      (!APP_VERSION[3] || APP_VERSION[3] == 'T'))   /* DEV, or the load test's DEVTEST */
 #define PROJ_MAGIC 0x384D4F4Cu          /* "LOM8" (was "XXY1": XY-1's projects start fresh) */
-#define PROJ_FORMAT 38u                 /* (10, 0.5-beta's, to 12 load too: project.c migrate_old; older ones do not)
-                                         * 38: Chord Studio, Split Keyboard & Hold-to-Embellish + MIDI Glitch Lab (pats.chord, pats.glitch);
-                                         * 37: per-track generative suite & Garden Perform Desk (pats.gen after scene_mod);
-                                         * 36: the master's polish (MS_POLISH, a row of GLO's SEL list under Master EQ, the master's
-                                         *     last value; older projects: POLISH_DEF);
+#define PROJ_FORMAT 39u                 /* (10, 0.5-beta's, to 12 load too: project.c migrate_old; older ones do not)
+                                         * 39: 38's layout and SoundPlant's extras: the master's polish (MS_POLISH, a row of
+                                         *     GLO's SEL list under Master EQ, the master's last value; older: POLISH_DEF), the
+                                         *     per-track generative suite & Garden Perform Desk (pats.gen after scene_mod),
+                                         *     Chord Studio, Split Keyboard & Hold-to-Embellish + MIDI Glitch Lab (pats.chord,
+                                         *     pats.glitch). SoundPlant's own 36, 37 and 38 (written before it took upstream's
+                                         *     numbers) are 35's layout with the extras of their number (36: polish; 37: gen;
+                                         *     38: chord, glitch): they load as that and then take 36..38 below. A project
+                                         *     written by upstream's own 36..38 is not read (project.c settings_unpack);
+                                         * 38: the arp's gate (TP_AP1 6..127, 5..100 % of its period; older: short /
+                                         *     medium / long, 0..2: 25 / 50 / 90 %, its locks and motion too; #50);
+                                         * 37: the patterns' steps on pages (pattern.h page_t; older: 64 steps each,
+                                         *     project.c pages_from_old);
+                                         * 36: the two mod envelopes (synth.h TP_ME0: 14 values a track; older: off);
                                          * 35: the delay's 1/4D (its TIME knob's 122..127, 1/4 before: dl_old);
                                          * 34: the Mix page's audio mutes (mixm, mixk after the tracks, packed with
                                          *     them; older: every track on);
@@ -284,6 +282,7 @@ typedef struct {
     uint8_t hpf;                        /* the low cut (TP_HPF: presets format 16 too, before any release) */
     uint8_t s1k3, s1x[4], s2mix, s2x[4];   /* the slots' third knob, mix and extras (TP_S1K3 .. TP_S2X4: presets
                                          * format 17) */
+    uint8_t me[14];                     /* the mod envelopes (TP_ME0 ..: presets format 20) */
 } user_preset_t;
 
 extern settings_t proj;                 /* the project's settings (RAM) */

@@ -347,10 +347,12 @@ int seq_glitch_bake(seq_t *s, int trk, int pat, int bar_off, uint32_t gmask)
 
     /* 1. Reverse MIDI bake: literally reverse the steps in this bar! */
     if (gmask & (1u << GL_REV)) {
-        for (int a = b0, b = b1 - 1; a < b; a++, b--) {
-            step_t tmp = tp->st[a];
-            tp->st[a] = tp->st[b];
-            tp->st[b] = tmp;
+        if (pat_has(tp, b0)) {
+            for (int a = b0, b = b1 - 1; a < b; a++, b--) {
+                step_t tmp = *pat_st(s->P, tp, a);
+                *pat_stw(s->P, tp, a) = *pat_st(s->P, tp, b);
+                *pat_stw(s->P, tp, b) = tmp;
+            }
         }
         touched = 1;
     }
@@ -358,7 +360,9 @@ int seq_glitch_bake(seq_t *s, int trk, int pat, int bar_off, uint32_t gmask)
     /* 2. Apply rhythmic/component transforms across steps in the bar */
     uint16_t gm = GL_GATES[s->P->glitch.gate_pat & 7];
     for (int i = b0; i < b1; i++) {
-        step_t *st = &tp->st[i];
+        if (!pat_has(tp, i))
+            continue;
+        step_t *st = pat_stw(s->P, tp, i);
         int rel = i - b0;
         if (gmask & (1u << GL_GATE)) {
             if (!((gm >> (15 - rel)) & 1u) && !step_empty(st)) {

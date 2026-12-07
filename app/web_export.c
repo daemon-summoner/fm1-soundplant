@@ -43,34 +43,45 @@ WEB_EXPORT int soundplant_x_start(int scene, int loops)   /* scene < 0: the song
     x_settle();
     return soundplant_render_start(scene, loops);
 }
+/* the MIDI file's notes (render.c render_midi): soundplant_x_midi_song sets what to write and gives its bars; then for each
+ * of its slots a track's notes, 12 bytes each at soundplant_x_midi_ev (at, len: u32, 384 a quarter; note, velocity) */
+WEB_EXPORT int soundplant_x_midi_song(int scene, int loops) { return render_song(scene, loops); }
+WEB_EXPORT int soundplant_x_midi_slots(void) { return pats.song.len; }
+WEB_EXPORT int soundplant_x_midi(int trk, int slot) { return render_midi(trk, slot); }
+WEB_EXPORT const void *soundplant_x_midi_ev(void) { return rm_ev; }
 WEB_EXPORT int soundplant_x_playing(void) { return soundplant_render_playing(); }
-WEB_EXPORT void soundplant_x_solo(uint32_t mask) { synth_host_solo = (uint16_t)(mask ? mask : 0xFFFFu); }
-WEB_EXPORT uint32_t soundplant_x_track_mask(int scene)
+
+/* stems: the USB audio input's track taps (engine.c TRK_TAP: tracks 1..8, each at its level, before its pan, without
+ * the sends' effects and the master), read a render block at a time beside the master. soundplant_x_taps(1) before
+ * soundplant_x_start: a project set to USB AUDIO stereo (no taps) goes to full, the same master level. soundplant_x_tap_block:
+ * the block web_render just handed out (its APP_BLOCK frames, FM1B_UAC_CH 16-bit channels each, tracks on 3..10),
+ * or 0 when the page's reads are out of step with the blocks (read APP_BLOCK frames at a time, from x_settle on) */
+WEB_EXPORT void soundplant_x_taps(int on)
 {
-    uint32_t mask = 0u;
-    for (int t = 0; t < NTRK; t++) {
-        uint32_t pmask = 0u;
-        if (scene >= 0 && scene < NSCENE)
-            pmask |= 1u << (pats.scene[scene].pat[t] % NPATT);
-        else if (pats.song.len > 0) {
-            for (int k = 0; k < pats.song.len && k < NSONG; k++) {
-                int sc = pats.song.slot[k].scene % NSCENE;
-                pmask |= 1u << (pats.scene[sc].pat[t] % NPATT);
-            }
-        } else
-            pmask = 0xFFu;
-        for (int p = 0; p < NPATT && !(mask >> t & 1u); p++) {
-            if (!(pmask >> p & 1u))
-                continue;
-            const tpat_t *tp = &pats.pat[t][p];
-            for (int s = 0; s < tp->len && s < NSTEP; s++)
-                if (!step_empty(&tp->st[s])) {
-                    mask |= 1u << t;
-                    break;
-                }
-        }
-    }
-    return mask ? mask : 0xFFu;
+    if (on && proj.usb_full == 2)
+        proj.usb_full = 1;
+}
+WEB_EXPORT int16_t *soundplant_x_tap_block(void) { return ring_w == ring_r ? &usb_ch[0][0] : 0; }
+WEB_EXPORT uint32_t soundplant_x_tap_shape(void) { return APP_BLOCK | (uint32_t)FM1B_UAC_CH << 16; }
+static char x_nm[2 * NAME_LEN + 8];
+WEB_EXPORT const char *soundplant_x_trk_name(int t)    /* track t's engine and sound, "knit round sub" ("" past the tracks) */
+{
+    int e, n = 0;
+    x_nm[0] = 0;
+    if (t < 0 || t >= NTRK)
+        return x_nm;
+    e = proj.trk[t].par[TP_ENGINE];
+    for (const char *q = e < NENGINE ? EG_NAME[e] : ""; *q && n < NAME_LEN; q++)
+        x_nm[n++] = *q;
+    x_nm[n] = 0;
+    if (strncmp(proj.trk[t].name, x_nm, NAME_LEN) == 0)   /* (a sound named for its engine: once) */
+        return x_nm;
+    if (proj.trk[t].name[0] && n)
+        x_nm[n++] = ' ';
+    for (int i = 0; i < NAME_LEN && proj.trk[t].name[i]; i++)
+        x_nm[n++] = proj.trk[t].name[i];
+    x_nm[n] = 0;
+    return x_nm;
 }
 
 /* the presets page's level fit (app/web/presets/convert.js fitVolume, as tools/soundplant_presets.py level_fit): a preset as

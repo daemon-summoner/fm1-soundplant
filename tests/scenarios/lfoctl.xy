@@ -1,0 +1,46 @@
+# the LFO's control past a module's four knobs: on a Flora analog track the synth module's control goes on to the
+# knobs its source's four lack (osc 2 tune, sub, width, fine, shape, and env>mod last); the filter's fifth is the
+# low cut; another module chosen, a control past its last starts from its first
+wait 300
+turn ALGO 1
+expect trk 2
+tap LFO
+expect page LFO
+turn K1 1
+expect par2.ltype 1
+param 2 ldest 0
+turn SELECT 1
+expect page LFO_2
+turn K1 4
+expect par2.lx 4
+wait 40
+shot lfo_control_5.png
+turn K1 20
+expect par2.lx 9
+listen
+turn K1 -1
+wait 100
+said control shape
+expect par2.lx 8
+turn K1 1
+wait 100
+said control env, mod
+expect par2.lx 9
+wait 40
+shot lfo_control_sweep.png
+turn SELECT -1
+turn K4 2
+expect par2.ldest 2
+expect par2.lx 0
+turn SELECT 1
+turn K1 9
+expect par2.lx 4
+listen
+turn K1 -1
+turn K1 1
+wait 100
+said control low cut
+turn SELECT -1
+turn K4 -1
+expect par2.ldest 1
+expect par2.lx 0

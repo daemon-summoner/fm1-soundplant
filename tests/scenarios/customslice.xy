@@ -1,0 +1,87 @@
+# custom slices (a sample's own slice points: tests/run_tests.sh builds build/gen/cuts_bank.bin, "cut" with five uneven
+# slices at 0, 1/8, 3/8, 1/2 and 3/4 of it, and "plain" with none): Flora's sample source with its mode (KNOB 4) turned
+# to custom shows the five slices (cuts at columns 25, 75, 100 and 150 of its 200) and says so; on the sample without
+# points it shows eight even slices; a project saved with custom has it after a restart; a leftover lock of 90 (a value
+# past the knob's range) loads as 5 (grain, the top a leftover value reaches: tp_auto_hi), a custom lock of 6 stays,
+# and a MOD lane's leftover 90 and 6 load as 5 (a MOD lane never selects custom).
+# tests/customslice_check.py reads the screenshots.
+wait 300
+samples build/gen/cuts_bank.bin
+expect user 2
+spin ALGO 2
+expect trk 3
+tap EDIT
+expect page Engine
+knob 3 engine flora
+knob 3 e1 sample
+knob 3 e4 3
+expect par3.0 0
+expect par3.1 5
+expect par3.4 3
+# the sample with points ("cut" is user 1): K4 up to custom, the top of its range
+param 3 2 17
+spin K4 5
+expect par3.4 6
+wait 60
+shot custom_points.png
+listen
+where
+said custom
+# a key held: the slice playing is tinted, the picture still has the five cuts
+key w2 down
+wait 60
+shot custom_playing.png
+key w2 up
+wait 200
+# the sample without points: custom plays eight even slices
+param 3 2 18
+expect par3.2 18
+expect par3.4 6
+wait 60
+shot custom_none.png
+spin K4 -2
+wait 400
+expect par3.4 4
+spin K4 2
+wait 400
+expect par3.4 6
+said custom
+param 3 2 17
+wait 60
+# leftover lock values, as another source's lanes may have left them: 90 on step 1, a custom lock of 6 on step 2;
+# a MOD lane's 90 and custom on its steps 1 and 2 (the lock command takes the names of the knob's choices: "slice 8" is
+# the fourth, 3)
+lock 3 1 1 e4 90
+lock 3 1 2 e4 custom
+modpat 1 16
+modlane 1 3 e4 step
+modval 1 3 e4 1 90 2 custom
+expect lock 3 1 1 e4 90
+expect lock 3 1 2 e4 6
+expect modval 1 3 e4 1 90
+expect modval 1 3 e4 2 6
+tap SAVE
+expect dirty 0
+wait 40
+# the patterns in RAM are left as they are by a restart: other values there, never saved, so what is there after it was
+# loaded
+lock 3 1 1 e4 3
+lock 3 1 2 e4 3
+modval 1 3 e4 1 3 2 3
+expect lock 3 1 2 e4 3
+reboot
+wait 400
+# after the restart and the load: custom and its sample, the lock of 90 as 5, the lock of 6 kept, the MOD lane's as 5
+expect trk 3
+expect par3.0 0
+expect par3.1 5
+expect par3.2 17
+expect par3.4 6
+expect lock 3 1 1 e4 5
+expect lock 3 1 2 e4 6
+expect modval 1 3 e4 1 5
+expect modval 1 3 e4 2 5
+tap EDIT
+expect page Engine
+wait 60
+shot custom_loaded.png

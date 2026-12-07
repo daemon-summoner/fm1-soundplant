@@ -25,8 +25,7 @@
                                 the FM-1": export_lib() inlined)
   fonts/                        Barlow (fm1-base's web/fonts), which emu/ and backup/ load as ../fonts/fonts.css
   firmware/soundplant-VERSION.fwsc    the package the installer writes; also the download
-  firmware/soundplant-VERSION-res.bin the resource region beside it (the 909 cymbals, the wavetables, the large type), which the installer
-                                writes after it
+  firmware/soundplant-VERSION-res.bin the resource region beside it, which the installer writes after it
   firmware/m-bootloader-X.Y.fwsc  m-bootloader (MIT, fm1-base's web/m-bootloader), offered after the firmware
 
   tools/make_pages.py app/build/soundplant-0.1.fwsc 0.1 OUT_DIR
@@ -296,7 +295,7 @@ __STATUS__
     <img src="img/screen-flora-303.png" width="240" height="240" alt="Flora Acid 303 engine with diode resonance curve">
     <div>
       <h3>Flora Unified Synth + 6 Bespoke UIs</h3>
-      <p>Analog/303, Wavetable, 2-OP FM, 4-voice Chord, 6-material Modal, and Sample/Slice/Grain on <b>every melodic track</b> — with Gen 2, 7 filter models, wavefolder, and 24 continuous LFO targets.</p>
+      <p>Analog/303, Wavetable, 2-OP FM, 4-voice Chord, 6-material Modal, and Sample/Slice/Grain on <b>every melodic track</b> — with Gen 2, 7 filter models, wavefolder, and 23 continuous LFO targets.</p>
     </div>
   </article>
   <article class="fcard">
@@ -337,7 +336,7 @@ __STATUS__
   <article class="fcard">
     <img src="img/screen-arrange.png" width="240" height="240" alt="Arrange screen with 3-char track synth badges">
     <div>
-      <h3>64-Step Sequencer, Weave &amp; Throws</h3>
+      <h3>256-Step Sequencer, Weave &amp; Throws</h3>
       <p>Step tricks, per-step parameter locks, dedicated MOD lanes, <b>Weave</b> pattern cross-pollination, 24 momentary <b>Throws</b>, 32 scenes, and full USB / Bluetooth / TRS MIDI.</p>
     </div>
   </article>
@@ -355,11 +354,11 @@ __STATUS__
   <a href="emu/"><strong>Live Emulator</strong><span>Play the real firmware in your browser with Studio Big Screen, Laptop Hold Dock, Preset Lab, and Night Garden.</span></a>
   <a href="install/"><strong>Web Installer</strong><span>Connect your FM-1 over USB in Chrome or Edge to flash SoundPlant — or restore stock firmware any time.</span></a>
   <a href="manual/"><strong>Manual</strong><span>Ten-minute quick start, Flora synth guide, Generative Suite, Garden Perform Desk, and every gesture.</span></a>
-  <a href="samples/"><strong>Samples &amp; Wavetables</strong><span>Upload up to 32 custom samples and Serum/Vital wavetables to your FM-1.</span></a>
+  <a href="samples/"><strong>Samples &amp; Wavetables</strong><span>Upload up to 32 custom samples and Serum/Vital wavetables to your FM-1, and make drum kits from them.</span></a>
   <a href="presets/"><strong>Presets &amp; Converters</strong><span>Send preset packs and convert Juno-106 / Prophet-5 banks straight into Flora.</span></a>
   <a href="project/"><strong>Project Editor</strong><span>Inspect and edit backed-up projects on desktop: tempo, steps, scenes, and song.</span></a>
   <a href="backup/"><strong>Backup &amp; Restore</strong><span>Save projects, presets, and samples to a file and restore them whenever you want.</span></a>
-  <a href="export/"><strong>WAV Export</strong><span>Render a full song or scene straight to WAV in your browser via WebAssembly.</span></a>
+  <a href="export/"><strong>WAV Export</strong><span>Render a full song, a scene or its stems straight to WAV in your browser via WebAssembly.</span></a>
 __DOWNLOAD__
   <a href="__REPO__"><strong>Source on GitHub</strong><span>GPL-3.0 as a whole (most files MPL-2.0). Built on fm1-base and felucca-bsp from Felucca by Leo Kuroshita.</span></a>
 </nav>
@@ -447,7 +446,7 @@ def install_pages(pkg, version, out, conf):
     for d in ("install", "firmware"):
         (out / d).mkdir(parents=True)
     shutil.copy(pkg, out / "firmware" / name)
-    # the resource region (the 909 cymbals, the wavetables, the large type: fm1.toml resources), checked, beside it: the installer writes it after
+    # the resource region (fm1.toml resources), checked, beside it: the installer writes it after
     res_src, res_name = (
         pkg.with_name(pkg.stem + "-res.bin"),
         Path(name).stem + "-res.bin",
@@ -531,7 +530,7 @@ def install_pages(pkg, version, out, conf):
     page = page.replace(
         warn,
         '<p class="note"><b>SoundPlant\'s sounds now live in the sample bank.</b> From 0.8, its own '
-        "sounds (the kits' drums, the instruments, the sweep and the vinyl: 77 KB) are no longer built "
+        "sounds (the kits' drums, the instruments, the sweep, the vinyl and the bowl: 100 KB) are no longer built "
         "into the firmware, to make room for Bluetooth MIDI. The installer adds them to the sample bank "
         "after your samples, which keep their numbers; if your samples leave no room for them, it asks "
         'first. The four breaks (from 0.7) are on <a href="../samples/">the samples page</a>: "Add the '
@@ -660,8 +659,16 @@ def main(pkg, version, out):
         )
     )
     (out / "samples").mkdir()
+    kit_js = "\n".join(  # (the kit maker: presets.js's kit messages, kit.js)
+        strip_module((SRC / "app" / "web" / f).read_text(encoding="utf-8"))
+        for f in ("presets/presets.js", "samples/kit.js")
+    )
     (out / "samples" / "index.html").write_text(
-        spage.replace("/*LIB*/", slib), encoding="utf-8"
+        spage.replace("/*LIB*/", slib + "\n" + kit_js), encoding="utf-8"
+    )
+    shutil.copy(
+        SRC / "app" / "web" / "samples" / "kitdata.json",
+        out / "samples" / "kitdata.json",
     )
     # the presets page (app/web/presets/): preset packs into U1 .. U64, through the samples page's Link
     ppage = (SRC / "app" / "web" / "presets" / "index.html").read_text(encoding="utf-8")
@@ -731,7 +738,9 @@ def main(pkg, version, out):
         out / "manual" / "index.html",
     ):  # the manual's pictures are the site's img/
         f.write_text(
-            f.read_text(encoding="utf-8").replace('src="img/', 'src="../img/'),
+            f.read_text(encoding="utf-8")
+            .replace('src="img/', 'src="../img/')
+            .replace('href="img/', 'href="../img/'),
             encoding="utf-8",
         )
     emu = SRC / "app" / "build" / "emu"

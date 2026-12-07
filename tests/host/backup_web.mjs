@@ -5,7 +5,8 @@
 //   1. a backup reads the bank back byte for byte: the image soundplant_samples.py checks; an empty bank: a header alone
 //   2. a restore writes it back: the FM-1's bank equals it; an empty bank's restore erases
 //   3. answers lost on the way (a read, a write): asked again, the same result; a late answer is not taken
-//   4. a damaged section: refused before anything is sent; an FM-1 that refuses (rc): said
+//   4. a damaged section: refused before anything is sent; a bank larger than this one holds (before 0.19): left
+//      out with a note, never sent; an FM-1 that refuses (rc): said
 //   5. the .soundplant file the page writes (fm1-base's join) is one fm1_backup.py splits and soundplant_samples.py restores from
 //   6. the demo songs card (app/web/backup/demos.js on the project codec), in the page as tools/make_pages.py builds it, on a fake DOM and
 //      a simulated FM-1 on fake Web MIDI: the songs go into the empty slots and nothing else changes; every failure is said and
@@ -22,7 +23,7 @@ const strip = (src) => src.replace(/^export\s+/gm, "").replace(/^import .*?;\n/g
 const code = strip(readFileSync("app/web/samples/soundplant_samples.js", "utf8")) + "\n" + readFileSync("app/web/backup/extras.js", "utf8");
 const [EX] = new Function(code)();
 const L = new Function(strip(readFileSync("app/web/samples/soundplant_samples.js", "utf8")) +
-  "\nreturn { BANK_HDR, BANK_SIZE, BANK_MAGIC, REGIONS, userBank, pack7, unpack7, crc32, parseHeader };")();
+  "\nreturn { BANK_HDR, BANK_SIZE, BANK_MAGIC, REGIONS, userBank, pack7, unpack7, crc32, parseHeader, backupBank, keptOf };")();
 
 class FakeFM1 extends Fake { constructor(img, opts) { super(L, img, opts); } }
 
@@ -35,7 +36,7 @@ const err = async (p) => { try { await p; return null; } catch (e) { return e; }
 let seed = 7;
 const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return ((seed >>> 8) / 16777216 - 0.5) * 30000; };
 const img = L.userBank([30000, 47000, 9000].map((n, k) => ({ name: `smp${k}`, s: Int16Array.from({ length: n }, rnd),
-  root: 60, loop: null, bars: 0, rate: 22050 })));
+  root: 60, loop: null, bars: 0, rate: 22050, cuts: k === 1 ? [0, 20000, 40000] : undefined })));
 const dir = mkdtempSync(join(tmpdir(), "soundplant-backup-"));
 const py = (code) => execFileSync(PY, ["-c", `import sys; sys.path.insert(0, "tools"); sys.path.insert(0, "base/tools")\n${code}`],
   { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
@@ -53,6 +54,7 @@ console.log("backup page: the samples section");
   const got = await EX.backup(dev);
   check("1. a backup: the bank's image byte for byte", same(got.subarray(L.BANK_HDR), img.subarray(L.BANK_HDR)) &&
         same(got.subarray(0, 1344), img.subarray(0, 1344)));
+  check("   ... the points of smp1 in it, read back", JSON.stringify(L.keptOf(got)[1].cuts) === "[0,20000,40000]" && L.keptOf(got)[0].cuts === null);
   check("   ... its summary: 3 samples", /^3 samples \(\d+ KB\)$/.test(EX.check(got)));
   writeFileSync(join(dir, "sec.bin"), got);
   check("   ... the image soundplant_samples.py checks", py(`import soundplant_samples as L\nprint(L.checked(open("${dir}/sec.bin","rb").read(),"x")[6])`).trim() === "3");
@@ -61,6 +63,7 @@ console.log("backup page: the samples section");
 
   const back = new FakeFM1(null);
   await EX.restore(back, got);
+  check("   ... the restored bank has the points", JSON.stringify(L.keptOf(back.image ? back.image() : back.bank)[1].cuts) === "[0,20000,40000]");
   check("2. a restore: the FM-1's bank equals the backup", same(back.bank.subarray(0, got.length).subarray(L.BANK_HDR), got.subarray(L.BANK_HDR)) &&
         back.count() === 3);
   const full = new FakeFM1(img);
@@ -81,6 +84,18 @@ console.log("backup page: the samples section");
   check("4. a damaged section: refused, nothing sent", e && /damaged/.test(e.message) && dev4.n === 0);
   e = null; try { EX.check(dmg); } catch (x) { e = x; }
   check("   ... and said when the file is chosen", e && /damaged/.test(e.message));
+  // a bank from before 0.19 (16 KB more room): larger than this bank holds, its CRC right: not damaged, left out
+  const bigLen = L.BANK_SIZE - L.BANK_HDR + 5869, big = new Uint8Array(L.BANK_HDR + bigLen);
+  big.set(got.subarray(0, L.BANK_HDR));
+  for (let i = L.BANK_HDR; i < big.length; i++) big[i] = (i * 7) & 0xFF;
+  const bv = new DataView(big.buffer);
+  bv.setUint32(8, bigLen, true); bv.setUint32(12, L.crc32(big.subarray(L.BANK_HDR)), true);
+  const bc = EX.check(big);
+  check("   an older SoundPlant's larger bank: not damaged, left out with a note (" + (bc && bc.note) + ")",
+        bc && typeof bc === "object" && /^3 samples \(\d+ KB\)$/.test(bc.said) && /stay as they are/.test(bc.note));
+  const dev5 = new FakeFM1(img);
+  e = await err(EX.restore(dev5, big));
+  check("   ... and never sent", e && dev5.n === 0);
   const refusing = new FakeFM1(null, { rc: { 12: 3 } });
   e = await err(EX.restore(refusing, got));
   check("   the FM-1 refuses a write: said", e && /write/.test(e.message));
@@ -92,6 +107,11 @@ console.log("backup page: the samples section");
   writeFileSync(join(dir, "both.soundplant"), file);
   const sp = PB.split(file);
   check("5. the page's .soundplant: its own split gives the backup and the samples", same(sp.image, proj) && same(sp.sections[0].data, got));
+  check("   the samples page's backupBank finds the same bank in it", same(L.backupBank(file), got) && L.keptOf(L.backupBank(file)).length === 3);
+  check("   ... none in a backup without samples", L.backupBank(proj) === null);
+  const hurt = Uint8Array.from(file); hurt[proj.length + 8 + 300] ^= 1;
+  let e6 = null; try { L.backupBank(hurt); } catch (x) { e6 = x; }
+  check("   ... a damaged one said", e6 && /damaged/.test(e6.message));
   const out = py(`import fm1_backup as B, soundplant_samples as L\nd=open("${dir}/both.soundplant","rb").read()\nimg, s = B.split(d)\n` +
                  `print(img == open("${dir}/proj.bin","rb").read(), s[0][0], L.bank_in(d, "f")[6])`).trim();
   check(`   fm1_backup.py splits it, soundplant_samples.py restores from it (${out})`, out === "True LSMP 3");
@@ -122,8 +142,8 @@ function build(payloads, flags = 0) {
   out.set(le32(PB.crc32(out, 0, at)), at);
   return out;
 }
-// a slot's seven objects: the settings (the project's magic and format 38), then six stream objects; n of them hold something
-const settings = (tag) => { const s = new Uint8Array(64).fill(tag); s.set(le32(0x384D4F4C), 0); s.set(le32(38), 4); return s; };
+// a slot's seven objects: the settings (the project's magic and format 39), then six stream objects; n of them hold something
+const settings = (tag) => { const s = new Uint8Array(64).fill(tag); s.set(le32(0x384D4F4C), 0); s.set(le32(39), 4); return s; };
 const stream = (k, tag) => Uint8Array.from([2, 0, 0, 0, k, tag, 7, 7]);
 const slot = (tag, n = 7) => Array.from({ length: 7 }, (_, k) => k >= n ? new Uint8Array(0) : k === 0 ? settings(tag) : stream(k, tag));
 const none = () => Array.from({ length: 7 }, () => new Uint8Array(0));

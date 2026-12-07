@@ -1,4 +1,4 @@
-# the built-in songs: LOAD PROJECT lists them after Proj 1 to 3 ("Demo: NAME", just "NAME" in large type). A song loads with no slot: nothing is
+# the built-in songs: LOAD PROJECT lists them after Project 1 to 3 ("Demo: NAME", just "NAME" in large type). A song loads with no slot: nothing is
 # written to the flash (not by the load, not by the autosave), SAVE TO copies it into a slot whole, a damaged one is
 # refused before the engine stops, and it is not what a restart opens. Written for 1 to 3 songs: demo_pad lists the last
 # again up to three (after a reboot too: the list is RAM's), so the rows, the wrap and each song's load run whatever
@@ -30,11 +30,11 @@ tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
-rowtext Proj 1 (open)
+rowtext Project 1 (open)
 turn ALGO 1
-rowtext Proj 2
+rowtext Project 2
 turn ALGO 1
-rowtext Proj 3 (empty)
+rowtext Project 3 (empty)
 turn ALGO 1
 rowdemo 1
 turn ALGO 1
@@ -42,7 +42,7 @@ rowdemo 2
 turn ALGO 1
 rowdemo 3
 turn ALGO 1
-rowtext Proj 1 (open)
+rowtext Project 1 (open)
 turn ALGO -1
 rowdemo 3
 turn ALGO -1
@@ -51,15 +51,15 @@ shot demos_list.png
 # SAVE TO still has three rows
 row SAVE TO
 wait 40
-rowtext Proj 1 (open)
+rowtext Project 1 (open)
 turn ALGO 1
-rowtext Proj 2
+rowtext Project 2
 turn ALGO 1
-rowtext Proj 3 (empty)
+rowtext Project 3 (empty)
 turn ALGO 1
-rowtext Proj 1 (open)
+rowtext Project 1 (open)
 turn ALGO -1
-rowtext Proj 3 (empty)
+rowtext Project 3 (empty)
 tap HOME
 tap HOME
 wait 100
@@ -93,7 +93,7 @@ rowdemo 1
 shot demos_open.png
 row SAVE TO
 wait 40
-rowtext Proj 3 (empty)
+rowtext Project 3 (empty)
 tap HOME
 tap HOME
 wait 100
@@ -153,11 +153,11 @@ tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
-rowtext Proj 1 (open)
+rowtext Project 1 (open)
 turn ALGO 2
-rowtext Proj 3 (empty)
+rowtext Project 3 (empty)
 turn ALGO -1
-rowtext Proj 2
+rowtext Project 2
 tap SEL
 wait 400
 expect demo 0
@@ -178,7 +178,7 @@ row LOAD PROJECT
 wait 40
 rowdemo 1
 turn ALGO 3
-rowtext Proj 1
+rowtext Project 1
 tap SEL
 wait 400
 expect demo 0
@@ -200,7 +200,7 @@ tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
-rowtext Proj 3 (open)
+rowtext Project 3 (open)
 turn ALGO 1
 rowdemo 1
 tap SEL
@@ -222,7 +222,7 @@ tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
-rowtext Proj 1 (open)
+rowtext Project 1 (open)
 tap SEL
 wait 400
 expect demo 0
@@ -241,9 +241,9 @@ tap GLO
 tap SEL
 row SAVE TO
 wait 40
-rowtext Proj 3 (empty)
+rowtext Project 3 (empty)
 turn ALGO 1
-rowtext Proj 1
+rowtext Project 1
 tap SEL
 expect ask 1
 expect demo 1
@@ -264,7 +264,7 @@ tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
-rowtext Proj 1 (open)
+rowtext Project 1 (open)
 tap SEL
 wait 400
 expect projsame 1

@@ -8,13 +8,15 @@
 //   3. lzCompress is the firmware's compressor (app/lz.c): the packed tracks and patterns the simulator stored come out identical,
 //      and so do its outputs on inputs the demos do not reach (past 64 KB back, runs, noise)
 //   4. an edited image restores and plays as edited (tempo, a name, level and pan, melodic steps, a kit sound, a cleared step,
-//      step and pattern settings, a scene's patterns, a song part): only the edited bytes differ, the other slots' records and the
-//      sample section stay as they were; a slot of seven flash sectors (the most) restores and plays
+//      step and pattern settings, a scene's patterns, a song part with its riser and tail): only the edited bytes differ, the
+//      other slots' records and the sample section stay as they were; a slot of seven flash sectors (the most) restores and plays
 //   5. a bad image throws a ProjectError, never partial data: wrong magic, a flipped byte anywhere, a cut anywhere, an unknown
 //      container version or project format, a damaged pattern stream
 //   6. encode refuses what the FM-1 would clamp or not hold: a tempo, a name, a level, a slot or the pool over the flash
 //   7. the pattern helpers: notes, kit sounds, step lengths, conditions
 //   8. the page (app/web/project/index.html) with the codec inlined as make_pages.py does: one valid module, every id it asks for
+//   9. the page pool (patterns of up to 256 steps on pages of 64: a page for a quarter that gets steps, the pool of 80 full, a damaged
+//      page number) and the song parts' riser and tail bits, on a slot made here and on one the simulator wrote
 //  14. addDemoSlots (the Backup page's demo songs): whole songs from other backups go into the empty slots and nothing else changes,
 //      the simulator restores and plays them; no empty slot, too many songs, a pool over 20 sectors, a damaged or old demo are refused
 //   node tests/host/project_web.mjs [PYTHON]       (the simulator: $SOUNDPLANT_HOST, default app/build/host/soundplant_host)
@@ -80,7 +82,7 @@ const withSections = (img, ...secs) => {
 
 // a slot's stored bytes: settings (a 68 byte head, the packed tracks' length, the packed tracks), then the patterns' stream:
 // objects 2..7 hold its packed bytes (16 bytes of header in the first, 4 in each next)
-const SET_HEAD = 68, TRK_LEN = P.TP.N + P.NAME_LEN + 4, TRK_RAW = P.NALLTRK * TRK_LEN + P.NTRK * 3, PATS_RAW = 71804;
+const SET_HEAD = 68, TRK_LEN = P.TP.N + P.NAME_LEN + 4, TRK_RAW = P.NALLTRK * TRK_LEN + P.NTRK * 3, PATS_RAW = 72124;   // sizeof(patterns_t), compiled from app/seq/pattern.h
 function slotRaw(img, n) {
   const objs = records(img).recs.slice(1 + n * 7, 8 + n * 7).map((r) => r.payload);
   if (!objs[0].length) return null;
@@ -99,11 +101,17 @@ function slotRaw(img, n) {
 }
 const diffs = (a, b) => { const d = []; a.forEach((v, i) => { if (v !== b[i]) d.push(i); }); return d; };
 const only = (offs, spans) => offs.length > 0 && offs.every((o) => spans.some(([s, e]) => o >= s && o < e));
-// patterns_t: pat[10][8] of 776 bytes (64 steps of 12, then 8 of settings), scene[32] of 26 at 70368, the song at 71200
-const stepAt = (t, p, s) => (t * 8 + p) * 776 + s * 12;
-const stepSpan = (t, p, s) => [stepAt(t, p, s), stepAt(t, p, s) + 12];
-const tailSpan = (t, p) => [stepAt(t, p, 64), stepAt(t, p, 64) + 8];
-const SCENE0 = 70368, SONG0 = 71200;
+// patterns_t (compiled from app/seq/pattern.h): pat[10][8] of 12 bytes (8 of settings, then the 4 pages' numbers + 1) at 0, the pool of
+// 80 pages of 64 steps of 12 bytes at 960, scene[32] of 26 at 70688, the song at 71520
+const PAGE0 = 960, SCENE0 = 70688, SONG0 = 71520;
+const pageIn = (pats, t, p, q) => pats[(t * 8 + p) * 12 + 8 + q];   // the page + 1 a pattern's quarter q is on (0: none)
+function stepAt(pats, t, p, s) {
+  const g = pageIn(pats, t, p, s >> 6);
+  if (!g) throw new Error(`track ${t + 1} pattern ${p + 1} has no page for step ${s + 1}`);
+  return PAGE0 + (g - 1) * 768 + (s & 63) * 12;
+}
+const stepSpan = (pats, t, p, s) => [stepAt(pats, t, p, s), stepAt(pats, t, p, s) + 12];
+const tailSpan = (t, p) => [(t * 8 + p) * 12, (t * 8 + p) * 12 + 8];
 
 // ---- the simulator
 const work = mkdtempSync(join(tmpdir(), "soundplant-project-"));
@@ -132,7 +140,7 @@ const songsImage = (name, songs) => makeImage(name, ["master 4096", ...songs.fla
 // the slot n (0-based) loaded from GLO's list after the image's restore; then the simulator's own reading of the slot
 const loadSlot = (n) => ["tap GLO", "wait 300", "tap SEL", "wait 300", "row LOAD PROJECT", "wait 200", "said LOAD PROJECT",
   ...(n ? [`turn ALGO ${n}`, "wait 200"] : []), "tap SEL", "wait 500", `said LOADED slot ${n + 1}`];
-const STEPS_LINE = /^ {2}track \d+ pattern \d+:|^ {4}[ \d]\d:/;
+const STEPS_LINE = /^ {2}track \d+ pattern \d+:|^ {4}(?: \d|\d{2,3}):/;
 const stepsText = (out) => out.split("\n").filter((l) => STEPS_LINE.test(l)).join("\n");
 // the simulator's `steps T P` for the model's pattern, as host.c prints it
 function modelSteps(s, t, p) {
@@ -189,17 +197,19 @@ const noise = (n) => {
   return noiseSeed % n;
 };
 const noiseStep = (kit) => ({
-  notes: kit ? [noise(256), noise(8), 0, 0] : [noise(128), noise(128), noise(128), noise(128)], vel: noise(128), len: noise(113), nudge: noise(25) - 12,
-  comp: noise(16), cval: noise(256), cond: noise(135), comp2: noise(16), cval2: noise(256),
+  notes: kit ? [noise(256), noise(8), 0, 0] : [noise(128), noise(128), noise(128), noise(128)], vel: noise(128), len: noise(P.LEN_MAX + 1), nudge: noise(25) - 12,
+  comp: noise(16), cval: noise(256), cond: noise(P.COND_MAX + 1), comp2: noise(16), cval2: noise(256),
 });
-// patterns of noise in slot n, one by one while its packed size is not past target; how many it took (all 64 for Infinity)
+// patterns of noise in slot n, one by one while its packed size is not past target; how many it took (all 64 for Infinity).
+// Each pattern gets its first 64 steps of noise, one page of it: the 64 patterns of the eight tracks fit the pool of 80 beside the
+// conductor's and the throws'.
 function fill(model, n, target) {
   const s = model.slots[n];
   let count = 0;
   for (let t = 0; t < P.NTRK; t++) for (let p = 0; p < P.NPATT; p++) {
     if (target < Infinity && P.measure(model).slots[n].packed > target) return count;
     s.patterns[t][p].len = 64;
-    s.patterns[t][p].steps = s.patterns[t][p].steps.map(() => noiseStep(P.isKitTrack(s, t)));
+    s.patterns[t][p].steps = s.patterns[t][p].steps.map((st, i) => (i < 64 ? noiseStep(P.isKitTrack(s, t)) : st));
     count++;
   }
   return count;
@@ -305,17 +315,17 @@ function richSlot() {
 let midiSeed = 0x9E3779B9;   // xorshift32, its own stream: noise() is the packer tests'
 const rng = (n) => { midiSeed ^= midiSeed << 13; midiSeed >>>= 0; midiSeed ^= midiSeed >>> 17; midiSeed ^= midiSeed << 5; midiSeed >>>= 0; return midiSeed % n; };
 const SIX = [0.5, 1, 2, 3, 4, 5, 6, 8, 16];
-const ticksOf = (code, S, def) => (code === 0 ? def : code <= 64 ? code * S / 4 : (code - 48) * S);
+const ticksOf = (code, S, def) => (code === 0 ? def : code <= 64 ? code * S / 4 : code <= 112 ? (code - 48) * S : (code - 112) * 4 * S + 64 * S);
 // a pattern of random notes that the file can say exactly (no same pitch overlapping, nothing past the end, no nudge before the
 // start), and the step list the import should give: the notes sorted, velocity 0 as 100, a length equal to the pattern's as 0
 function randomPattern(kit, scale, nlen) {
-  const S = 96 * SIX[scale], unit = S / (scale === 0 ? 48 : 24), len = 1 + rng(64), cycle = len * S, def = Math.max(1, Math.round(nlen * S / 100));
+  const S = 96 * SIX[scale], unit = S / (scale === 0 ? 48 : 24), len = 1 + rng(P.NSTEP), cycle = len * S, def = Math.max(1, Math.round(nlen * S / 100));
   const pat = { ...P.newPattern(), len, scale, nlen }, want = Array.from({ length: P.NSTEP }, () => norm(P.newStep(), kit));
   const busy = new Map();
   for (let i = 0; i < len; i++) {
     if (rng(100) < 45) continue;
     const nudge = i === 0 ? rng(13) : scale === 0 ? rng(25) - 12 : rng(24) - 11, on = i * S + nudge * unit;
-    let code = rng(100) < 15 ? 0 : rng(100) < 12 ? 65 + rng(48) : 1 + rng(64);
+    let code = rng(100) < 15 ? 0 : rng(100) < 12 ? 65 + rng(96) : 1 + rng(64);
     while (code && on + ticksOf(code, S, def) > cycle) code = code > 64 ? 1 + rng(64) : code >> 1;
     if (!code && on + def > cycle) code = 1;
     const ids = [];
@@ -432,16 +442,23 @@ try {
     check("4. a sample section after the backup is kept: read, and written back with the image", m.sections.length === 1 && m.sections[0].tag === "LSMP" &&
           same(m.sections[0].data, sections[0][1]) && same(P.encode(m), file));
     const s = m.slots[1];
-    const mel = s.tracks.findIndex((t, k) => k < P.NTRK && !P.isKitTrack(s, k));
-    const kit = s.tracks.findIndex((t, k) => k < P.NTRK && P.isKitTrack(s, k));
-    const iNote = s.patterns[mel][0].steps.findIndex((st) => P.stepIsEmpty(st));
-    const iKitStep = s.patterns[kit][0].steps.findIndex((st) => !P.kitHas(st, 5));
+    const orgPats = slotRaw(orig, 1).pats;
+    // a pattern 1 of a kind of track whose first page the image holds, with a step on it that passes `want`
+    const onPage = (kind, want) => {
+      for (let t = 0; t < P.NTRK; t++) if (P.isKitTrack(s, t) === kind && pageIn(orgPats, t, 0, 0)) {
+        const i = s.patterns[t][0].steps.findIndex((st, k) => k < 64 && want(st));
+        if (i >= 0) return { t, i };
+      }
+      return { t: -1, i: -1 };
+    };
+    const { t: mel, i: iNote } = onPage(false, (st) => P.stepIsEmpty(st));
+    const { t: kit, i: iKitStep } = onPage(true, (st) => !P.kitHas(st, 5));
     const clear = { t: -1, p: -1, i: -1 };
     for (let t = 0; t < P.NTRK && clear.t < 0; t++) for (let p = 1; p < P.NPATT && clear.t < 0; p++) {
       const i = s.patterns[t][p].steps.findIndex((st) => !P.stepIsEmpty(st));
       if (i >= 0) Object.assign(clear, { t, p, i });
     }
-    check("   (the song has a melodic track, a kit track and a step to clear to edit)", mel >= 0 && kit >= 0 && iNote >= 0 && iKitStep >= 0 && clear.t >= 0);
+    check("   (the song has a melodic track, a kit track and a step to clear to edit, each on a page the image holds)", mel >= 0 && kit >= 0 && iNote >= 0 && iKitStep >= 0 && clear.t >= 0);
     const scene = s.scenes.findIndex((sc, k) => sc.used && k !== s.song.slots[0].scene);
 
     s.tempoX10 = s.tempoX10 === 1330 ? 1250 : 1330;
@@ -456,9 +473,9 @@ try {
     Object.assign(s.patterns[mel][2], { len: 20, scale: 3, nlen: 33 });
     const oldPat = s.scenes[scene].pat[0];
     s.scenes[scene].pat[0] = (oldPat + 1) % 8;
-    const oldSong = s.song.slots[0].scene;
-    Object.assign(s.song.slots[0], { scene, rep: 7 });
-    check("   (the edits are real: the step, the clear and the song part differ from the image's)", pm.steps[iNote].notes[0] === 64 && s.song.slots[0].scene !== oldSong &&
+    const oldSong = s.song.slots[0].scene, oldRise = s.song.slots[0].rise, oldTail = s.song.slots[0].tail;
+    Object.assign(s.song.slots[0], { scene, rise: 3, tail: 2, rep: 7 });
+    check("   (the edits are real: the step, the clear and the song part (scene, riser, tail) differ from the image's)", pm.steps[iNote].notes[0] === 64 && s.song.slots[0].scene !== oldSong && oldRise !== 3 && oldTail !== 2 &&
           P.stepIsEmpty(s.patterns[clear.t][clear.p].steps[clear.i]) && P.validate(m).length === 0);
 
     const edited = P.encode(m);
@@ -475,9 +492,9 @@ try {
     check("   only the edited head bytes changed: the tempo", only(diffs(a.head, b.head), [[20, 22]]));
     const t1 = TRK_LEN;
     check("   only the edited track bytes changed: the second track's level, pan and name", only(diffs(a.trk, b.trk), [[t1 + P.TP.LEVEL, t1 + P.TP.PAN + 1], [t1 + P.TP.N, t1 + P.TP.N + P.NAME_LEN]]));
-    const spans = [stepSpan(mel, 0, iNote), stepSpan(kit, 0, iKitStep), stepSpan(clear.t, clear.p, clear.i), tailSpan(mel, 0), tailSpan(kit, 0),
+    const spans = [stepSpan(a.pats, mel, 0, iNote), stepSpan(a.pats, kit, 0, iKitStep), stepSpan(a.pats, clear.t, clear.p, clear.i), tailSpan(mel, 0), tailSpan(kit, 0),
       tailSpan(mel, 2), [SCENE0 + scene * 26, SCENE0 + scene * 26 + 1], [SONG0 + 4, SONG0 + 6]];
-    check("   only the edited pattern bytes changed: those steps, that pattern's length, that scene's pattern, that song part (the lanes, the weave and the hits are as they were)",
+    check("   only the edited pattern bytes changed: those steps, those patterns' settings, that scene's pattern, that song part (the pages' numbers, the lanes, the weave and the hits are as they were)",
           only(diffs(a.pats, b.pats), spans));
     const ra = records(orig).recs, rb = records(edited).recs;
     check("   the presets and the other two slots are the image's own records, byte for byte", rb.every((rec, k) => (k >= 8 && k <= 14) || same(rec.payload, ra[k].payload)));
@@ -494,14 +511,18 @@ try {
       s.rsv[0] = 9; s.master[3] = 7;
       Object.assign(s.tracks[0], { name: "abc~ 12" });
       s.tracks[0].par[P.TP.LEVEL] = 77; s.tracks[0].par[P.TP.PAN] = 12; s.tracks[0].par[P.TP.VOLUME] = 99; s.tracks[0].rsv[2] = 5;
-      Object.assign(s.patterns[mel][0], { len: 33, scale: 4, groove: -7, quant: 40, nlen: 30, shape: 2, lstart: 3, lend: 9 });
+      Object.assign(s.patterns[mel][0], { len: 200, scale: 4, groove: -7, quant: 40, nlen: 30, shape: 2, lstart: 3, lend: 9 });
       Object.assign(s.patterns[mel][0].steps[5], { notes: [60, 64, 67, 72], vel: 99, len: 7, nudge: -5, comp: 3, cval: 20, cond: 134, comp2: 4, cval2: 50 });
+      Object.assign(s.patterns[mel][0].steps[140], { notes: [48, 55, 0, 0], vel: 70, len: 113, nudge: 4, cond: P.COND_LAST + 1 });
+      Object.assign(s.patterns[mel][0].steps[199], { notes: [72, 0, 0, 0], vel: 127, len: P.LEN_MAX, nudge: -12, cond: P.COND_NFILL });
+      s.patterns[mel][1].len = 256;
       Object.assign(s.scenes[3], { pat: [1, 2, 3, 4, 5, 6, 7, 0, 1, 2], used: 1, mute: 0x155, brainKey: 5, brainScale: 3, brainDeg: -3, weave: 2, kmute: [1, 2, 3, 2047] });
       Object.assign(s.song, { len: 5, loop: 1 });
-      Object.assign(s.song.slots[0], { scene: 3, rep: 9 });
+      Object.assign(s.song.slots[0], { scene: 3, rise: 2, tail: 1, rep: 9 });
+      Object.assign(s.song.slots[1], { scene: 31, rise: 3, tail: 3, rep: 64 });
     }
     const e = P.encode(m);
-    check("   every field of a slot, edited at once, is written and read back (all its settings, a track, a pattern, a step, a scene, the song)",
+    check("   every field of a slot, edited at once, is written and read back (all its settings, a track, a pattern of 200 steps over three pages, a pattern of 256, steps in later quarters, a scene, the song with its risers and tails)",
           P.validate(m).length === 0 && plain(P.decode(e)) === plain(m) && !same(e, images.A));
     const m3 = P.decode(e);
     m3.slots[0].tracks[0].name = "";
@@ -514,7 +535,7 @@ try {
   {
     // the user presets: names only; 64 of them, 32 in each of two objects after the projects' (records 22 and 23); the kits object
     // is empty until a kit is saved; a rename is those bytes
-    const UP0 = 22, UP1 = 23, PRESET = 79, name = (b, at) => String.fromCharCode(...b.subarray(at, at + 5));
+    const UP0 = 22, UP1 = 23, PRESET = 93, name = (b, at) => String.fromCharCode(...b.subarray(at, at + 5));
     const m = P.decode(presetsImg);
     const named = m.presets.presets.map((p, k) => p && `${k + 1}:${p.name}`).filter(Boolean);
     check("   user presets: the three saved (3, 5 and 40, named reese) are the only ones, and no user kit", named.join(" ") === "3:reese 5:reese 40:reese" && m.presets.kits.every((k) => k === null));
@@ -547,6 +568,149 @@ try {
       P.encode(x);
     }, /none of presets 33 to 64/);
     refuses("   a kit where the backup holds no kits: refused, not dropped", () => { const x = P.decode(presetsImg); x.presets.kits[0] = { name: "kit" }; P.encode(x); }, /holds no kits/);
+  }
+
+  console.log("project codec: pattern pages and the song's riser and tail");
+  {
+    // patterns_t made here, apart from the codec: page 1 holds track 1 pattern 1's steps 1 to 64 (a note 60 on step 1), page 2 the
+    // conductor's pattern 1 (one the editor does not model); song part 1 is scene 4, riser 1, tail 2, 4 bars (bytes 163 and 4)
+    const tpat = (t, p) => (t * 8 + p) * 12, pageOffset = (g) => PAGE0 + (g - 1) * 768;
+    const made = (mod) => {
+      const pats = new Uint8Array(PATS_RAW);
+      const a = tpat(0, 0), c = tpat(8, 0);
+      pats[a] = 16; pats[a + 1] = 1; pats[a + 3] = 100; pats[a + 4] = 50; pats[a + 8] = 1;
+      pats[c] = 16; pats[c + 8] = 2;
+      pats[pageOffset(1)] = 60; pats[pageOffset(1) + 4] = 100;
+      pats[pageOffset(2)] = 77;
+      pats[SONG0] = 1; pats[SONG0 + 4] = 3 | 1 << 5 | 1 << 7; pats[SONG0 + 5] = 4;
+      if (mod) mod(pats);
+      const packed = P.lzCompress(pats), tracks = P.lzCompress(new Uint8Array(TRK_RAW));
+      const settings = new Uint8Array(SET_HEAD + 4 + tracks.length);
+      put32(settings, 0, 0x384D4F4C); put32(settings, 4, 39); settings[20] = 1200 & 255; settings[21] = 1200 >> 8;
+      put32(settings, SET_HEAD, tracks.length); settings.set(tracks, SET_HEAD + 4);
+      const first = new Uint8Array(16 + Math.min(packed.length, 3824));
+      put32(first, 0, 2); put32(first, 4, PATS_RAW); put32(first, 8, P.crc32(pats)); put32(first, 12, packed.length);
+      first.set(packed.subarray(0, first.length - 16), 16);
+      const objs = [first];
+      for (let at = first.length - 16; at < packed.length; at += 3836) {
+        const o = new Uint8Array(4 + Math.min(packed.length - at, 3836));
+        put32(o, 0, 2); o.set(packed.subarray(at, at + o.length - 4), 4);
+        objs.push(o);
+      }
+      while (objs.length < 6) objs.push(new Uint8Array(0));
+      return build([new Uint8Array(0), settings, ...objs, ...Array.from({ length: 16 }, () => new Uint8Array(0))]);
+    };
+    const img = made(), m = P.decode(img), s = m.slots[0], p0 = s.patterns[0][0];
+    check("9. a slot made apart from the codec: pattern 1 of track 1 has 16 of its 256 steps, step 1 a note 60 (velocity 100) from page 1, every step of a quarter with no page the blank one",
+          p0.len === 16 && p0.steps.length === 256 && p0.steps[0].notes[0] === 60 && p0.steps[0].vel === 100 && p0.steps.slice(1).every((st) => plain(st) === plain(P.newStep())));
+    check("   ... and its song part 1 is scene 4, riser 1, tail 2, 4 bars (the bits of both bytes), the parts after it blank",
+          plain(s.song.slots[0]) === plain({ scene: 3, rise: 1, tail: 2, rep: 4 }) && s.song.slots.slice(1).every((x) => plain(x) === plain({ scene: 0, rise: 0, tail: 0, rep: 0 })) && P.validate(m).length === 0);
+    check("   decode then encode is the image, byte for byte (the conductor's page and the song's bits as they were)", same(P.encode(m), img));
+
+    const longImg = made((p) => { p[tpat(0, 1)] = 0; });
+    check("   a length byte of 0 is a pattern of 256 steps, and writing 256 gives 0 back", P.decode(longImg).slots[0].patterns[0][1].len === 256 && same(P.encode(P.decode(longImg)), longImg));
+
+    // a step in the fourth quarter of pattern 1 of track 1, which has no page: the lowest page nothing names, the 3rd (the conductor's pattern holds 2)
+    const e = P.decode(img), ep = e.slots[0].patterns[0][0];
+    ep.len = 256; ep.steps[200].notes[0] = 64; ep.steps[200].vel = 90;
+    const edited = P.encode(e), after = slotRaw(edited, 0).pats, before = slotRaw(img, 0).pats;
+    check("   a step written in a quarter with no page takes the lowest free page (the 3rd: pages 1 and 2 are named); the quarters before it keep none",
+          pageIn(after, 0, 0, 0) === 1 && pageIn(after, 0, 0, 1) === 0 && pageIn(after, 0, 0, 2) === 0 && pageIn(after, 0, 0, 3) === 3 && pageIn(after, 8, 0, 0) === 2);
+    check("   ... and only that changed: the length byte (16 to 0, 256 steps), the pattern's fourth page number and the step's 12 bytes on the page",
+          only(diffs(before, after), [[tpat(0, 0), tpat(0, 0) + 1], [tpat(0, 0) + 11, tpat(0, 0) + 12], [pageOffset(3) + (200 & 63) * 12, pageOffset(3) + (200 & 63) * 12 + 12]]) && after[tpat(0, 0)] === 0);
+    const back = P.decode(edited).slots[0].patterns[0][0];
+    check("   ... read back: 256 steps, the step 201 a note 64 at velocity 90, the first step as it was", back.len === 256 && back.steps[200].notes[0] === 64 && back.steps[200].vel === 90 && back.steps[0].notes[0] === 60 && back.steps[1].notes[0] === 0);
+    const cleared = P.decode(edited);
+    cleared.slots[0].patterns[0][0].steps[200] = P.newStep();
+    const clearedRaw = slotRaw(P.encode(cleared), 0).pats;
+    check("   a quarter whose steps are all cleared again keeps its page (the editor never gives one back), the step on it zeroed", pageIn(clearedRaw, 0, 0, 3) === 3 &&
+          clearedRaw.subarray(pageOffset(3) + (200 & 63) * 12, pageOffset(3) + (200 & 63) * 12 + 12).every((v) => v === 0));
+
+    // the pool: 80 pages; the conductor's and track 1's hold 2, so 78 more quarters can hold steps
+    const stuff = (model, count) => {
+      let n = 0;
+      for (let t = 0; t < P.NTRK; t++) for (let p = 0; p < P.NPATT; p++) for (let q = 0; q < P.NQUART; q++) {
+        if (n === count) return n;
+        if (t === 0 && p === 0 && q === 0) continue;
+        const pat = model.slots[0].patterns[t][p];
+        pat.len = 256;
+        pat.steps[q * 64].notes[0] = 60;
+        n++;
+      }
+      return n;
+    };
+    const full = P.decode(img);
+    stuff(full, 78);
+    const fullImg = P.encode(full), fullPats = slotRaw(fullImg, 0).pats;
+    const named = [];
+    for (let n = 0; n < 80; n++) for (let q = 0; q < 4; q++) if (fullPats[n * 12 + 8 + q]) named.push(fullPats[n * 12 + 8 + q]);
+    check("   78 more quarters of steps fill the pool exactly: pages 3 to 80, each named once, and the image decodes to the model", P.validate(full).length === 0 && named.length === 80 && new Set(named).size === 80 &&
+          Math.max(...named) === 80 && plain(P.decode(fullImg).slots[0]) === plain(full.slots[0]));
+    const over = P.decode(img);
+    stuff(over, 79);
+    refuses("   one more is refused: MEMORY FULL, no page is free", () => P.encode(over), /MEMORY FULL: 1 quarter of patterns hold steps and no page is free \(the project has 80 pages of 64 steps\)/);
+    check("   ... and validate says it without throwing", P.validate(over).length === 1 && /MEMORY FULL/.test(P.validate(over)[0]));
+    const twice = P.decode(img);
+    stuff(twice, 80);
+    refuses("   two more: refused, counting both", () => P.encode(twice), /MEMORY FULL: 2 quarters/);
+    refuses("   a pattern naming page 81 (the pool has 80): refused as damaged, not misread", () => P.decode(made((p) => { p[tpat(0, 1) + 8] = 81; })), /damaged/);
+    refuses("   two patterns naming page 1: refused as damaged", () => P.decode(made((p) => { p[tpat(0, 1) + 8] = 1; })), /damaged/);
+    refuses("   a pattern naming the same page in two quarters: refused as damaged", () => P.decode(made((p) => { p[tpat(0, 1) + 8] = 5; p[tpat(0, 1) + 9] = 5; })), /damaged/);
+
+    // the song part's two bytes: scene 5 bits, riser 2, the tail's high bit; bars 7 bits, the tail's low bit
+    const song = P.decode(img), parts = song.slots[0].song;
+    parts.slots[0] = { scene: 31, rise: 3, tail: 1, rep: 64 };
+    parts.slots[1] = { scene: 0, rise: 0, tail: 3, rep: 127 };
+    parts.slots[2] = { scene: 16, rise: 2, tail: 2, rep: 0 };
+    const songRaw = slotRaw(P.encode(song), 0).pats;
+    check("   song parts are written as the firmware's two bytes: scene 31, riser 3, tail 1, 64 bars is 127 and 192; scene 0, tail 3, 127 bars (past the song's end) is 128 and 255; scene 16, riser 2, tail 2, 0 bars is 208 and 0",
+          same(Array.from(songRaw.subarray(SONG0 + 4, SONG0 + 10)), [127, 192, 128, 255, 208, 0]) && same(Array.from(songRaw.subarray(SONG0 + 10, SONG0 + 12)), [0, 0]));
+    check("   ... and read back as they were", plain(P.decode(P.encode(song)).slots[0].song.slots.slice(0, 3)) === plain(parts.slots.slice(0, 3)));
+    const grid = P.decode(img), gs = grid.slots[0].song;
+    gs.len = 16;
+    for (let k = 0; k < 16; k++) gs.slots[k] = { scene: (k * 5 + 3) % 32, rise: k >> 2, tail: k & 3, rep: 1 + k * 4 };
+    const gridBack = P.decode(P.encode(grid)).slots[0].song;
+    check("   all 16 riser and tail pairs, with other scenes and bars beside them, come back as written and do not touch their neighbours' bits", gridBack.len === 16 && plain(gridBack.slots) === plain(gs.slots));
+
+    // the firmware's own bytes: a pattern of 256 steps over four pages, the new conditions and step lengths, and risers, from the simulator
+    const house = P.decode(images.B).slots[0];
+    const mt = house.tracks.findIndex((x, k) => k < P.NTRK && !P.isKitTrack(house, k));
+    const houseRaw = slotRaw(images.B, 0).pats;
+    const free = house.patterns[mt].map((p, k) => (p.steps.every(P.stepIsEmpty) && [0, 1, 2, 3].every((q) => !pageIn(houseRaw, mt, k, q)) ? k : -1)).filter((k) => k >= 0);
+    if (mt < 0 || free.length < 2) throw new Error("the house song has no melodic track with two patterns that hold no page to write the long one into");
+    const mp = free[free.length - 1], other = free[0], T = mt + 1, PT = mp + 1;
+    const real = makeImage("pages", ["master 4096", ...demoSetup("house"), `pat ${T} ${PT} 256 2`,
+      `step ${T} ${PT} 1 60 90`, `step ${T} ${PT} 70 62 80`, `notes ${T} ${PT} 130 68 95 64`, `step ${T} ${PT} 200 67 70`, `step ${T} ${PT} 256 69 60`,
+      `chance ${T} ${PT} 1 FILL75`, `chance ${T} ${PT} 70 LAST`, `chance ${T} ${PT} 130 NOTFILL`, `chance ${T} ${PT} 200 3:4`,
+      "riser 1 2 bar", "riser 2 4 2bars", "projsave 1 pages", "wait 200"]);
+    const rm = P.decode(real), rs = rm.slots[0], L = rs.patterns[mt][mp], realRaw = slotRaw(real, 0).pats;
+    check("   the simulator's pattern of 256 steps (steps 1, 70, 130, 200 and 256 written, so on all four pages): its length, scale, notes and velocities read as written",
+          L.len === 256 && L.scale === 2 && [0, 1, 2, 3].every((q) => pageIn(realRaw, mt, mp, q) > 0) && new Set([0, 1, 2, 3].map((q) => pageIn(realRaw, mt, mp, q))).size === 4 &&
+          same([0, 69, 129, 199, 255].map((i) => L.steps[i].notes[0]), [60, 62, 64, 67, 69]) && same([0, 69, 129, 199, 255].map((i) => L.steps[i].vel), [90, 80, 95, 70, 60]));
+    check("   ... its conditions (FILL 75 %, LAST, !FILL, 3:4) and a step of 68 steps (length code 113) read as written, the other steps blank",
+          same([0, 69, 129, 199].map((i) => P.condText(L.steps[i].cond)), ["FILL 75 %", "LAST", "!FILL", "3:4"]) && L.steps[129].len === 113 && P.stepLenQuarters(113) === 272 &&
+          L.steps.filter((st) => !P.stepIsEmpty(st)).length === 5);
+    check("   ... the riser and tail the simulator set: part 1 is a 2 bar riser with a 1 bar tail, part 2 a 4 bar riser with a 2 bar tail, the others none",
+          rs.song.slots[0].rise === 2 && P.RISE_NAMES[rs.song.slots[0].rise] === "2 bars" && rs.song.slots[0].tail === 2 && P.TAIL_NAMES[rs.song.slots[0].tail] === "1 bar" &&
+          rs.song.slots[1].rise === 3 && P.RISE_NAMES[rs.song.slots[1].rise] === "4 bars" && rs.song.slots[1].tail === 3 && P.TAIL_NAMES[rs.song.slots[1].tail] === "2 bars" &&
+          rs.song.slots.slice(2, rs.song.len).every((x) => x.rise === 0 && x.tail === 0));
+    check("   ... decode then encode is the simulator's image, byte for byte", same(P.encode(rm), real));
+    const ra = agrees(real, 0, rs, "pages_read");
+    check(`   ... and the simulator, restoring that image, lists it as the model does (${ra.asked} values, 64 listings, the long pattern's rows with three digit numbers among them)`, ra.rc === 0 && ra.fails.length === 0 && ra.listing && ra.oks >= ra.asked);
+
+    // the editor's own page for a quarter, read by the firmware
+    const used = new Set();
+    for (let n = 0; n < 80; n++) for (let q = 0; q < 4; q++) if (realRaw[n * 12 + 8 + q]) used.add(realRaw[n * 12 + 8 + q]);
+    let lowest = 1;
+    while (used.has(lowest)) lowest++;
+    const re = P.decode(real), rp = re.slots[0].patterns[mt][other];
+    rp.len = 128; rp.steps[100].notes[0] = 72; rp.steps[100].vel = 85;
+    const realEdited = P.encode(re), editedRaw = slotRaw(realEdited, 0).pats;
+    check(`   a step written in a quarter of another pattern takes page ${lowest}, the lowest the simulator's image leaves free, and no other page number changes`,
+          pageIn(editedRaw, mt, other, 1) === lowest && only(diffs(realRaw, editedRaw), [[tpat(mt, other), tpat(mt, other) + 12], [pageOffset(lowest), pageOffset(lowest) + 768]]) &&
+          [0, 1, 2, 3].every((q) => pageIn(editedRaw, mt, mp, q) === pageIn(realRaw, mt, mp, q)));
+    const rb = agrees(realEdited, 0, re.slots[0], "pages_edit");
+    check(`   ... the simulator restores it and lists the new step where the model says (${rb.asked} values, 64 listings)`, rb.rc === 0 && rb.fails.length === 0 && rb.listing && rb.oks >= rb.asked);
   }
 
   console.log("project codec: slots that fill the flash");
@@ -614,9 +778,9 @@ try {
     // damage the checks cannot see: the records are made again with their CRC-32s, the contents are wrong
     const slot = (n) => 1 + 7 * n;
     const wrongSettings = (what, edit, re) => refuses(`   ${what}`, () => P.decode(rebuilt(img, (p) => { p[slot(1)] = p[slot(1)].slice(); edit(p[slot(1)], p); })), re);
-    wrongSettings("project format 35 (the one before): refused with the way out, load it on the FM-1 and make the backup again", (s) => put32(s, 4, 35), /format 35.*load that slot.*backup again/i);
+    wrongSettings("project format 38 (the one before, with 64-step patterns): refused with the way out, load it on the FM-1 and make the backup again", (s) => put32(s, 4, 38), /format 38.*load that slot.*backup again/i);
     wrongSettings("project format 22 (an older SoundPlant's polish layout): refused with the way out too", (s) => put32(s, 4, 22), /format 22.*load that slot.*backup again/i);
-    wrongSettings("project format 39 (a newer SoundPlant's): refused, naming it", (s) => put32(s, 4, 39), /format 39/);
+    wrongSettings("project format 40 (a newer SoundPlant's): refused, naming it", (s) => put32(s, 4, 40), /format 40/);
     wrongSettings("a slot whose settings are not a project's (its magic)", (s) => { s[0] ^= 0xFF; }, /not a SoundPlant project/);
     wrongSettings("a tempo of 10 BPM (the FM-1 plays 40 to 300): refused", (s) => { s[20] = 100; s[21] = 0; }, /tempo/);
     wrongSettings("a start scene past the 32", (s) => { s[30] = 32; }, /start scene/);
@@ -625,6 +789,7 @@ try {
     const wrongStream = (what, edit, re) => refuses(`   ${what}`, () => P.decode(rebuilt(img, (p) => { p[slot(1) + 1] = p[slot(1) + 1].slice(); edit(p[slot(1) + 1], p); })), re);
     wrongStream("the patterns' check sum changed: refused", (s) => put32(s, 8, u32(s, 8) ^ 1), /check sum/);
     wrongStream("patterns in an older layout (a raw size of 65000): refused with the way out", (s) => put32(s, 4, 65000), /older layout.*backup again/);
+    wrongStream("patterns in the layout before the page pool (its raw size, 71804): refused with the way out", (s) => put32(s, 4, 71804), /older layout.*backup again/);
     wrongStream("a packed size over what a slot holds", (s) => put32(s, 12, 30000), /at most 23004/);
     wrongStream("a packed byte changed: the check sum, or the stream, catches it", (s) => { s[40] ^= 0x55; }, /patterns/);
     wrongStream("a stream object not marked as one", (s) => put32(s, 0, 3), /patterns are missing/);
@@ -656,15 +821,18 @@ try {
     refuses("   a note of 128 on a melodic track", edit((s) => { const t = s.tracks.findIndex((x, k) => k < 8 && !P.isKitTrack(s, k)); s.patterns[t][0].steps[0].notes[0] = 128; }), /notes/);
     refuses("   a kit step with a sound past the eleven", edit((s) => { const t = s.tracks.findIndex((x, k) => k < 8 && P.isKitTrack(s, k)); s.patterns[t][0].steps[0].notes[1] = 8; }), /kit step/);
     refuses("   a pattern of 0 steps", edit((s) => { s.patterns[0][0].len = 0; }), /length/);
-    refuses("   a pattern of 65 steps", edit((s) => { s.patterns[0][0].len = 65; }), /length/);
-    refuses("   a step length of 113", edit((s) => { s.patterns[0][0].steps[0].len = 113; }), /length/);
+    refuses("   a pattern of 257 steps (256 is the most: the length byte holds 256 as 0)", edit((s) => { s.patterns[0][0].len = 257; }), /length/);
+    check("   patterns of 256 and of 65 steps (the second page of one) are accepted", thrown(edit((s) => { s.patterns[0][0].len = 256; s.patterns[0][1].len = 65; })) === null);
+    refuses("   a step length of 161 (the longest code is 160, 256 steps)", edit((s) => { s.patterns[0][0].steps[0].len = 161; }), /length/);
+    check("   ... 160 and 113 are accepted", thrown(edit((s) => { s.patterns[0][0].steps[0].len = 160; s.patterns[0][0].steps[1].len = 113; })) === null);
     refuses("   a nudge of 13", edit((s) => { s.patterns[0][0].steps[0].nudge = 13; }), /nudge/);
-    refuses("   a condition of 137", edit((s) => { s.patterns[0][0].steps[0].cond = 137; }), /condition/);
-    check("   conditions FILL (135) and !FILL (136) are accepted", thrown(edit((s) => {
+    refuses("   a condition of 144 (the last is 143, !FILL)", edit((s) => { s.patterns[0][0].steps[0].cond = 144; }), /condition/);
+    check("   conditions FILL (135), LAST (139) and !FILL (143) are accepted", thrown(edit((s) => {
       s.patterns[0][0].steps[0].cond = P.COND_FILL;
-      s.patterns[0][0].steps[1].cond = P.COND_NOFILL;
+      s.patterns[0][0].steps[1].cond = P.COND_LAST;
+      s.patterns[0][0].steps[2].cond = P.COND_NFILL;
     })) === null);
-    check("   Format 38 chord/glitch/bus/autofill round-trip cleanly", (() => {
+    check("   Format 39 chord/glitch/bus/autofill round-trip cleanly", (() => {
       const m = P.decode(images.B);
       m.slots[1].chord.on = 2; m.slots[1].chord.bank = 5; m.slots[1].chord.complex = 3;
       m.slots[1].glitch.mode = 1; m.slots[1].glitch.busFlavor = 2; m.slots[1].glitch.busAb = 1; m.slots[1].glitch.fillAuto = 2;
@@ -678,6 +846,9 @@ try {
     refuses("   a song part of 0 bars in the song", edit((s) => { s.song.slots[0].rep = 0; }), /bars/);
     refuses("   a song part of 65 bars", edit((s) => { s.song.slots[0].rep = 65; }), /bars/);
     refuses("   a song part on scene 33", edit((s) => { s.song.slots[0].scene = 32; }), /scene/);
+    refuses("   a song part with a riser of 4 (there are off, 1, 2 and 4 bars: 0 to 3)", edit((s) => { s.song.slots[0].rise = 4; }), /riser/);
+    refuses("   a song part with a tail of 4 (cut, 1 beat, 1 bar, 2 bars: 0 to 3)", edit((s) => { s.song.slots[0].tail = 4; }), /tail/);
+    refuses("   a song part of 128 bars (the seven bits hold 127; one more would spill into the tail)", edit((s) => { s.song.slots[0].rep = 128; }), /bars/);
     refuses("   a start scene of 33", edit((s) => { s.scene = 32; }), /start scene/);
     refuses("   a conductor key of 12", edit((s) => { s.scenes[0].brainKey = 12; }), /key/);
     refuses("   a slot with 12 tracks (its shape is wrong)", edit((s) => { s.tracks.pop(); }), /13 tracks/);
@@ -694,8 +865,8 @@ try {
   console.log("project codec: pattern helpers");
   {
     const pat = P.newPattern();
-    check("7. a new pattern: 16 steps of 64, scale 1, quantise 100, note length 50, every step empty", pat.len === 16 && pat.scale === 1 && pat.quant === 100 && pat.nlen === 50 &&
-          pat.steps.length === 64 && pat.steps.every(P.stepIsEmpty));
+    check("7. a new pattern: 16 steps of 256, scale 1, quantise 100, note length 50, every step empty", pat.len === 16 && pat.scale === 1 && pat.quant === 100 && pat.nlen === 50 &&
+          pat.steps.length === 256 && pat.steps.every(P.stepIsEmpty));
     check("   a note on an empty step: the note, velocity 100, the length unchanged", P.toggleNote(pat, 3, 60) && same(pat.steps[3].notes, [60, 0, 0, 0]) && pat.steps[3].vel === 100 && pat.len === 16);
     check("   a note on a step past the pattern's end lengthens the pattern to it", P.toggleNote(pat, 20, 62) && pat.len === 21);
     P.toggleNote(pat, 3, 64); P.toggleNote(pat, 3, 67); P.toggleNote(pat, 3, 72);
@@ -724,13 +895,17 @@ try {
     refuses("   a kit sound 12 or 0 is refused", () => P.toggleKitSound(kit, 0, 12), /sounds 1 to 11/);
     refuses("   ... 0 too", () => P.toggleKitSound(kit, 0, 0), /sounds 1 to 11/);
 
-    check("   step lengths: 0 is the pattern's, 1 to 64 quarter steps, 65 to 112 whole steps from 17: 65 is 17 steps, 112 is 64",
-          P.stepLenQuarters(0) === 0 && P.stepLenQuarters(1) === 1 && P.stepLenQuarters(64) === 64 && P.stepLenQuarters(65) === 68 && P.stepLenQuarters(112) === 256);
-    check("   ... a code survives quarters and back, the whole range", Array.from({ length: 112 }, (_, k) => k + 1).every((c) => P.stepLenCode(P.stepLenQuarters(c)) === c));
-    check("   ... quarters between whole steps round up, and past 64 steps stop at the longest", P.stepLenCode(69) === 66 && P.stepLenCode(1000) === 112 && P.stepLenCode(0) === 1);
-    check("   conditions: always, a chance in %, A:B cycles from 100, and FILL/!FILL (135/136)",
+    check("   step lengths (pattern.h step_len_q): 0 is the pattern's, 1 to 64 quarter steps, 65 to 112 whole steps from 17, 113 to 160 whole beats from 68 steps: 65 is 17 steps, 112 is 64, 113 is 68, 160 is 256",
+          P.stepLenQuarters(0) === 0 && P.stepLenQuarters(1) === 1 && P.stepLenQuarters(64) === 64 && P.stepLenQuarters(65) === 68 && P.stepLenQuarters(112) === 256 &&
+          P.stepLenQuarters(113) === 272 && P.stepLenQuarters(114) === 288 && P.stepLenQuarters(160) === 1024 && P.LEN_MAX === 160);
+    check("   ... a code survives quarters and back, the whole range", Array.from({ length: 160 }, (_, k) => k + 1).every((c) => P.stepLenCode(P.stepLenQuarters(c)) === c));
+    check("   ... quarters between whole steps round up (69 is 18 steps), past 64 steps they round up to a whole beat (257, 65 steps, is 68), and stop at 256 steps",
+          P.stepLenCode(69) === 66 && P.stepLenCode(0) === 1 && P.stepLenCode(257) === 113 && P.stepLenCode(1000) === 159 && P.stepLenCode(1024) === 160 && P.stepLenCode(5000) === 160);
+    check("   conditions: always, a chance in %, A:B cycles from 100, FILL (135 to 138: always, then 75, 50 and 25 %), LAST (139 to 142) and !FILL (143)",
           P.condText(0) === "always" && P.condText(1) === "1 %" && P.condText(99) === "99 %" && P.condText(100) === "1:2" && P.condText(101) === "2:2" &&
-          P.condText(102) === "1:3" && P.condText(134) === "8:8" && P.condText(135) === "FILL" && P.condText(136) === "!FILL");
+          P.condText(102) === "1:3" && P.condText(134) === "8:8" && P.condText(135) === "FILL" && P.condText(136) === "FILL 75 %" && P.condText(137) === "FILL 50 %" &&
+          P.condText(138) === "FILL 25 %" && P.condText(139) === "LAST" && P.condText(140) === "LAST 75 %" && P.condText(142) === "LAST 25 %" && P.condText(143) === "!FILL" &&
+          P.COND_FILL === 135 && P.COND_LAST === 139 && P.COND_NFILL === 143 && P.COND_MAX === 143);
     check("   there are 35 cycles: a count of 8 beats makes 36", P.COND_NAB === 35 && P.condAB(34).join(":") === "8:8" && P.condAB(35).join(":") === "8:8");
     check("   notes are named from C4 = 60 (the FM-1's own, middle C)", P.noteName(60) === "C4" && P.noteName(61) === "C#4" && P.noteName(0) === "C-1" && P.noteName(127) === "G9");
   }
@@ -873,7 +1048,7 @@ try {
     bad("a nudge of 13 is refused", (x) => { x.patterns[0][0].steps[0].nudge = 13; }, /nudge is -12 to 12/);
     bad("a velocity of 128 is refused", (x) => { x.patterns[0][0].steps[0].vel = 128; }, /velocity 0 to 127/);
     bad("a step size that does not exist is refused", (x) => { x.patterns[0][0].scale = 9; }, /step size/);
-    bad("a length of 65 steps is refused", (x) => { x.patterns[0][0].len = 65; }, /length is 1 to 64/);
+    bad("a length of 257 steps is refused", (x) => { x.patterns[0][0].len = 257; }, /length is 1 to 256/);
     bad("a melodic note of 200 is refused", (x) => { x.patterns[0][0].steps[0].notes[0] = 200; }, /up to 127/);
     bad("a track that does not exist", () => {}, /does not exist/, { track: 8, pattern: 0 });
     bad("a pattern that does not exist", () => {}, /does not exist/, { track: 0, pattern: 8 });
@@ -903,7 +1078,7 @@ try {
       notes += res.notes;
       if (out.report.length || res.report.length || res.notes !== countNotes(pat, kit) || !matches(res, want, pat, kit)) wrong.push(`${kit ? "kit" : "notes"} scale ${scale} nlen ${nlen}`);
     }
-    check(`10. ${patterns} random patterns (melodic and kit, all 9 step sizes, 6 note lengths, 1 to 64 steps, ${notes} notes; velocity, length, nudge, up to 4 notes and up to 6 sounds a step): each comes back step for step, with nothing in either report (wrong: ${wrong.slice(0, 4).join("; ") || "none"})`,
+    check(`10. ${patterns} random patterns (melodic and kit, all 9 step sizes, 6 note lengths, 1 to 256 steps, ${notes} notes; velocity, length, nudge, up to 4 notes and up to 6 sounds a step): each comes back step for step, with nothing in either report (wrong: ${wrong.slice(0, 4).join("; ") || "none"})`,
           wrong.length === 0 && patterns === 108 && notes > 2000);
 
     const { pat: pa, want: wa } = randomPattern(false, 1, 50);
@@ -915,14 +1090,14 @@ try {
       return matches(trip(pat, false, { channel: -1 }).res, want, pat, false) && matches(trip(pat, false, {}).res, want, pat, false);
     })());
 
-    // every length code: 1 to 64 quarter steps and 17 to 64 whole steps, one note at a time at step 1 of a 64 step pattern
+    // every length code: 1 to 64 quarter steps, 17 to 64 whole steps and 68 to 256 steps by the beat, one note at a time at step 1 of a 256 step pattern
     const lens = [];
-    for (let code = 1; code <= 112; code++) {
-      const pat = { ...P.newPattern(), len: 64 }; pat.steps[0] = stp([60], { len: code });
+    for (let code = 1; code <= P.LEN_MAX; code++) {
+      const pat = { ...P.newPattern(), len: P.NSTEP }; pat.steps[0] = stp([60], { len: code });
       const res = trip(pat, false, { channel: 3 }).res;
       if (res.pattern.steps[0].len !== (code === 2 ? 0 : code) || res.report.length) lens.push(code);
     }
-    check(`   each of the 112 length codes comes back as itself (the one equal to the pattern's note length, 2 quarters, as 0); wrong: ${lens.join(", ") || "none"}`, lens.length === 0);
+    check(`   each of the 160 length codes comes back as itself (the one equal to the pattern's note length, 2 quarters, as 0); wrong: ${lens.join(", ") || "none"}`, lens.length === 0);
 
     // every nudge at every step size
     const nud = [];
@@ -963,11 +1138,11 @@ try {
     check("   the pattern is as long as the track's end: a note at step 3 gives 3 steps, and the same track ending at tick 480 gives 20",
           imp([N(48, 12)]).pattern.len === 3 && imp([N(48, 12)], {}, { tail: 480 }).pattern.len === 20);
 
-    const far = imp(Array.from({ length: 9 }, (_, k) => N((62 + k) * 24, 12)));
-    check("   notes at steps 63 to 71 (9): steps 63 and 64 are kept, the 7 that start after step 64 are counted as beyond", ctr(far) === "beyond 7" && far.notes === 2 && far.pattern.len === 64);
-    check("   a note half way between steps 64 and 65 (tick 1524) goes to the earlier, step 64, with nudge +12; one tick later (1525) it is beyond", (() => {
-      const a = imp([N(1524, 6)]), b = thrown(() => imp([N(1525, 6)]));
-      return a.pattern.steps[63].nudge === 12 && a.pattern.steps[63].notes[0] === 60 && b instanceof M.MidiError && /None of the 1 note/.test(b.message) && /starts after step 64/.test(b.message);
+    const far = imp(Array.from({ length: 9 }, (_, k) => N((254 + k) * 24, 12)));
+    check("   notes at steps 255 to 263 (9): steps 255 and 256 are kept, the 7 that start after step 256 are counted as beyond", ctr(far) === "beyond 7" && far.notes === 2 && far.pattern.len === 256);
+    check("   a note half way between steps 256 and 257 (tick 6132) goes to the earlier, step 256, with nudge +12; one tick later (6133) it is beyond", (() => {
+      const a = imp([N(6132, 6)]), b = thrown(() => imp([N(6133, 6)]));
+      return a.pattern.steps[255].nudge === 12 && a.pattern.steps[255].notes[0] === 60 && b instanceof M.MidiError && /None of the 1 note/.test(b.message) && /starts after step 256/.test(b.message);
     })());
 
     const poly = imp([60, 62, 64, 65, 67, 69].map((k) => N(0, 12, k)));
@@ -1007,9 +1182,14 @@ try {
     const L = (len, o = {}) => imp([N(0, len)], o);
     check("   a length of 5 ticks (not whole quarter steps of 6): code 1, lenround 1; of 6: code 1, nothing said; of 7: code 1 and said",
           ctr(L(5)) === "lenround 1" && L(5).pattern.steps[0].len === 1 && L(6).report.length === 0 && L(6).pattern.steps[0].len === 1 && ctr(L(7)) === "lenround 1");
-    check("   17 steps (408 ticks) is code 65; 17.4 steps (418 ticks) is code 65 with lenround; 64 steps (1536) is 112; 65 steps (1560) is 112 and lenmax; 70 steps likewise",
+    check("   17 steps (408 ticks) is code 65; 17.4 steps (418 ticks) is code 65 with lenround; 64 steps (1536) is 112",
           L(408).pattern.steps[0].len === 65 && L(408).report.length === 0 && L(418).pattern.steps[0].len === 65 && ctr(L(418)) === "lenround 1" &&
-          L(1536).pattern.steps[0].len === 112 && L(1536).report.length === 0 && L(1560).pattern.steps[0].len === 112 && ctr(L(1560)) === "lenmax 1" && ctr(L(1680)) === "lenmax 1");
+          L(1536).pattern.steps[0].len === 112 && L(1536).report.length === 0);
+    check("   past 64 steps lengths go by the beat: 68 steps (1632) is code 113 exact; 65 steps (1560) is 112 and 70 steps (1680) is 114 (72 steps), both with lenround; 252 steps (6048) is 159; 256 (6144) is 160",
+          L(1632).pattern.steps[0].len === 113 && L(1632).report.length === 0 && L(1560).pattern.steps[0].len === 112 && ctr(L(1560)) === "lenround 1" &&
+          L(1680).pattern.steps[0].len === 114 && ctr(L(1680)) === "lenround 1" && L(6048).pattern.steps[0].len === 159 && L(6048).report.length === 0 &&
+          L(6144).pattern.steps[0].len === 160 && L(6144).report.length === 0);
+    check("   a note longer than 256 steps (6145 ticks and 6168) is code 160 and lenmax; one of 6144 is not", ctr(L(6145)) === "lenmax 1" && L(6145).pattern.steps[0].len === 160 && ctr(L(6168)) === "lenmax 1" && L(6144).report.length === 0);
     check("   lengths: 'the pattern's' sets every note to 0 and reports nothing about length", (() => { const r = L(5, { lengths: "pattern" }); return r.report.length === 0 && r.pattern.steps[0].len === 0; })());
 
     // channels, tracks, kit
@@ -1075,7 +1255,7 @@ try {
 
     // nothing to import
     refusesMidi("   no notes on the channel chosen: refused, naming it", () => imp([N(0, 12, 60, { ch: 1 })], { channel: 3 }), /no notes on channel 4 in track 2/);
-    refusesMidi("   a file whose notes are all past the pattern: refused, with the report's words", () => imp([N(2000, 12), N(2400, 12)]), /None of the 2 notes in this track can go into the pattern.*start after step 64/);
+    refusesMidi("   a file whose notes are all past the pattern: refused, with the report's words", () => imp([N(6200, 12), N(6400, 12)]), /None of the 2 notes in this track can go into the pattern.*start after step 256/);
     refusesMidi("   a drum file imported into a kit whose notes are all unknown", () => imp([N(0, 12, 27)], {}, { kit: true }), /None of the 1 note.*no kit sound/);
     refusesMidi("   a track of the file that is not there", () => imp([N(0, 12)], { midiTrack: 5 }), /no track 6/);
     refusesMidi("   a track or pattern of the slot that does not exist", () => imp([N(0, 12)], { track: 8 }), /does not exist/);
@@ -1270,8 +1450,8 @@ try {
       const lines = out.split("\n"), at = lines.findIndex((l) => l.startsWith(`  track ${t + 1} pattern ${p + 1}:`));
       const head = lines[at].match(/: (\d+) steps, scale (\d+), nlen (\d+)/);
       const steps = [];
-      for (let i = at + 1; i < lines.length && /^ {4}[ \d]\d:/.test(lines[i]); i++) {
-        const m = lines[i].match(/^ {4}([ \d]\d):((?: \d+)*) {2}vel (\d+) len (\d+) nudge (-?\d+)/);
+      for (let i = at + 1; i < lines.length && /^ {4}(?: \d|\d{2,3}):/.test(lines[i]); i++) {
+        const m = lines[i].match(/^ {4}( \d|\d{2,3}):((?: \d+)*) {2}vel (\d+) len (\d+) nudge (-?\d+)/);
         steps.push([Number(m[1]) - 1, m[2].trim().split(" ").map(Number).sort((a, b) => a - b), Number(m[3]), Number(m[4]), Number(m[5])]);
       }
       return { len: Number(head[1]), scale: Number(head[2]), nlen: Number(head[3]), steps };
@@ -1305,11 +1485,11 @@ try {
     const sameSlot = (a, b) => a.length === b.length && a.every((p, k) => same(p, b[k]));
     const empty = () => new Uint8Array(0);
     const none = () => Array.from({ length: 7 }, empty);
-    const settings = (format = 38) => { const s = new Uint8Array(SET_HEAD + 4); put32(s, 0, 0x384D4F4C); put32(s, 4, format); return s; };
+    const settings = (format = 39) => { const s = new Uint8Array(SET_HEAD + 4); put32(s, 0, 0x384D4F4C); put32(s, 4, format); return s; };
     const stream = (k) => Uint8Array.from([2, 0, 0, 0, k, 1, 2, 3]);
     const placeholder = () => Uint8Array.from([2, 0, 0, 0]);
     // a slot with n objects holding data (the settings, then streams): n flash sectors; the rest empty
-    const sectors = (n, format = 38) => Array.from({ length: 7 }, (_, k) => k >= n ? empty() : k === 0 ? settings(format) : stream(k));
+    const sectors = (n, format = 39) => Array.from({ length: 7 }, (_, k) => k >= n ? empty() : k === 0 ? settings(format) : stream(k));
     // two objects with data and five stream objects that are a placeholder: two sectors
     const sparse = () => [settings(), stream(1), ...Array.from({ length: 5 }, placeholder)];
     const alone = (k, bytes) => Array.from({ length: 7 }, (_, i) => i === k ? bytes : empty());
@@ -1317,7 +1497,7 @@ try {
     const sectorsOf = (img) => rec(img).slice(1).filter((p) => p.length).length;
     // where record k's payload starts in the file
     const payloadAt = (img, k) => records(img).recs.slice(0, k).reduce((a, r) => a + 8 + r.payload.length, 16 + 8);
-    const song = (name, n = 7, format = 38) => ({ name, bytes: image([sectors(n, format), none(), none()]) });
+    const song = (name, n = 7, format = 39) => ({ name, bytes: image([sectors(n, format), none(), none()]) });
 
     // the pool: 20 sectors, counted by the objects with data, a placeholder not one
     const user6 = image([sectors(6), none(), none()]), user7 = image([sectors(7), none(), none()]);
@@ -1354,7 +1534,7 @@ try {
     // a slot of an older format is somebody's project: not decoded, not changed
     const old = image([sectors(3, 15), none(), none()], 0, rec(presetsImg)[0]);
     const withOld = P.addDemoSlots(old, [song("a")]);
-    check("   a slot of format 15 (the editor reads only 36) is kept byte for byte and the song goes in the next empty slot",
+    check("   a slot of format 15 (the editor reads only 39) is kept byte for byte and the song goes in the next empty slot",
           sameSlot(slotOf(withOld.bytes, 0), slotOf(old, 0)) && sameSlot(slotOf(withOld.bytes, 1), slotOf(song("a").bytes, 0)) && withOld.placed[0].slot === 1);
     refuses("   (decode would have refused that file: it is why the songs are put in on the raw objects)", () => P.decode(withOld.bytes), /format 15/);
 
@@ -1390,7 +1570,7 @@ try {
     refuses("   ... and one changed in its third slot, which is not the one taken (the whole file is checked)", () => P.addDemoSlots(presetsImg, [{ name: "jungle", bytes: flippedEnd }]), /The demo song jungle cannot be used\. This backup is damaged/);
     refuses("   a song file cut short by a byte is refused", () => P.addDemoSlots(presetsImg, [{ name: "jungle", bytes: images.A.subarray(0, images.A.length - 1) }]), /The demo song jungle cannot be used/);
     refuses("   a page that is not a backup (a server's error page in its place) is refused", () => P.addDemoSlots(presetsImg, [{ name: "jungle", bytes: new TextEncoder().encode("<!doctype html><html><body>404 Not Found</body></html>") }]), /The demo song jungle cannot be used\. This file is not a SoundPlant backup/);
-    refuses("   a song of format 15 is refused: this page puts format 36 on the FM-1",
+    refuses("   a song of format 15 is refused: this page puts format 39 on the FM-1",
             () => P.addDemoSlots(presetsImg, [{ name: "jungle", bytes: rebuilt(images.A, (p) => { const s = Uint8Array.from(p[1]); put32(s, 4, 15); p[1] = s; }) }]), /The demo song jungle cannot be used: .*format 15/);
     refuses("   a song file with no project in its first slot is refused",
             () => P.addDemoSlots(presetsImg, [{ name: "jungle", bytes: rebuilt(images.A, (p) => { for (let k = 1; k <= 7; k++) p[k] = empty(); }) }]), /holds no project in its first slot/);

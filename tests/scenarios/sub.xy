@@ -57,7 +57,7 @@ expect page Mix
 knob 3 engine kit
 expect page Engine
 turn SELECT 1
-expect page Key
+expect page Sound
 turn SELECT 1
 expect page Sends
 turn SELECT 1

@@ -354,7 +354,7 @@ void fx_pick_slot(int pick, const uint8_t e[4], int width, int wobble, int smear
 /* ================================================================ master === */
 /* the master's knob names, short enough for the knob strip: percussion, melodic, compressor
  * and pump are perc, mel, comp, pump; then the out page's list */
-const char *const MS_NAME[NMS] = {"low", "mid", "high", "push", "effect", "knob 1", "knob 2", "mix",
+const char *const MS_NAME[NMS] = {"low", "mid", "high", "drive", "effect", "knob 1", "knob 2", "mix",
                                   "drums", "melodic", "comp", "pump", "pump by", "release", "accent", "level",
                                   "knob 3", "extra 1", "extra 2", "extra 3", "extra 4", "drums", "melodic", "mix",
                                   "res", "polish"};
@@ -383,23 +383,24 @@ struct master {
     uint8_t eq_on, comp_on;                   /* eq_on: bit b, band b moved off flat (a flat band is not run) */
     /* compressor (X0X's master.c) */
     float thr_db, slope, knee, a_att, a_rel, makeup, gr, ms, a_det, want, g_lin, g_step, gr_view;
+    float ce;                                 /* the block's energy so far: the sum of both sides' squares (the compressor's level
+                                               * is read once a MST_CR block) */
     uint8_t cr;
     /* polish: a de-harsh band. The 2 .. 5 kHz band (an SVF band-pass at 3.5 kHz, Q 1.2: unity at its centre) of both sides
      * is cut by how far the band's level on the mid stands over the louder of its two neighbours (the same band-pass at
      * 1.2 kHz and at 9 kHz): a peak sticking out of the spectrum, not a tilt or a roll-off (those never put the band over
      * its louder neighbour). Excess past PS_T dB is cut at PS_SLOPE x the knob, up to PS_CAP. Levels are read ahead of the
      * cut, every MST_CR samples */
-#define PS_K 0.833333333f                     /* the band-passes: 1 / Q, and the TPT state-variable filters' a1 .. a3 */
-#define PS_A1 0.783067062f                    /* 3.5 kHz */
-#define PS_A2 0.199393375f
-#define PS_A3 0.0507717919f
-#define PS_LA1 0.926994123f                   /* 1.2 kHz, the lower neighbour */
-#define PS_LA2 0.0794381691f
-#define PS_LA3 0.00680740315f
-#define PS_HA1 0.45894181f                    /* 9 kHz, the upper neighbour */
-#define PS_HA2 0.342517175f
-#define PS_HA3 0.255627211f
-#define PS_EA 0.002265f                       /* the energies' one-pole: 10 ms */
+#define PS_B0 0.166161146f                    /* the band-passes (Q 1.2, unity at the centre), each a biquad with b1 = 0, b2 = -b0: b0, a1, a2 */
+#define PS_A1 -1.46459054f                    /* 3.5 kHz */
+#define PS_A2 0.667677709f
+#define PS_LB0 0.0661984743f                  /* 1.2 kHz, the lower neighbour */
+#define PS_LA1 -1.84037344f
+#define PS_LA2 0.867603051f
+#define PS_HB0 0.285430979f                   /* 9 kHz, the upper neighbour */
+#define PS_HA1 -0.406629198f
+#define PS_HA2 0.429138042f
+#define PS_EA 0.01798f                        /* the energies' one-pole, once a MST_CR block: 10 ms */
 #define PS_T 2.0f                             /* the excess a band carries unharmed, dB (pink noise reads up to 1, white and a
                                                * tilt under 0) */
 #define PS_SLOPE 1.5f                         /* dB of cut per dB of excess at the knob's top */
@@ -407,9 +408,10 @@ struct master {
 #define PS_IDLE_DB 0.003f                     /* a cut under this is gone (-72 dB of the band): a stage at 0 stops there */
 #define PS_FLOOR 1e-4f                        /* the mix's energy under which nothing is judged (-40 dB re 1.0) */
 #define PS_SHARE 3.16e-3f                     /* nor a band under this share of the mix (-25 dB): its level is no peak */
-    float ps_i1[2], ps_i2[2];                 /* the band-pass's states, a side */
-    float pn_i[4];                            /* the neighbours' (on the mid): lower i1, i2, upper i1, i2 */
+    float ps_i1[2], ps_i2[2];                 /* the band-pass's states (z1, z2), a side */
+    float pn_i[4];                            /* the neighbours' (on the mid): lower z1, z2, upper z1, z2 */
     float pe[4];                              /* the energies: the band's, the lower neighbour's, the upper's, the mix's */
+    float pa[4];                              /* their sums over the block so far (squares of the band-passes' outputs and the sides) */
     float po_db, po_g, po_step, po_f;         /* the cut (dB, smoothed), its gain (ramped over MST_CR samples), dB per dB of excess */
     float po_att, po_rel;                     /* the cut's attack and release, as coefficients of MST_CR samples */
     uint8_t po_on, po_run, po_cr;               /* the knob is not 0, the stage runs (a cut releasing after the knob went to 0 too), the decision's count */
@@ -451,12 +453,16 @@ struct master {
     float sc[2][4];                           /* the groups' sends' states (s1 two, s2 two) */
     /* Boutique Master Bus (MB_CLEAN / MB_GLUE / MB_PUNCH / MB_TAPE + instant A/B bypass) */
     uint8_t bus_flavor, bus_ab, bus_active;
+    uint8_t bus_o1, bus_q;                    /* bus_o1: the tone bands that are first-order shelves; bus_q: the exciter's and the
+                                               * smack's 4-sample group (they read the signal once a group) */
     biq_t beq[4];                             /* 4-band boutique mastering EQ (sub, mud carve, refine, air) */
     biqs_t beqs[2][4];
     float bus_side_lp, bus_side_lp2, bus_sub_lp, bus_sub_dcx, bus_sub_dcy;
     float bus_efast, bus_eslow;
     float bus_dcx[2], bus_dcy[2];
     float comp_sc_x[2], comp_sc_y[2];         /* 100 Hz sidechain HPF for boutique bus compressor */
+    float bus_xacc, bus_xcur, bus_xstep;      /* the exciter: the group's input summed, the output now and its step a sample */
+    float bus_pacc, bus_tg, bus_tstep;        /* the smack: the group's levels summed, the gain now and its step a sample */
     float bus_kmono, bus_width, bus_ex_drv, bus_ex_mix, bus_snap;
     float bus_spre, bus_spost, bus_k2, bus_k3;
 };
@@ -495,6 +501,18 @@ static void biq_shelf(biq_t *q, float hz, float db, int high)
     q->b2 = A * ((A + 1.0f) - (A - 1.0f) * c - sa) * ia;
     q->a1 = (high ? 2.0f : -2.0f) * ((A - 1.0f) + (A + 1.0f) * c) * ia;
     q->a2 = ((A + 1.0f) + (A - 1.0f) * c - sa) * ia;
+}
+/* a first-order shelf (bilinear, gain db at its far end, half of it at hz: within 0.5 dB of the RBJ shelf's curve across the
+ * band): b0, b1, a1, with b2 = a2 = 0 */
+static void biq_shelf1(biq_t *q, float hz, float db, int high)
+{
+    const float G = fm_exp2f(db * (3.3219281f / 20.0f)), w = FM_PI * hz / SR, t = fm_sinf(w) / fm_cosf(w), sg = fm_sqrtf(G);
+    const float wp = high ? t * sg : t / sg, wz = high ? wp / G : wp * G, ia = 1.0f / (1.0f + wp);
+    q->b0 = (high ? G : 1.0f) * (1.0f + wz) * ia;
+    q->b1 = (high ? G : 1.0f) * (wz - 1.0f) * ia;
+    q->b2 = 0.0f;
+    q->a1 = (wp - 1.0f) * ia;
+    q->a2 = 0.0f;
 }
 static void biq_peak(biq_t *q, float hz, float db, float Q)
 {
@@ -541,7 +559,7 @@ static void polish_coefs(master_t *m)
         for (k = 0; k < 2; k++)
             m->ps_i1[k] = m->ps_i2[k] = 0.0f;
         for (k = 0; k < 4; k++)
-            m->pn_i[k] = m->pe[k] = 0.0f;
+            m->pn_i[k] = m->pe[k] = m->pa[k] = 0.0f;
         m->po_db = m->po_step = 0.0f;
         m->po_g = 1.0f;
         m->po_cr = 0;
@@ -561,16 +579,16 @@ static void comp_coefs(master_t *m)
     m->thr_db = thr;
     m->slope = 1.0f - 1.0f / R[ri];
     m->knee = 6.0f;
-    m->a_att = coef_ms(2.6f);
-    m->a_rel = coef_ms(106.0f);
-    m->a_det = coef_ms(8.0f);
+    m->a_att = coef_ms(2.6f / (float)MST_CR);
+    m->a_rel = coef_ms(106.0f / (float)MST_CR);
+    m->a_det = coef_ms(8.0f / (float)MST_CR);
     m->makeup = ri ? fm_db2lin(mk) : 1.0f;              /* (the pump alone: unity under it) */
     /* Boutique Master Bus: musical punchy attack (lets drum transients smack through!) + built-in glue */
     if (m->bus_active) {
         if (m->bus_flavor == MB_BOUTIQUE) {
             /* Refined Flagship: Club Punch snappy API punch (24ms/64ms) + 100 Hz SC-HPF glue */
-            m->a_att = coef_ms(24.0f);
-            m->a_rel = coef_ms(64.0f);
+            m->a_att = coef_ms(24.0f / (float)MST_CR);
+            m->a_rel = coef_ms(64.0f / (float)MST_CR);
             if (!ri) {
                 ri = 3; /* 3:1 tight punchy bus glue */
                 m->thr_db = -13.0f;
@@ -578,8 +596,8 @@ static void comp_coefs(master_t *m)
                 m->makeup = fm_db2lin(3.0f);
             }
         } else if (m->bus_flavor == MB_GLUE) {
-            m->a_att = coef_ms(18.0f);
-            m->a_rel = coef_ms(95.0f);
+            m->a_att = coef_ms(18.0f / (float)MST_CR);
+            m->a_rel = coef_ms(95.0f / (float)MST_CR);
             if (!ri) {
                 ri = 2; /* 2:1 gentle SSL glue even when COMP=0 */
                 m->thr_db = -14.0f;
@@ -587,8 +605,8 @@ static void comp_coefs(master_t *m)
                 m->makeup = fm_db2lin(2.2f);
             }
         } else if (m->bus_flavor == MB_PUNCH) {
-            m->a_att = coef_ms(24.0f);
-            m->a_rel = coef_ms(62.0f);
+            m->a_att = coef_ms(24.0f / (float)MST_CR);
+            m->a_rel = coef_ms(62.0f / (float)MST_CR);
             if (!ri) {
                 ri = 3; /* 3:1 snappy API punch */
                 m->thr_db = -13.0f;
@@ -596,8 +614,8 @@ static void comp_coefs(master_t *m)
                 m->makeup = fm_db2lin(3.0f);
             }
         } else if (m->bus_flavor == MB_TAPE) {
-            m->a_att = coef_ms(14.0f);
-            m->a_rel = coef_ms(145.0f);
+            m->a_att = coef_ms(14.0f / (float)MST_CR);
+            m->a_rel = coef_ms(145.0f / (float)MST_CR);
             if (!ri) {
                 ri = 2; /* smooth opto glue */
                 m->thr_db = -16.0f;
@@ -616,9 +634,11 @@ static void comp_coefs(master_t *m)
         m->g_lin = m->makeup;
         m->g_step = 0.0f;
         m->cr = 0;
+        m->ce = 0.0f;
     }
 }
 
+static const biq_t BEQ_FLAT = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f};     /* (a band that is not run: master_process skips it) */
 static void bus_coefs(master_t *m)
 {
     uint8_t was = m->bus_active;
@@ -629,11 +649,12 @@ static void bus_coefs(master_t *m)
     }
     if (m->bus_flavor == MB_BOUTIQUE) {
         /* Refined Flagship Boutique Bus: Club Punch sub/smack/tightness + Analog Glue width/silk/refinement
-         * 4-band surgical mastering curve: deep 55 Hz sub, -2.1 dB mud carve, -0.8 dB 2.6 kHz refinement, +2.6 dB 10.5 kHz air */
-        biq_shelf(&m->beq[0], 55.0f, 2.6f, 0);
+         * 3-band mastering curve: deep 55 Hz sub, -2.1 dB mud carve, +2.6 dB 10.5 kHz air (band 2 is flat in every flavor) */
+        biq_shelf1(&m->beq[0], 55.0f, 2.6f, 0);
         biq_peak(&m->beq[1], 310.0f, -2.1f, 1.0f);
-        biq_peak(&m->beq[2], 2600.0f, -0.8f, 1.1f);
-        biq_shelf(&m->beq[3], 10500.0f, 2.6f, 1);
+        m->beq[2] = BEQ_FLAT;
+        biq_shelf1(&m->beq[3], 10500.0f, 2.6f, 1);
+        m->bus_o1 = 0x9;
         m->bus_kmono = onepole_k(150.0f);
         m->bus_width = 1.52f;
         m->bus_ex_drv = 3.1f;
@@ -645,10 +666,11 @@ static void bus_coefs(master_t *m)
         m->bus_k3 = 0.095f; /* tight transparent peak rounding */
     } else if (m->bus_flavor == MB_GLUE) {
         /* Analog Glue: Pultec weight + low-mid mud carve + silky 10.5 kHz air + Neve transformer sat */
-        biq_shelf(&m->beq[0], 68.0f, 1.8f, 0);
+        biq_shelf1(&m->beq[0], 68.0f, 1.8f, 0);
         biq_peak(&m->beq[1], 290.0f, -1.4f, 0.95f);
-        biq_peak(&m->beq[2], 2800.0f, -0.5f, 1.0f);
-        biq_shelf(&m->beq[3], 10500.0f, 2.6f, 1);
+        m->beq[2] = BEQ_FLAT;
+        biq_shelf1(&m->beq[3], 10500.0f, 2.6f, 1);
+        m->bus_o1 = 0x9;
         m->bus_kmono = onepole_k(130.0f);
         m->bus_width = 1.32f;
         m->bus_ex_drv = 2.4f;
@@ -660,10 +682,11 @@ static void bus_coefs(master_t *m)
         m->bus_k3 = 0.055f;
     } else if (m->bus_flavor == MB_PUNCH) {
         /* Club Punch: deep sub weight + boxiness scoop + forward air + sub exciter + transient smack + hot clip */
-        biq_shelf(&m->beq[0], 58.0f, 2.8f, 0);
+        biq_shelf1(&m->beq[0], 58.0f, 2.8f, 0);
         biq_peak(&m->beq[1], 320.0f, -2.0f, 1.0f);
-        biq_peak(&m->beq[2], 2800.0f, 0.0f, 1.0f);
-        biq_shelf(&m->beq[3], 8200.0f, 3.0f, 1);
+        m->beq[2] = BEQ_FLAT;
+        biq_shelf1(&m->beq[3], 8200.0f, 3.0f, 1);
+        m->bus_o1 = 0x9;
         m->bus_kmono = onepole_k(155.0f);
         m->bus_width = 1.46f;
         m->bus_ex_drv = 3.2f;
@@ -677,8 +700,9 @@ static void bus_coefs(master_t *m)
         /* Tape Warmth: Studer 78 Hz head bump + warm presence + smooth HF silk + rich tube/tape even harmonics */
         biq_peak(&m->beq[0], 78.0f, 2.8f, 0.82f);
         biq_peak(&m->beq[1], 2100.0f, 1.5f, 0.70f);
-        biq_peak(&m->beq[2], 4500.0f, -0.4f, 1.0f);
-        biq_shelf(&m->beq[3], 12500.0f, -2.0f, 1);
+        m->beq[2] = BEQ_FLAT;
+        biq_shelf1(&m->beq[3], 12500.0f, -2.0f, 1);
+        m->bus_o1 = 0x8;
         m->bus_kmono = onepole_k(115.0f);
         m->bus_width = 1.22f;
         m->bus_ex_drv = 2.6f;
@@ -695,6 +719,9 @@ static void bus_coefs(master_t *m)
             m->beqs[0][b] = m->beqs[1][b] = rest;
         m->bus_side_lp = m->bus_side_lp2 = m->bus_sub_lp = m->bus_sub_dcx = m->bus_sub_dcy = 0.0f;
         m->bus_efast = m->bus_eslow = 0.0f;
+        m->bus_xacc = m->bus_xcur = m->bus_xstep = m->bus_pacc = m->bus_tstep = 0.0f;
+        m->bus_tg = 1.0f;
+        m->bus_q = 0;
         m->bus_dcx[0] = m->bus_dcx[1] = m->bus_dcy[0] = m->bus_dcy[1] = 0.0f;
         m->comp_sc_x[0] = m->comp_sc_x[1] = m->comp_sc_y[0] = m->comp_sc_y[1] = 0.0f;
     }
@@ -946,6 +973,40 @@ static inline void biq_block(const biq_t *q, biqs_t *st, float *x, uint32_t n)
     st->y1 = y1;
     st->y2 = y2;
 }
+/* one biquad over a block, transposed direct form II (its states z1, z2 in x1, x2): the Master Bus's tone bands */
+static inline void tdf2_block(const biq_t *q, biqs_t *st, float *x, uint32_t n)
+{
+    const float b0 = q->b0, b1 = q->b1, b2 = q->b2, a1 = q->a1, a2 = q->a2;
+    float z1 = st->x1, z2 = st->x2;
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        const float in = x[i], y = b0 * in + z1;
+        z1 = fm_flush(b1 * in - a1 * y + z2);
+        z2 = b2 * in - a2 * y;
+        x[i] = y;
+    }
+    st->x1 = z1;
+    st->x2 = z2;
+}
+/* the same for a first-order band (b0, b1, a1: a shelf): the state z1 in x1 */
+static inline void tdf1_block(const biq_t *q, biqs_t *st, float *x, uint32_t n)
+{
+    const float b0 = q->b0, b1 = q->b1, a1 = q->a1;
+    float z1 = st->x1;
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        const float in = x[i], y = b0 * in + z1;
+        z1 = fm_flush(b1 * in - a1 * y);
+        x[i] = y;
+    }
+    st->x1 = z1;
+}
+/* a soft clip with no exp and no divide (the Master Bus's saturation and exciter): tanh's slope at 0, level (1.0) from 1.5 */
+static inline float sat3(float x)
+{
+    x = fm_clampf(x, -1.5f, 1.5f);
+    return x - x * x * x * (1.0f / 6.75f);
+}
 /* the limiter's 2x detector on one side: its newest eight samples w0 .. w7 (w7 = cur, the others the line's last seven),
  * the sample before the middle (w3) and the point halfway between it and w4 (Kaiser-windowed sinc, beta 3.5, symmetric
  * taps: the least-squares fit to a half-sample delay over 0 .. 0.9 of Nyquist, DC gain 1, absolute sum 2.1464). A peak
@@ -965,13 +1026,13 @@ static inline float mst_req(const float *la, const float *la_r, int32_t pos, flo
     const float tp = fm_maxf(mst_side(la, pos, s), mst_side(la_r, pos, sr));
     return tp > MST_CEIL ? MST_CEIL / tp : 1.0f;
 }
-/* one step of a TPT state-variable filter (states i1, i2), its band-pass output (unity at the centre) */
-static inline float ps_bp(float x, float *i1, float *i2, float a1, float a2, float a3)
+/* one step of a band-pass biquad (b1 = 0, b2 = -b0; transposed direct form II, states z1, z2), unity at its centre */
+static inline float ps_bp(float x, float *z1, float *z2, float b0, float a1, float a2)
 {
-    const float v3 = x - *i2, v1 = a1 * *i1 + a2 * v3, v2 = *i2 + a2 * *i1 + a3 * v3;
-    *i1 = 2.0f * v1 - *i1;
-    *i2 = 2.0f * v2 - *i2;
-    return PS_K * v1;
+    const float t = b0 * x, y = t + *z1;
+    *z1 = *z2 - a1 * y;
+    *z2 = -t - a2 * y;
+    return y;
 }
 /* the master filter (fx.h): a knob's cutoff in log2 Hz on its side of the centre (62..66 off) */
 #define MF_LP_TOP 14.2877123f                 /* log2 20000: the low-pass's open end (61) */
@@ -1210,13 +1271,15 @@ static inline float master_tail(master_t *m, float *mel_l, float *mel_r, float *
     int comp_go = m->comp_on, pass = filt;
     const int sc_hpf = m->bus_active != 0;
     float scx0 = m->comp_sc_x[0], scx1 = m->comp_sc_x[1], scy0 = m->comp_sc_y[0], scy1 = m->comp_sc_y[1];
+    float ce = m->ce, pa_b = m->pa[0], pa_l = m->pa[1], pa_h = m->pa[2], pa_f = m->pa[3];
     for (;;) {                                   /* (pass 2: the compressor and the level at rest, x 1.0: exact) */
         for (i = 0; i < n; i++) {
             float s = mel_l[i], sr = mel_r[i];
             lev = glide1(lev, glv);
             if (comp_go && STAGE(3)) {
-                /* the level: mean square over ~8 ms of both sides, x2 so a sine reads its peak; when a boutique
-                 * Master Bus flavor is active, run a 100 Hz sidechain HPF so deep 808 kicks don't choke the highs */
+                /* the level: mean square over ~8 ms of both sides, x2 so a sine reads its peak, summed a block at a
+                 * time and taken once each (the gain is computed there); when a boutique Master Bus flavor is active,
+                 * a 100 Hz sidechain HPF so deep 808 kicks don't choke the highs */
                 float dl = s, dr = sr;
                 if (sc_hpf) {
                     scy0 = fm_flush(0.9858f * (scy0 + s - scx0));
@@ -1226,15 +1289,16 @@ static inline float master_tail(master_t *m, float *mel_l, float *mel_r, float *
                     dl = scy0;
                     dr = scy1;
                 }
-                ms = fm_flush(a_det * ms + 0.5f * ((1.0f - a_det) * dl * dl + (1.0f - a_det) * dr * dr));
+                ce += dl * dl + dr * dr;
                 if (cr == 0) {
-                    float lv = 2.0f * ms;
+                    float lv;
+                    ms = fm_flush(a_det * ms + (1.0f - a_det) * (0.5f * (1.0f / (float)MST_CR)) * ce);
+                    ce = 0.0f;
+                    lv = 2.0f * ms;
                     want = (lv > 1e-12f && slope > 0.0f) ? gr_of(m, 3.0103f * fm_log2f(lv)) : 0.0f;
-                }
-                gr = want > gr ? a_att * gr + (1.0f - a_att) * want : a_rel * gr + (1.0f - a_rel) * want;
-                if (gr > grmax)
-                    grmax = gr;
-                if (cr == 0) {
+                    gr = want > gr ? a_att * gr + (1.0f - a_att) * want : a_rel * gr + (1.0f - a_rel) * want;
+                    if (gr > grmax)
+                        grmax = gr;
                     g_step = (makeup * fm_db2lin(-gr) - g_lin) * (1.0f / MST_CR);
                     cr = MST_CR;
                 }
@@ -1244,16 +1308,21 @@ static inline float master_tail(master_t *m, float *mel_l, float *mel_r, float *
                 sr *= g_lin;
             }
             if (po_run && STAGE(3)) {
-                const float bl = ps_bp(s, &i1l, &i2l, PS_A1, PS_A2, PS_A3), br = ps_bp(sr, &i1r, &i2r, PS_A1, PS_A2, PS_A3);
+                const float bl = ps_bp(s, &i1l, &i2l, PS_B0, PS_A1, PS_A2), br = ps_bp(sr, &i1r, &i2r, PS_B0, PS_A1, PS_A2);
                 const float mid = 0.5f * (s + sr), bm = 0.5f * (bl + br);
-                const float nl = ps_bp(mid, &lo1, &lo2, PS_LA1, PS_LA2, PS_LA3);
-                const float nh = ps_bp(mid, &hi1, &hi2, PS_HA1, PS_HA2, PS_HA3);
-                pe_b += (bm * bm - pe_b) * PS_EA;
-                pe_l += (nl * nl - pe_l) * PS_EA;
-                pe_h += (nh * nh - pe_h) * PS_EA;
-                pe_f += (0.5f * (s * s + sr * sr) - pe_f) * PS_EA;
+                const float nl = ps_bp(mid, &lo1, &lo2, PS_LB0, PS_LA1, PS_LA2);
+                const float nh = ps_bp(mid, &hi1, &hi2, PS_HB0, PS_HA1, PS_HA2);
+                pa_b += bm * bm;
+                pa_l += nl * nl;
+                pa_h += nh * nh;
+                pa_f += 0.5f * (s * s + sr * sr);
                 if (po_cr == 0) {
                     float over = 0.0f, pwant;
+                    pe_b += (pa_b * (1.0f / (float)MST_CR) - pe_b) * PS_EA;
+                    pe_l += (pa_l * (1.0f / (float)MST_CR) - pe_l) * PS_EA;
+                    pe_h += (pa_h * (1.0f / (float)MST_CR) - pe_h) * PS_EA;
+                    pe_f += (pa_f * (1.0f / (float)MST_CR) - pe_f) * PS_EA;
+                    pa_b = pa_l = pa_h = pa_f = 0.0f;
                     if (!(pe_b + pe_l + pe_h + pe_f < 1e12f))     /* (a sample far off the bus's scale squares to inf, then NaN: start again) */
                         pe_b = pe_l = pe_h = pe_f = 0.0f;
                     if (pe_f > PS_FLOOR && pe_b > PS_SHARE * pe_f)
@@ -1341,8 +1410,16 @@ static inline float master_tail(master_t *m, float *mel_l, float *mel_r, float *
                 la[la_pos] = s;
                 la_r[la_pos] = sr;
                 la_pos = (la_pos + 1) & (MST_LA - 1);
-                out_l[i] = soft_ceiling(d * g);
-                out_r[i] = soft_ceiling(dr * g);
+                {   /* (one test for both sides: the knee is for the rare sample past it, the rest pass untouched) */
+                    const float ol = d * g, orr = dr * g;
+                    if (fm_maxf(fm_fabsf(ol), fm_fabsf(orr)) > 0.89f) {
+                        out_l[i] = soft_ceiling(ol);
+                        out_r[i] = soft_ceiling(orr);
+                    } else {
+                        out_l[i] = ol;
+                        out_r[i] = orr;
+                    }
+                }
 #ifdef PLAT_HOST
                 if (!STAGE(4)) {                  /* (a tap before the limiter: the bus as it comes, unlimited) */
                     out_l[i] = d;
@@ -1367,6 +1444,11 @@ static inline float master_tail(master_t *m, float *mel_l, float *mel_r, float *
     m->comp_sc_x[1] = scx1;
     m->comp_sc_y[0] = scy0;
     m->comp_sc_y[1] = scy1;
+    m->ce = ce;
+    m->pa[0] = pa_b;
+    m->pa[1] = pa_l;
+    m->pa[2] = pa_h;
+    m->pa[3] = pa_f;
     m->ms = ms;
     m->want = want;
     m->gr = gr;
@@ -1465,61 +1547,93 @@ void master_process(master_t *m, float *perc_l, float *perc_r, float *mel_l, flo
     if (m->bus_active && STAGE(2)) {
         /* Skip Boutique Bus completely on silent idle blocks when states are already at rest */
         int bus_sig = m->bus_side_lp != 0.0f || m->bus_side_lp2 != 0.0f || m->bus_sub_dcy != 0.0f ||
-                      m->bus_dcy[0] != 0.0f || m->bus_dcy[1] != 0.0f || m->bus_efast != 0.0f || m->bus_eslow != 0.0f;
+                      m->bus_dcy[0] != 0.0f || m->bus_dcy[1] != 0.0f || m->bus_efast != 0.0f || m->bus_eslow != 0.0f ||
+                      m->bus_xcur != 0.0f || m->bus_xstep != 0.0f;
         for (i = 0; !bus_sig && i < n; i++)
             bus_sig = mel_l[i] != 0.0f || mel_r[i] != 0.0f;
         if (bus_sig) {
-            /* Boutique Master Bus stage: active tone EQ bands -> mono-sub + M/S width + sub exciter + transient smack +
-             * asymmetric transformer/tape saturation (DC-blocked, level-matched for honest A/B) */
+            /* Boutique Master Bus stage: mid/side first (the tone bands are linear and the same on both sides, so on the
+             * mid and the side they are the same sound, but the side takes the air band alone: its bass goes mono below
+             * anyway) -> tone bands -> mono-sub + M/S width + sub exciter + transient smack + asymmetric
+             * transformer/tape saturation (DC-blocked, level-matched for honest A/B) */
+            for (i = 0; i < n; i++) {
+                const float l = mel_l[i], r = mel_r[i];
+                mel_l[i] = 0.5f * (l + r);
+                mel_r[i] = 0.5f * (l - r);
+            }
             for (int b = 0; b < 4; b++) {
                 const biq_t *q = &m->beq[b];
                 if (q->b0 == 1.0f && q->b1 == 0.0f && q->b2 == 0.0f && q->a1 == 0.0f && q->a2 == 0.0f)
                     continue;
-                biq_block(q, &m->beqs[0][b], mel_l, n);
-                biq_block(q, &m->beqs[1][b], mel_r, n);
+                if (m->bus_o1 >> b & 1) {
+                    tdf1_block(q, &m->beqs[0][b], mel_l, n);
+                    if (b == 3)
+                        tdf1_block(q, &m->beqs[1][b], mel_r, n);
+                } else {
+                    tdf2_block(q, &m->beqs[0][b], mel_l, n);
+                }
             }
             const float km = m->bus_kmono, wd = m->bus_width, ed = m->bus_ex_drv, em = m->bus_ex_mix, sn = m->bus_snap;
             const float spre = m->bus_spre, spost = m->bus_spost, k2 = m->bus_k2, k3 = m->bus_k3;
-            const float ksub = 0.01625f;             /* ~115 Hz sub harmonic exciter crossover */
-            const float af = 0.0150f, as = 0.00087f; /* 1.5 ms fast / 26 ms slow transient envelopes */
+            /* the exciter and the smack read the signal once a group of 4 samples (11 kHz: their bands are far under it)
+             * and ramp from one reading to the next, a quarter of the work for the same shape; the four are the
+             * one-pole 0.01625 (~115 Hz crossover), the DC blocker 0.994 and the envelopes 0.0150 (1.5 ms) and
+             * 0.00087 (26 ms), each taken four steps at once */
+            const float ksub4 = 0.0635f, dcx4 = 0.9762f, af4 = 0.05866f, as4 = 0.003475f;
             const int do_ex = em > 0.0f, do_sn = sn > 0.0f;
             float slp = m->bus_side_lp, slp2 = m->bus_side_lp2, sublp = m->bus_sub_lp, sdx = m->bus_sub_dcx, sdy = m->bus_sub_dcy;
             float ef = m->bus_efast, es = m->bus_eslow;
+            float xacc = m->bus_xacc, xcur = m->bus_xcur, xstep = m->bus_xstep;
+            float pacc = m->bus_pacc, tg = m->bus_tg, tstep = m->bus_tstep;
+            int bq = m->bus_q;
             float dcx0 = m->bus_dcx[0], dcx1 = m->bus_dcx[1], dcy0 = m->bus_dcy[0], dcy1 = m->bus_dcy[1];
             for (i = 0; i < n; i++) {
-                float l = mel_l[i], r = mel_r[i];
+                float mid = mel_l[i], side = mel_r[i], l, r;
                 /* 1. 2-stage (12 dB/oct) Mono-Sub + Mid/Side stereo spread */
-                float mid = 0.5f * (l + r), side = 0.5f * (l - r);
                 slp = fm_flush(slp + km * (side - slp));
                 float sh1 = side - slp;
                 slp2 = fm_flush(slp2 + km * (sh1 - slp2));
                 float side_w = (sh1 - slp2) * wd;
-                /* 2. Sub-bass harmonic exciter (skipped when disabled) */
+                /* 2. Sub-bass harmonic exciter (skipped when disabled): the group's input summed here, the harmonics
+                 * computed at the group's end */
                 if (do_ex) {
-                    sublp = fm_flush(sublp + ksub * (mid - sublp));
-                    float raw_ex = fm_tanhf(sublp * ed) - sublp;
-                    sdy = fm_flush(0.994f * (sdy + raw_ex - sdx));
-                    sdx = raw_ex;
-                    mid += sdy * em;
+                    xacc += mid;
+                    xcur += xstep;
+                    mid += xcur;
                 }
                 l = mid + side_w;
                 r = mid - side_w;
-                /* 3. Fast/slow attack transient enhancer (skipped when disabled) */
+                /* 3. Fast/slow attack transient enhancer (skipped when disabled): the same, a gain ramped a sample at a time */
                 if (do_sn) {
-                    float pk = 0.5f * (fm_fabsf(l) + fm_fabsf(r));
-                    ef = fm_flush(ef + af * (pk - ef));
-                    es = fm_flush(es + as * (pk - es));
-                    if (ef > es) {
-                        float tr = fm_minf((ef - es) * 4.0f, 1.0f);
-                        float tg = 1.0f + sn * tr;
-                        l *= tg;
-                        r *= tg;
+                    pacc += fm_fabsf(l) + fm_fabsf(r);
+                    tg += tstep;
+                    l *= tg;
+                    r *= tg;
+                }
+                if (++bq == 4) {
+                    bq = 0;
+                    if (do_ex) {
+                        float raw_ex;
+                        sublp = fm_flush(sublp + ksub4 * (xacc * 0.25f - sublp));
+                        raw_ex = sat3(sublp * ed) - sublp;
+                        sdy = fm_flush(dcx4 * (sdy + raw_ex - sdx));
+                        sdx = raw_ex;
+                        xcur = fm_flush(xcur);
+                        xstep = (sdy * em - xcur) * 0.25f;
+                        xacc = 0.0f;
+                    }
+                    if (do_sn) {
+                        const float pk = pacc * 0.125f;
+                        ef = fm_flush(ef + af4 * (pk - ef));
+                        es = fm_flush(es + as4 * (pk - es));
+                        tstep = ((ef > es ? 1.0f + sn * fm_minf((ef - es) * 4.0f, 1.0f) : 1.0f) - tg) * 0.25f;
+                        pacc = 0.0f;
                     }
                 }
                 /* 4. Asymmetric analog transformer / tape saturation + DC blocker */
                 float ul = fm_clampf(l * spre, -1.6f, 1.6f), ur = fm_clampf(r * spre, -1.6f, 1.6f);
-                float yl = fm_tanhf(ul + k2 * ul * ul - k3 * ul * ul * ul);
-                float yr = fm_tanhf(ur + k2 * ur * ur - k3 * ur * ur * ur);
+                float yl = sat3(ul + k2 * ul * ul - k3 * ul * ul * ul);
+                float yr = sat3(ur + k2 * ur * ur - k3 * ur * ur * ur);
                 dcy0 = fm_flush(0.996f * (dcy0 + yl - dcx0));
                 dcx0 = yl;
                 dcy1 = fm_flush(0.996f * (dcy1 + yr - dcx1));
@@ -1534,6 +1648,13 @@ void master_process(master_t *m, float *perc_l, float *perc_r, float *mel_l, flo
             m->bus_sub_dcy = sdy;
             m->bus_efast = ef;
             m->bus_eslow = es;
+            m->bus_xacc = xacc;
+            m->bus_xcur = xcur;
+            m->bus_xstep = xstep;
+            m->bus_pacc = pacc;
+            m->bus_tg = tg;
+            m->bus_tstep = tstep;
+            m->bus_q = (uint8_t)bq;
             m->bus_dcx[0] = dcx0;
             m->bus_dcx[1] = dcx1;
             m->bus_dcy[0] = dcy0;

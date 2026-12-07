@@ -31,16 +31,18 @@ static int32_t ds_slew32(int32_t value, int32_t target)
     return value + (delta > 0 ? (delta + 31) / 32 : -((-delta + 31) / 32));
 }
 
-/* Quarter-wave Q15 sine lookup (257 entries, exact symmetry across all 1024 points). */
+/* The fixed-point oscillator uses one cached table read per sample. The
+ * table is a quarter of the 1024-point sine (257 points); ds_sin unfolds the
+ * rest with the same values (1.5 KB of flash). */
 static const int16_t ds_sine_q[257] = {
 #include "digisophie_sin.inc"
 };
 
 static int32_t ds_sin(uint32_t phase)
 {
-    uint32_t i = phase >> 22, j = i & 511u;
-    int32_t v = ds_sine_q[j <= 256u ? j : 512u - j];
-    return i >= 512u ? -v : v;
+    const uint32_t i = phase >> 22, q = i & 511u;
+    const int32_t s = ds_sine_q[q > 256u ? 512u - q : q];
+    return i & 512u ? -s : s;
 }
 
 static uint32_t ds_phase_from_radians_q15(int32_t radians)

@@ -14,8 +14,9 @@ static void lcd_sync(void) {}
 static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px) { (void)x, (void)y, (void)w, (void)h, (void)px; }
 #include "gfx.c"
 #define RES_TAG(a, b, c, d) ((uint32_t)(a) | (uint32_t)(b) << 8 | (uint32_t)(c) << 16 | (uint32_t)(d) << 24)
-static uint32_t res_rd32(const uint8_t *p) { return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
-static const uint8_t *res_section(uint32_t t, uint32_t *len) { (void)t; *len = 0; return NULL; }
+static uint8_t *face_l;                              /* face L as the resource region holds it (argv[1]) */
+static uint32_t face_l_len;
+static const uint8_t *res_data(uint32_t t, uint32_t n) { return t == RES_TAG('L', 'F', 'L', '1') && n == face_l_len ? face_l : NULL; }
 static const char *gfx_audit_where(void) { return "gfx_test"; }
 #include "gfx_soundplant.c"
 
@@ -149,9 +150,9 @@ static void text_at(int x16, int y16, const soundplant_font_t *f, const char *s)
 }
 static void test_text(void)
 {
-    static const soundplant_font_t *const FACES[2] = {&LFONT_S, &LFONT_L};
-    static const char *const NAMES[2] = {"face S", "face L"};
-    for (int f = 0; f < 2; f++) {
+    static const soundplant_font_t *const FACES[3] = {&LFONT_S, &LFONT_L, &LFONT_L20};
+    static const char *const NAMES[3] = {"face S", "face L", "face L20 (drawn from L)"};
+    for (int f = 0; f < 3; f++) {
         const soundplant_font_t *face = FACES[f];
         ink_t a0, ak;
         int ink_ok = 1, cx_ok = 1, cy_ok = 1;
@@ -466,8 +467,25 @@ static void test_palette_measures(void)
           ga_delta_e(red, grey) == ga_delta_e(grey, red) && ga_delta_e(red, RGB(240, 0, 0)) < ga_delta_e(red, RGB(120, 0, 0)));
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    FILE *fp = argc == 2 ? fopen(argv[1], "rb") : NULL;
+    if (!fp) {
+        fprintf(stderr, "usage: gfx_test FACE_L.bin (tools/gen_font.py in_region(\"L\"))\n");
+        return 2;
+    }
+    face_l = malloc(LFONT_L_LEN);
+    face_l_len = LFONT_L_LEN;
+    if (!face_l || fread(face_l, 1, LFONT_L_LEN, fp) != LFONT_L_LEN || fgetc(fp) != EOF) {
+        fprintf(stderr, "gfx_test: %s is not %u bytes\n", argv[1], (unsigned)LFONT_L_LEN);
+        return 2;
+    }
+    fclose(fp);
+    soundplant_faces_load();
+    if (!LFONT_L.p) {
+        fprintf(stderr, "gfx_test: face L not found\n");
+        return 2;
+    }
     test_rectf();
     test_pillf();
     test_add();

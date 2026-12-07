@@ -38,7 +38,8 @@ from pathlib import Path
 SRC = Path(__file__).resolve().parents[1]
 SIZE_FILES = ["app/ui.c", "app/pages.c", "app/project.c", "app/lz.c", "app/samples.c", "app/gfx_soundplant.c", "app/garden.c", "app/app.c",
               "app/plat_soundplant.c", "base/device/panel.c", "base/device/main_fm1.c", "base/device/gfx.c",
-              "base/device/storage.c", "base/bsp/chip/ota.c", "base/device/announce.c", "base/device/backup.c"]
+              "base/device/storage.c", "base/bsp/chip/ota.c", "base/device/announce.c", "base/device/backup.c",
+              "app/engine.c", "app/cuts.c"]   # (engine.c 2026-11-27: its main-loop side; the render and what the audio reaches stay)
 # (voice_chunk and voice_subblock left it 2026-11-14: a voice's set-up every 64 / 16 samples, 16 % and 7 % of its time
 # on the FM-1; at -O2 the voices -4 % (pop's both cores 47.1 -> 45.3 %), 2.35 KB of flash)
 # (seq.c's and pattern.c's per-step and per-note code joined 2026-11-14: the six demo songs on the FM-1 the same within
@@ -60,7 +61,8 @@ COLD = {
                  "master_pump_db", "master_clip_depth", "master_key", "master_group_on",
                  "master_filters_block", "mf_plan", "mf_coefs", "mf_tan"],
     "dsp/sample.c": ["smp_user_scan", "fact_init", "smp_bank_crc", "smp_name",
-                     "smp_entry", "smp_user_bytes", "smp_user_attach"],   # (the samples page's, the boot's)
+                     "smp_entry", "smp_user_bytes", "smp_user_attach", "cuts_ok",
+                     "cuts_edit"],   # (the samples page's, the boot's)
     "dsp/digisophie.c": ["ds_voice_init"],
     "dsp/d909.c": ["d909_start", "d9_biquad_set", "d9_shape_prep", "d9_env_exp", "d909_res_ok", "pot_exp", "drive_of"],
     "dsp/bench.c": [],
@@ -77,7 +79,12 @@ COLD = {
                     "synth_lock", "synth_lock_value", "synth_tempo", "synth_limit",
                     "synth_voice_cost", "synth_glfo_restart", "synth_glfo_now", "synth_order", "synth_idle",
                     "synth_slot_nb", "synth_split", "synth_kit_scratch", "synth_slots_ring",
-                    "synth_bus_reset", "synth_sounding", "synth_voices_used"],
+                    "synth_bus_reset", "synth_sounding", "synth_voices_used", "synth_slice_at", "slc_newest",
+                    # (the mod envelopes' set-up, once a block a track, and their targets' questions)
+                    "me_prepare", "me_coef", "menv_target_ok", "menv_target_par", "menv_targets", "menv_def",
+                    "menv_defaults",
+                    # (once a block: MOD VIEW's values, the shared LFO's chunks; the chord studio's intervals, once a note)
+                    "mod_publish", "glfo_prepare", "tt_iv"],
     # (the effects' coefficients, when a knob moves; the pages' pictures and texts)
     "dsp/efx.c": ["efx_char_coefs", "efx_char_picture", "efx_char_hz", "efx_knob_name", "efx_list_name", "ch_lp_hz",
                   "ch_pivot_hz", "ch_alpha", "ch_tape_hz", "ch_smp_hz", "ch_smp_rate", "efx_send_nums", "efx_nums",
@@ -97,7 +104,9 @@ COLD = {
                       "notes_cross", "step_hit",
                       "step_has_lock", "step_vel", "kit_first", "lane_pool_get", "lane_find",
                       "modpats_init", "mod_lanes", "mod_lane_find", "mod_lane_add",
-                      "mod_lane_retarget", "step_tune", "step_tune_own", "cond_ab", "euclid"],   # (the UI's edits, a recording's lanes, a step's weave; the pages', a pool's)
+                      "mod_lane_retarget", "step_tune", "step_tune_own", "cond_ab", "euclid",
+                      # (the step pages: taken, freed, copied, counted; a write, never a read)
+                      "pat_stw", "pat_page_new", "pat_free", "pat_copy", "pat_pages_free", "pages_used"],   # (the UI's edits, a recording's lanes, a step's weave; the pages', a pool's)
     "seq/seq.c": ["fire_notes", "key_in", "seq_init", "bar_end", "do_start", "emit_drum", "rec_key_off",
                   "rec_key_on", "restart", "track_reset", "seq_rec_pos", "deg_to_note", "seq_cue_pattern",
                   "arp_stop", "keys_all_off", "seq_bar_go", "scene_read", "jump_set", "arp_fire", "kit_group",
@@ -125,7 +134,15 @@ COLD = {
                   "seq_keys_live", "seq_start", "seq_stop", "seq_continue", "seq_ext_clock", "seq_cue_scene",
                   "seq_set_scene", "seq_morph_target", "seq_morph", "seq_key", "key_queue", "seq_key_midi",
                   "seq_key_all_off", "seq_midi_notes_off", "seq_brain_key", "seq_punch_key",
-                  "seq_maestro_record", "seq_rec_knob", "seq_step_rec", "seq_step_add_notes", "mod_plan"],
+                  "seq_maestro_record", "seq_rec_knob", "seq_step_rec", "seq_step_add_notes", "mod_plan",
+                  # (flash for the mod envelopes: a step's, a note's, a key's, a stop's, as the rest)
+                  "rand_pool", "step_strum", "strum_learn", "maestro_play", "brain_key_in", "rec_count_in", "do_stop",
+                  "ext_tempo", "fill_slices", "resolve_set", "tonal", "weave_at", "step_off",
+                  # (the generators' and the glitch lab's button-press work, and the Perform Desk's picture of the next
+                  # bar: the UI's calls, never the audio's)
+                  "seq_chord_gen_prog", "seq_gen_style_seed", "seq_gen_bake_pat", "seq_glitch_bake", "seq_gen_preview",
+                  "seq_gen_grow_song", "seq_gen_chord_name", "seq_gen_hist_push", "seq_gen_hist_step",
+                  "seq_gen_hist_restore"],
 }
 # the two FX slots' and the master's per-sample code, closed under calls (~18 KB; the 24 KB RAMTEXT region holds
 # .ram_text's ~3 KB and the second core's loop besides)

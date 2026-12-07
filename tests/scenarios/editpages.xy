@@ -1,5 +1,5 @@
 # EDIT's pages on each engine, in order, and the parameter on each knob: the sound first, then how it plays.
-# Flora: Engine, Osc 2 (gen 2, tune, shape, level), Mod (shaper, env>mod, env dst, drift), Mix (fine, sub, width, low cut), Play, Play 2;
+# Flora: Engine, Osc 2 (gen 2, tune, shape, level), Mod (shaper, env>mod, env dst, drift), Mix (fine, sub, width, low cut), Play, Play 2 (group, pitch env, velocity, volume);
 # MIDI: Engine, Engine 2, Play, Play 2; Kit: Engine, Key, Sends.
 wait 300
 spin ALGO 2
@@ -24,7 +24,7 @@ expect page Play
 expect knobs vmode porta bend oct
 turn SELECT 1
 expect page Play_2
-expect knobs ksub penv vel volume
+expect knobs - penv vel volume
 turn SELECT 1
 expect page Engine
 turn SELECT -1
@@ -55,14 +55,18 @@ spin K1 10
 expect par3.fine 74
 spin K2 40
 expect par3.x3 40
+# the sub's wave is past the knobs: Mix's section of the SEL list
+tap SEL
+row SUB WAV
+turn ALGO 2
+expect par3.ksub 2
+tap SEL
 turn SELECT 1
 expect page Play
 spin K4 -1
 expect par3.oct 1
 turn SELECT 1
 expect page Play_2
-spin K1 2
-expect par3.ksub 2
 spin K4 -20
 expect par3.volume 80
 turn SELECT 1
@@ -82,7 +86,7 @@ expect page Engine
 # a kit: Engine, Key (model, random, pan, volume), Sends (the key's)
 knob 3 engine kit
 turn SELECT 1
-expect page Key
+expect page Sound
 expect knobs d1.model d1.random d1.pan d1.volume
 turn SELECT 1
 expect page Sends

@@ -16,7 +16,7 @@ The build (fm1-base's `tools/build.py`, run by `./build.sh`, driven by `app/fm1.
 | `soundplant.bin` | the firmware app |
 | `loader/ota.bin` | the update loader (felucca-bsp's) |
 | `soundplant.fwsc` | the installable package (app + loader) |
-| `soundplant-res.bin` | the resource region: the 909 cymbals' samples, the wavetables and the large type faces, written after the firmware (fm1-base `device/res.c`) |
+| `soundplant-res.bin` | the resource region: the 909 cymbals' samples, the wavetables and the letter faces XS, B, M and L (`tools/gen_res.py`), written after the firmware (fm1-base `device/res.c`) |
 
 ## Prerequisites (macOS)
 
@@ -92,7 +92,7 @@ python3 base/tools/fm1_install.py app/build/soundplant.fwsc
 python3 base/tools/fm1_install.py --info     # identity of the connected FM-1
 ```
 
-After the firmware it writes `soundplant-res.bin` from beside the package (the 909 cymbals, the wavetables and the large type; a few seconds, and at once when
+After the firmware it writes `soundplant-res.bin` from beside the package (the resource region; a few seconds, and at once when
 the FM-1 has them already); `base/tools/fm1_resources.py app/build/soundplant-res.bin` writes it alone.
 
 Installing firmware is at your own risk. Hold OCT− and OCT+ for 5 seconds for the update mode. Two failed starts
@@ -107,6 +107,33 @@ restore, not an update (the loader writes below 0x97000, the app area's end: `ap
 sector above it only for an update record, which the bank never holds: `tools/sampleio.py`). Until 0.19 the bank had
 a third window, 0x93000..0x96FFF (16 KB), which the app has since; a bank made then still plays when its data fits
 the two windows.
+
+## Testing on the FM-1 from a script or an agent
+
+`tools/fm1_drive.py` plays the FM-1 as a person does, over USB, and reads back what happened, so a session can
+reproduce a problem on the hardware without anyone at it: it opens the Garden and grows a song in a style, unmutes the
+tracks (a generated song starts with them muted at the mixer, and the master bus and the voices then do not run),
+presses PLAY, reads the profiler (`tools/perf_read.py`) per scene with the master's parts, and reads the crash history.
+It reads every answer of the screen reader (the FM-1 says what it shows) and stops when a page or row is not where it
+expected, so a changed UI is reported rather than stepped through blind. It refuses rows that destroy data.
+
+```
+python3 tools/fm1_drive.py scratch grow techno unmute play measure 40 3 stop crashes load 3 confirm
+python3 tools/fm1_drive.py page Garden list row STYLE screen        # what it sees, step by step
+python3 tools/fm1_drive.py --help                                    # every command
+```
+
+Needs `mido` and `python-rtmidi` in the Python that runs it. A generated song changes the song in memory, and
+AUTOSAVE (a setting of each project, saved with it) writes a change over the open slot three seconds after the FM-1
+stops, so `grow` and `plant` refuse while a project slot is open. `scratch` first loads a built-in song, which has no
+slot; `load 3 confirm` at the end brings Project 3 back and drops the generated song. (Turning AUTOSAVE off to get
+round it saves the project at once, so it is no way out.) `--overwrite-open` is the word that a slot is a scratch one;
+back the FM-1 up (`base/tools/fm1_backup.py`) when its projects matter. The FM-1 answers the screen reader late while a
+song plays, so the tool asks again before it decides what the transport is doing. Reference readings: an idle FM-1 is
+about 8.6 % of the audio budget with the master chain on its defaults; the GROW SONG techno song reads 80 to 99 %
+whole-load depending on the song (a Flora-heavy one reached 99 % with the worst block at 158 %, on a build whose voice
+guard only capped at 8 voices; the guard now steps 8, 6, 4 and back, and Garden songs plant lighter Flora types when
+a style's own would not fit; on that build a grown techno song read 88.6 % mean, worst block 132 %, no missed block in 170 s).
 
 ## A development build with mirroring
 
@@ -134,8 +161,8 @@ Firmware Hub shows such packages as built from source.
    browser emulator, fm1-base's web installer and backup page, the words files, the firmware: `tools/make_pages.py`).
    Before the first release the site has no installer (`tools/make_pages.py --no-release`). Set once: Settings > Pages >
    Source: GitHub Actions. By hand, with Emscripten installed:
-   `gh release download vX.Y --pattern '*.fwsc' --pattern '*-res.bin' --dir app/build` (the resource region beside it:
-   the 909 cymbals, the wavetables and the large type, which the installer writes after the firmware), then
+   `gh release download vX.Y --pattern '*.fwsc' --pattern '*-res.bin' --dir app/build` (the resource region beside it,
+   which the installer writes after the firmware), then
    `tools/publish_pages.sh X.Y`, which pushes the site to a `gh-pages` branch instead (set Pages' source to that branch).
 
 To check a downloaded package yourself (GitHub CLI, signed in):

@@ -1,0 +1,46 @@
+# a SoundPlant format 37 project (tests/fixtures/make_v37_soundplant.xy: each pattern its own 64 steps, the arp's length,
+# no Chord Studio or Glitch Lab) onto pages (format 39): the notes, a chord, a lock, the last pattern of the last track
+# (page 80) where they were; a page only for the patterns with steps; the arp's length a gate; the generator kept, Chord
+# Studio and Glitch Lab at their defaults; saved again as format 39 and loaded the same
+storeload tests/fixtures/store_v37_soundplant.bin
+reboot
+wait 400
+expect tempo 97
+expect note 2 1 1 60
+expect note 2 1 64 67
+expect stepvel 2 1 64 90
+expect note 2 3 5 62
+expect lock 2 3 5 cut 30
+expect noteat 3 2 9 3 67
+expect note 8 8 16 70
+expect note 10 8 1 2
+expect note 2 2 1 0
+expect note 2 1 6 0
+expect pagesfree 75
+expect par1.ap1 32
+expect par2.ap1 114
+expect lock 2 1 5 ap1 64
+expect par3.ap1 2
+expect genmode2 1
+expect genmode3 0
+expect chord.on 0
+expect chord.bank 2
+expect chord.vlead 1
+expect glitch.mode 0
+expect glitch.target 0
+expect glitch.intensity 72
+projsave 1 v37_test
+reboot
+wait 400
+expect tempo 97
+expect note 2 1 64 67
+expect noteat 3 2 9 3 67
+expect note 10 8 1 2
+expect lock 2 3 5 cut 30
+expect pagesfree 75
+expect par1.ap1 32
+expect par2.ap1 114
+expect lock 2 1 5 ap1 64
+expect genmode2 1
+expect chord.on 0
+expect glitch.intensity 72

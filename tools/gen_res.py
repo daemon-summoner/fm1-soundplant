@@ -3,11 +3,16 @@
 """SoundPlant's resource region (fm1-base's device/res.c; fm1.toml resources): what the firmware keeps out of its image,
 written by the installer after an update and read in place. Its sections:
   N9S1  the 909 cymbals' samples (tools/gen_909res.py: dsp/d909.c reads them)
-  WTB1  the wavetable engine's nine tables (tools/gen_wavetables.py: dsp/synth.c reads them)
-  LFT1  the large type faces (tools/gen_font.py LARGE, blob: app/gfx_soundplant.c soundplant_large_load)
+  LFL1  the biggest face L, its tables and glyphs (tools/gen_font.py in_region: app/gfx_soundplant.c soundplant_face_load;
+        large type's sizes are that face shrunk as it is drawn)
+  LFM1  the knob values' face M, the same
+  LFB1  the headers' face B, the same
+  LFX1  the small face XS (labels, units, hints), the same
+  WTB1  the wavetable engine's nine tables (tools/gen_wavetables.py in_region: dsp/synth.c reads them)
   DMS1  the built-in demo songs (app/builtin_songs.h: app/project.c reads them)
   KIT1  the factory drum kits (tools/gen_kits.py: app/pages.c & app/ui.c read them)
   HLP1  the button help cards (app/pages.c & app/ui.c read them)
+  PRS1  the factory presets (tools/gen_presets.py: dsp/synth.c reads them)
 The payload (little-endian): u32 magic "LRS1", u16 count, u16 0; count entries of u32 tag, u32 offset (from the
 payload's start), u32 length; the sections, each 4-aligned. Deterministic: the same bytes every run.
 
@@ -95,6 +100,8 @@ CARDS = [
      "then press steps to write them. Hold several to edit them all."),
     ("B_EDIT", ["P_STEPS", "P_BAR"], "Lock", "Hold a step and press EDIT, ENV, FX or LFO for its knobs.",
      "Turn one to lock it. Hold SEL and turn it to clear."),
+    ("B_EDIT", ["P_SLICES"], "Slices", "Press a key or turn PRESETS to choose a slice.",
+     "Hold its key and press OCT+ to split it, OCT- to merge it back."),
     ("B_EDIT", None, "Engine", "Press PRESET for the next sound.",
      "Hold EDIT to play the keys or turn ALGORITHM for the engine."),
     ("B_ENV", None, "Envelope", "The amp's envelope, the filter, its envelope.",
@@ -120,7 +127,7 @@ CARDS = [
      "Turn SELECT to move, ALGORITHM to change it."),
     ("B_SAVE", ["P_STEPS", "P_BAR"], "Save", "Tap to save. Hold a step and press SEL to clear its locks.",
      "Hold SAVE and press white key 1 to 3 to save to that slot."),
-    ("B_SAVE", ["P_ENGINE", "P_PLAY", "P_PLAY2", "P_SUB", "P_OSC2", "P_KMOD", "P_ENV", "P_ENV2",
+    ("B_SAVE", ["P_ENGINE", "P_PLAY", "P_PLAY2", "P_SUB", "P_OSC2", "P_KMOD", "P_SLICES", "P_ENV", "P_ENV2",
                 "P_KITF", "P_FILTER", "P_CHARACTER", "P_INSERT", "P_LFO", "P_LFO2"],
      "Save", "Tap to save the project.",
      "Hold SAVE and press a white key to save the sound as a preset."),
@@ -136,6 +143,10 @@ CARDS = [
      "In step record, press to step back."),
     ("B_OCTUP", ["P_STEPS", "P_BAR"], "Bar", "Press for the next bar. Hold a step and press to nudge it later.",
      "In step record, press to step on."),
+    ("B_OCTDN", ["P_SLICES"], "Octave", "Press for the keys an octave lower.",
+     "Hold a slice's key and press to merge it back."),
+    ("B_OCTUP", ["P_SLICES"], "Octave", "Press for the keys an octave higher.",
+     "Hold a slice's key and press to split it."),
     ("B_OCTDN", None, "Octave", "Press for the keys an octave lower.", None),
     ("B_OCTUP", None, "Octave", "Press for the keys an octave higher.", None),
 ]
@@ -173,8 +184,11 @@ def cards_blob():
 def payload():
     sections = [
         ("N9S1", gen_909res.payload()),
-        ("WTB1", gen_wavetables.blob()),
-        ("LFT1", gen_font.blob()),
+        ("LFL1", gen_font.in_region("L")),
+        ("LFM1", gen_font.in_region("M")),
+        ("LFB1", gen_font.in_region("B")),
+        ("LFX1", gen_font.in_region("XS")),
+        ("WTB1", gen_wavetables.in_region()),
         ("DMS1", demos_blob()),
         ("KIT1", kits_blob()),
         ("HLP1", cards_blob()),
@@ -196,7 +210,7 @@ def main(argv):
     p = payload()
     Path(argv[1]).parent.mkdir(parents=True, exist_ok=True)
     Path(argv[1]).write_bytes(p)
-    print(f"  ok    the resource region: {len(p)} B (909 cymbals, wavetables, large type, demos, kits, cards)")
+    print(f"  ok    the resource region: {len(p)} B (909 cymbals, four faces, wavetables, demos, kits, cards, presets)")
 
 
 if __name__ == "__main__":

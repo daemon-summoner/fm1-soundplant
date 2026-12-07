@@ -145,9 +145,9 @@ void engine_set_core2(int (*run)(void (*)(uint32_t), uint32_t), int (*wait)(void
     c2_run = run;
     c2_wait = wait;
 }
-int engine_slice_now(int trk, int *slice, int32_t *pos)
+int engine_slice_at(int trk, synth_slice_t *q)
 {
-    return trk >= 0 && trk < NTRK && synth_slice_now(SY, trk, slice, pos);
+    return trk >= 0 && trk < NTRK && synth_slice_at(SY, trk, q);
 }
 int engine_slot_room(int trk, int q) { return !synth_slot_wait(SY, trk * 2 + q); }
 void engine_sound_new(int trk) { synth_sound_new(trk); }
@@ -161,22 +161,25 @@ int engine_core2_state(void)
 }
 
 /* ------------------------------------------------------- overload guard --- */
-/* past the CPU (85 % on average: a load that keeps the audio late) the synth plays eight voices instead of sixteen
- * (the quietest end early). Spikes do not trip it, a run of them neither: fm1-base drops a half only when one missed
- * anyway, and the block rendered ahead carries a run of late blocks whose lateness stays under a block (until
- * 2026-11-27 three blocks in a row over 92 % tripped it too, after fm1-base's old rule of three late renders in a row
- * dropping a half: it held a busy scene at eight voices and 70 % where sixteen played 80 %, its worst block 113 %,
- * without a dropout). It lets go a step at a time: once the average has stayed under 70 % for a second, two voices
- * more, and so on each further second (8, 10 .. 16: the load the voices bring back is measured on the way); a trip on
- * the way starts again from eight. (Before, it waited for every block under 65 %, which a song averaging 60 % with its
- * spikes never gave: one trip kept eight voices for the rest of the song.) The platform reports each block's load
- * after rendering it (same context as engine_render); the change is made at the start of the next block. */
+/* past the CPU (85 % on average: a load that keeps the audio late) the synth plays eight voices instead of sixteen.
+ * Spikes do not trip it, a run of them neither: fm1-base drops a half only when one missed anyway, and the block
+ * rendered ahead carries a run of late blocks whose lateness stays under a block (a busy scene held at eight voices
+ * and 70 % played sixteen at 80 %, its worst block 113 %, without a dropout). A load the eight do not relieve (the
+ * average over 92 % for a second) takes it on to six and, a second later, to four: the heavy Flora songs are over
+ * budget at eight sounding voices, and a cap the load ignores trims nothing. Voices sounding above a lowered cap are
+ * released at once (synth_limit). It lets go a step at a time: once the average has stayed
+ * under 70 % for a second, two voices more, and so on each further second (4, 6, 8, 10 .. 16: the load the voices
+ * bring back is measured on the way); a trip on the way starts again from eight, or from where it was if that was
+ * lower. The platform reports each block's load after rendering it (same context as engine_render); the change is
+ * made at the start of the next block. */
 #define GUARD_ON_AVG 85u
+#define GUARD_DEEP_AVG 92u
 #define GUARD_OFF 70u
 #define GUARD_STEP_FRAMES 44100u
 #define GUARD_VOICES 8
+#define GUARD_FLOOR 4
 static uint8_t guard_on, guard_applied, guard_cap = NVOICE;
-static uint32_t guard_avg_q8, guard_calm, guard_frames;
+static uint32_t guard_avg_q8, guard_calm, guard_deep, guard_frames;
 static uint32_t la_pct;                                   /* the last block's look-ahead run, % of its time */
 void engine_load(uint32_t pct)
 {
@@ -185,17 +188,27 @@ void engine_load(uint32_t pct)
     synth_load_hint(SY, pct > la_pct ? pct - la_pct : 0u);
     guard_avg_q8 = (guard_avg_q8 * 15u + pct * 256u) / 16u;
     if (guard_avg_q8 > GUARD_ON_AVG * 256u) {
-        if (!guard_on || guard_cap > GUARD_VOICES)
+        if (!guard_on || guard_cap > GUARD_VOICES) {
             eng_guard_count++;                       /* a trip (or one on the way back) */
+            guard_cap = GUARD_VOICES;
+            guard_deep = 0;
+        }
         guard_on = 1;
-        guard_cap = GUARD_VOICES;
         guard_calm = 0;
+        if (guard_avg_q8 <= GUARD_DEEP_AVG * 256u)
+            guard_deep = 0;
+        else if ((guard_deep += frames) >= GUARD_STEP_FRAMES && guard_cap > GUARD_FLOOR) {
+            guard_deep = 0;
+            guard_cap = (uint8_t)(guard_cap - 2u);
+        }
     } else if (!guard_on) {
         return;
     } else if (guard_avg_q8 >= GUARD_OFF * 256u) {
         guard_calm = 0;
+        guard_deep = 0;
     } else if ((guard_calm += frames) >= GUARD_STEP_FRAMES) {
         guard_calm = 0;
+        guard_deep = 0;
         guard_cap = (uint8_t)(guard_cap + 2u);
         if (guard_cap >= NVOICE) {
             guard_cap = NVOICE;
@@ -357,6 +370,10 @@ void engine_glide_tick(void)
 void engine_key(int trk, int note, int on, int vel)
 {
     cq_put(C_KEY, (uint32_t)trk, (uint32_t)note, (uint32_t)((on ? 0x80u : 0u) | ((uint32_t)vel & 0x7Fu)));
+}
+int engine_key_heard(int note)
+{
+    return cq_r == cq_w && seq.kq_r == seq.kq_w ? seq.heard[note & 31] : -1;
 }
 void engine_keys_off(int trk) { cq_put(C_KEYS_OFF, (uint32_t)trk, 0, 0); }
 void engine_punch(int fx, int on, int target_trk)
@@ -650,6 +667,7 @@ static void pump_drum(int trk, int sound, int vel)
         eng_master_key(PB_KICK, vel, 1);
         eng_master_key(PB_T1 + trk, vel, 1);
         synth_duck_kick(SY, vel);
+        synth_duck_trigger(SY, DUCK_KICK);             /* the tracks' pump LFOs on "kick" (#53) */
     }
 }
 /* A note starting on a track, for the garden (the UI keeps the count it last saw and takes any difference as a hit). The
@@ -835,7 +853,7 @@ static void midi_knob_cc(int trk, int param, int val)
     if (midi_cc_sent[trk][k] == (uint8_t)(val > 127 ? 127 : val))
         return;
     midi_cc_sent[trk][k] = (uint8_t)(val > 127 ? 127 : val);
-    ENG_MIDI_OUT(0x0Bu | (uint32_t)(0xB0 | trk) << 8 | (uint32_t)(epar[trk][midi_cc_par(k)] % NMIDI_CC) << 16 |
+    ENG_MIDI_OUT(0x0Bu | (uint32_t)(0xB0 | tp_midi_ch(epar[trk], trk)) << 8 | (uint32_t)(epar[trk][midi_cc_par(k)] % NMIDI_CC) << 16 |
                  (uint32_t)midi_cc_sent[trk][k] << 24);
 }
 static void midi_cc_forget(int trk)                      /* (a load, an engine change: the next move always goes out) */
@@ -847,15 +865,18 @@ static void s_midi(void *x, uint8_t st, uint8_t d1, uint8_t d2)
 {
     uint32_t cin = st >= 0xF0 ? 0x0Fu : (uint32_t)(st >> 4);
     (void)x;
-    if ((st & 0xF0) == 0x90 && d2 && (st & 15) < NTRK) {
-        eng_midi_hit[st & 15] = 255;                  /* (a MIDI track's picture: its port lights) */
-        if (epar[st & 15][TP_ENGINE] == EG_MIDI)      /* (the other engines' notes are counted where they sound) */
-            hit_mark(st & 15, d2);
+    if ((st & 0xF0) == 0x90 && d2)                   /* (a MIDI track's picture: its port lights; every track on
+                                                      * the channel) */
+        for (int t = 0; t < NTRK; t++)
+            if (tp_midi_ch(epar[t], t) == (st & 15)) {
+                eng_midi_hit[t] = 255;
+                if (epar[t][TP_ENGINE] == EG_MIDI) {  /* (the other engines' notes are counted where they sound) */
+                    hit_mark(t, d2);
 #ifdef PLAT_WEB
-        if (epar[st & 15][TP_ENGINE] == EG_MIDI)      /* (the other engines' notes are counted where they sound) */
-            web_hit(st & 15, d1, d2);
+                    web_hit(t, d1, d2);
 #endif
-    }
+                }
+            }
     ENG_MIDI_OUT(cin | ((uint32_t)st << 8) | ((uint32_t)d1 << 16) | ((uint32_t)d2 << 24));
 }
 static void s_step(void *x, int trk, int step)
@@ -1055,14 +1076,16 @@ static void perf_tick(uint32_t n)
     vib = fm_sin_turns(vib_ph);
     for (t = 0; t < NTRK; t++) {
         perf_t *p = synth_perf(SY, t);
-        int drum = eng_drum[t], slice = eg_is_slice(epar[t]), perc = drum || slice;
+        int drum = eng_drum[t], slice = eg_is_slice(epar[t]), perc = drum || seq_is_perc(&seq, t);
         uint32_t m = perc ? punch_d : punch_m;
         int mute = (int)((m >> PX_MUTE) & 1u), pan_on = (int)((m >> PX_PAN) & 1u);
         int filt = (int)((m >> PX_WARBLE) & 1u), tail = (int)((m >> PX_RING) & 1u), pan;
-        int up = slice && (seq_punch_mask(&seq, t) >> PX_OCTAVE & 1u);   /* a slice track's octave: up, as the
-                                                                         * drums (its note picks the slice) */
+        int oct = !drum && (perc || slice) && (seq_punch_mask(&seq, t) >> PX_OCTAVE & 1u);   /* the octave by its
+                                                                 * pitch: a drums group track up, as the drums; a slice
+                                                                 * track in the melodic group down (its note picks the
+                                                                 * slice: never moved) */
         int bloom = seq.P ? seq.P->gen.bloom : 0;
-        p->pitch_c = (int16_t)(bend_c[t] + (up ? 1200 : 0) +
+        p->pitch_c = (int16_t)(bend_c[t] + (oct ? (perc ? 1200 : -1200) : 0) +
                                (filt ? (int)(vib * (perc ? PUNCH_VIB_DRUM : PUNCH_VIB_MEL)) : 0));
         p->cut = (int8_t)(bloom && !drum ? (bloom * 48) >> 7 : 0);
         p->hp = (uint8_t)(drum && filt ? PUNCH_HP : 0);
@@ -1084,16 +1107,20 @@ static void perf_tick(uint32_t n)
 }
 
 /* ---------------------------------------------------------------- MIDI in --- */
-volatile uint8_t eng_midi_trk;                      /* channels 12-16's track (the main loop's inst_trk(), set once a
+volatile uint8_t eng_midi_trk;                      /* the unset channels' track (the main loop's inst_trk(), set once a
                                                     * frame before cc_in_drain): the keys' instrument, not trk_sel */
-static int midi_track(int ch)                      /* the track a channel plays: 1-8 theirs, 12-16 the one playing
-                                                    * (T1 until the first UI frame); FX and the master none (-1) */
+int engine_ch_tracks(int ch)                        /* the tracks a channel plays (bit t): those set to it; else none
+                                                    * on FX I's, FX II's and the master's (9, 10, 11); else the one
+                                                    * playing (T1 until the first UI frame). The interrupt's and the
+                                                    * main loop's (midicc.c) */
 {
-    if (ch < NTRK)
-        return ch;
-    if (ch <= CH_MASTER)
-        return -1;
-    return eng_midi_trk % NTRK;
+    int m = 0;
+    for (int t = 0; t < NTRK; t++)
+        if (tp_midi_ch(epar[t], t) == ch)
+            m |= 1 << t;
+    if (m || (ch >= CH_FX1 && ch <= CH_MASTER))
+        return m;
+    return 1 << (eng_midi_trk % NTRK);
 }
 static void midi_in(uint32_t pkt)
 {
@@ -1111,22 +1138,26 @@ static void midi_in(uint32_t pkt)
     if (ty == 0x90 && d2 == 0)
         ty = 0x80;
     if (ty == 0x90 || ty == 0x80) {
-        int t = midi_track(ch);
-        if (ch == CH_MASTER) {                      /* the master's channel: notes pick scenes (midicc.c) */
+        int m = engine_ch_tracks(ch);
+        if (!m && ch == CH_MASTER) {                /* the master's channel: notes pick scenes (midicc.c) */
             if (ty == 0x90)
                 ccq_put(pkt);
-        } else if (t >= 0) {                        /* played and recorded, not sent back out (seq_key_midi) */
-            seq_key_midi(&seq, t, d1, ty == 0x90, d2);
-            if (t == eng_midi_trk)                  /* the track on the screen: the main loop's key too (midicc.c key_midi:
-                                                     * step record, chord mode, the notes a step writes) */
+        } else {                                    /* played and recorded on every track on the channel, not sent
+                                                     * back out (seq_key_midi) */
+            for (int t = 0; t < NTRK; t++)
+                if (m >> t & 1)
+                    seq_key_midi(&seq, t, d1, ty == 0x90, d2);
+            if (m >> eng_midi_trk & 1)              /* the track on the screen: the main loop's key too (midicc.c
+                                                     * key_midi: step record, chord mode, the notes a step writes) */
                 ccq_put(pkt);
         }
     } else if (ty == 0xB0 || ty == 0xC0) {          /* CCs and Program Change: the main loop's (midicc.c) */
         ccq_put(pkt);
-    } else if (ty == 0xE0) {                        /* pitch bend: +-2 semitones onto the track's bend */
-        int t = midi_track(ch);
-        if (t >= 0)
-            bend_c[t] = (int16_t)((((int)d2 << 7 | d1) - 8192) * 200 / 8192);
+    } else if (ty == 0xE0) {                        /* pitch bend: +-2 semitones onto the tracks' bend */
+        int m = engine_ch_tracks(ch);
+        for (int t = 0; t < NTRK; t++)
+            if (m >> t & 1)
+                bend_c[t] = (int16_t)((((int)d2 << 7 | d1) - 8192) * 200 / 8192);
     }
 }
 
@@ -1142,7 +1173,7 @@ static void drain(void)
         case C_PARAM: apply_param((int)a, (int)(b | (v >> 8 & 1u) << 8), (int)(v & 0xFFu)); break;
         case C_ALL: apply_all((int)a); break;
         case C_KEY: seq_key(&seq, (int)a, (int)b, (int)((v >> 7) & 1u), (int)(v & 0x7Fu)); break;
-        case C_KEYS_OFF: seq_key_all_off(&seq, (int)a); break;
+        case C_KEYS_OFF: seq_keys_let_go(&seq, (int)a); break;   /* (the keys let go: a held arp plays on) */
         case C_PUNCH: seq_punch_key(&seq, (int)a, (int)b, v == 0xFFu ? -1 : (int)v); break;
         case C_BRAIN_KEY: seq_brain_key(&seq, (int)a, (int)b); break;
         case C_CHORD:
@@ -1362,7 +1393,7 @@ static void fx_done(void)
 /* the sends' memory from the one pool, each block before their job (their effects as set: drain's). Whoever holds
  * memory keeps it (a track's slot, the master's, a send: none takes another's). FX I first, then FX II, each where it
  * is while its effect needs as much, else the first free run beside the others (send_fit); a send left without
- * memory is silent ("not playing: memory full"). Then the master's slot (fx.h master_need: its effect, tape's wow a
+ * memory is silent ("memory full, so it's silent"). Then the master's slot (fx.h master_need: its effect, tape's wow a
  * block) the same (none: it passes dry); the tracks' slots after both (synth.c ins_alloc). A project loaded
  * (engine_pool_fresh): every slot gives its memory back and takes it again in that order, a few blocks (the old
  * effects' last block fading out), so what fitted when it was saved fits again. Memory newly given is cleared a slice a
@@ -1577,6 +1608,9 @@ static void metro_tick(uint32_t n)
 /* the drum tracks (the first core's: render_sub), each kit's pair into perc and its sends into d1, d2 (s1, s2: the
  * voices come after; this stretch's master output while the melodic filter runs, the voices' sends filtered apart);
  * the drums' filter on them all (master_group_filter: the pair and the sends, as one); the metronome after it */
+static int8_t dg_ord[NVOICE];                      /* the drums group's synth voices this stretch (render_sub), on the
+                                                    * first core before the drums' filter: a slice track's break */
+static int dg_n;
 static void render_drums(uint32_t n, float *d1, float *d2)
 {
     int t;
@@ -1618,6 +1652,8 @@ static void render_drums(uint32_t n, float *d1, float *d2)
         meter(t, tl, tr, g * gl, g * gr, n);
         eng_prof_drum[t] += plat_cycles() - pt1;
     }
+    for (int k = 0; k < dg_n; k++)                        /* the drums group's synth tracks, into the drums' sum */
+        synth_render_on(SY, 0, dg_ord[k], dg_ord[k] + 1, perc_l, perc_r, d1, d2, n);
     if (master_group_on(MST, MF_DRUMS)) {
         PROF_T(pg);
         DSP_FAR(master_group_filter)(MST, MF_DRUMS, perc_l, perc_r, d1, d2, n);
@@ -1674,6 +1710,76 @@ static void mst_finish(void)
     for (; mst_modm; mst_modm &= mst_modm - 1u)           /* and the MOD track's values */
         master_set(MST, __builtin_ctz(mst_modm), mst_modv[__builtin_ctz(mst_modm)]);
 }
+/* the riser (a song slot's RISE and TAIL, seq.c riser_plan): noise through a band-pass, rising evenly in dB (-40 to 0)
+ * and in pitch (250 Hz to 12 kHz) to the slot's start, then its tail falling to silence with the band closing; into the
+ * melodic bus (after its filter) and, rising with it, FX II. Its place in the rise or tail runs on by the samples and
+ * is held to the sequencer's sixteenth; the band's coefficients every 16 samples. A tail only after a rise */
+#define RS_LEVEL 0.35f                                    /* its top, into the melodic bus */
+#define RS_SEND 0.5f                                      /* into FX II at its top */
+static struct { float p, ic1, ic2, gain; uint32_t rnd; uint8_t kind; } rs;
+static void riser_run(float *l, float *r, float *snd, uint32_t n)
+{
+    int kind = seq.playing ? seq.rise_kind : 0;
+    uint32_t i, j;
+    float len = (float)(seq.rise_len ? seq.rise_len : 1u), six = 44100.0f * 15.0f / seq_tempo(&seq);
+    float lo = (float)seq.rise_at / len, hi = ((float)seq.rise_at + 1.0f) / len, dp = 1.0f / (six * len);
+    float ic1 = rs.ic1, ic2 = rs.ic2, gain = rs.gain;
+    uint32_t rnd = rs.rnd ? rs.rnd : 0x2545F491u;
+    if (kind == 2 && rs.kind == 0)                        /* (a tail with no rise before it: none) */
+        kind = 0;
+    if (!kind && gain < 1e-5f) {
+        rs.kind = 0;
+        rs.gain = 0.0f;
+        rs.ic1 = rs.ic2 = 0.0f;
+        return;
+    }
+    if (kind != rs.kind)                                  /* (a rise, or its tail, from its place now) */
+        rs.p = lo;
+    rs.kind = (uint8_t)kind;
+    for (i = 0; i < n; i += 16) {
+        uint32_t m = n - i < 16u ? n - i : 16u;
+        float p = rs.p, db, hz, g, k = 0.6f, a1, a2, a3, want, step, send;
+        if (p < lo) p = lo;
+        if (p > hi) p = hi;
+        if (p > 1.0f) p = 1.0f;
+        if (kind == 1) {
+            db = -40.0f + 40.0f * p;
+            hz = 250.0f * fm_exp2f(p * 5.585f);           /* (x48: 12 kHz) */
+            send = RS_SEND * p;
+        } else {
+            db = -60.0f * p;
+            hz = 12000.0f * fm_exp2f(-p * 5.585f);
+            send = RS_SEND * (1.0f - p);
+        }
+        want = kind ? RS_LEVEL * fm_db2lin(db) : 0.0f;
+        step = (want - gain) / (float)m;
+        g = fm_tanf(3.14159265f * hz / 44100.0f);
+        a1 = 1.0f / (1.0f + g * (g + k));
+        a2 = g * a1;
+        a3 = g * a2;
+        for (j = 0; j < m; j++) {
+            float x, v1, v2, v3, y;
+            rnd = rnd * 1664525u + 1013904223u;
+            x = (float)(int32_t)rnd * (1.0f / 2147483648.0f);
+            v3 = x - ic2;
+            v1 = a1 * ic1 + a2 * v3;
+            v2 = ic2 + a2 * ic1 + a3 * v3;
+            ic1 = 2.0f * v1 - ic1;
+            ic2 = 2.0f * v2 - ic2;
+            gain += step;
+            y = k * v1 * gain;                            /* (k: the band's peak at unity) */
+            l[i + j] += y;
+            r[i + j] += y;
+            snd[i + j] += y * send;
+        }
+        rs.p = p + dp * (float)m;
+    }
+    rs.ic1 = fm_flush(ic1);
+    rs.ic2 = fm_flush(ic2);
+    rs.gain = gain;
+    rs.rnd = rnd;
+}
+
 static void render_sub(uint32_t n, uint32_t at)
 {
     uint32_t arg = n & 0xFFu, pt, ps;
@@ -1693,9 +1799,24 @@ static void render_sub(uint32_t n, uint32_t at)
 #endif
     synth_conductor(seq.brain_key, BRAIN_SCALE[seq.brain_scale % NBS], seq.brain_chord);   /* (tartan's in key and
                                                            * conductor chords) */
-    synth_prepare(SY, n);                                 /* the shared per-chunk values, before either core renders */
-    ws_n = synth_order(SY, ws_ord);
-    synth_idle(SY, ws_ord, ws_n, n);                      /* (the silent voices: moved on here, not taken) */
+    {
+        uint32_t dm = 0;                                  /* the synth tracks in the drums group (seq: a slice track's) */
+        for (t = 0; t < NTRK; t++)
+            dm |= (uint32_t)(!eng_drum[t] && seq_is_perc(&seq, t)) << t;
+        synth_drum_tracks(SY, dm);
+        synth_prepare(SY, n);                             /* the shared per-chunk values, before either core renders */
+        ws_n = synth_order(SY, ws_ord);
+        synth_idle(SY, ws_ord, ws_n, n);                  /* (the silent voices: moved on here, not taken) */
+        dg_n = 0;
+        for (i = k = 0; i < ws_n; i++) {                  /* the drums group's out of the cores' queue: the first core's */
+            const int vt = synth_voice_trk(SY, ws_ord[i]);
+            if (vt >= 0 && vt < NTRK && (dm >> vt & 1u))
+                dg_ord[dg_n++] = ws_ord[i];
+            else
+                ws_ord[k++] = ws_ord[i];
+        }
+        ws_n = k;
+    }
     ws_a = ws_b = 0;
     plat_cpu2_sync();
     c2_chained = 0;
@@ -1783,6 +1904,8 @@ static void render_sub(uint32_t n, uint32_t at)
         add_in(s2, mix_r + at, n);
         PD_LAP(PD_MELF, ps);
     }
+    if (seq.rise_kind || rs.kind || rs.gain != 0.0f)
+        riser_run(mel_l, mel_r, s2, n);                   /* the riser: after the melodic filter, into FX II */
     for (t = 0; t < NTRK; t++)                            /* the synth's meters, into the common ones */
         if (!eng_drum[t]) {
             float v = (float)synth_peak[t] * (1.0f / 16383.5f);
@@ -2149,6 +2272,7 @@ void engine_init(patterns_t *P, uint8_t (*par)[NTP])
     master_prof = &eng_pd[PD_MGROUPS];                    /* (the master's parts: the detail's) */
     master_clock = plat_cycles;
     synth_init(SY, par);
+    synth_kpar = (const uint8_t (*)[NTP])epar;            /* (a kit's slots follow its locks, MOD lanes and LFOs) */
     synth_split(SY, 2);                                   /* (a big bus track's voices on both cores: synth_bus_join below;
                                                            * the first core's pairs cleared after the drums) */
     tl = synth_kit_scratch(0);

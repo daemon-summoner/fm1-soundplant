@@ -44,10 +44,34 @@ run bank-tool "$PY" tests/host/bank_test.py
 run project-name "$PY" tests/host/name_test.py
 # the README's art against tools/make_readme_art.py, and its links and credit
 run readme "$PY" tests/host/readme_test.py
+# the controls guide poster (docs/img/controls.svg) against tools/make_controls_art.py: every control on it, the key bed against
+# plat.h, its place in the README and the manual, and a string that does not fit stopping the generator
+run controls-art "$PY" tests/host/controls_art_test.py
+# tools/fm1_drive.py (the agent's hands on a real FM-1) against a simulated screen reader: pages and rows by what the
+# screen says, a destructive row refused before any SEL, a question never answered unasked, the reader kept alive
+run drive-tool "$PY" tests/host/drive_test.py
 # The Firmware Hub manifest (fmhub.json), app/fm1.toml and firmware.json contract
 run fmhub "$PY" tests/host/fmhub_test.py
+# every loop over the lanes looked at with a track's slice points in one (pattern.h LANE_CUTS)
+run lane-loops "$PY" tests/host/lane_loops_test.py
+# a bank with slice points of its own (tests/scenarios/customslice.xy): "cut" (five uneven slices) and "plain" (none)
+run cuts-bank "$PY" -c "import sys, math; sys.path.insert(0, 'tools'); import sampleio as s
+x = [int(12000 * math.sin(i * (0.05 + 0.02 * (i // 2048)))) for i in range(16384)]
+open('build/gen/cuts_bank.bin', 'wb').write(s.user_bank([('cut', x, 53, None, 1, 22050, 0, [0, 8192, 24576, 32768, 49152]),
+    ('plain', x, 53, None, 1, 22050)]))"
+# 32 samples (every user slot), the last with three slices of its own (trackcuts.xy: a sample number past the end)
+run cuts-bank-full "$PY" -c "import sys, math; sys.path.insert(0, 'tools'); import sampleio as s
+x = [int(9000 * math.sin(i * 0.2)) for i in range(1024)]
+open('build/gen/cuts_full.bin', 'wb').write(s.user_bank([('n%d' % k, x, 53, None, 1, 22050) for k in range(31)] +
+    [('last', x, 53, None, 1, 22050, 0, [0, 20000, 40000])]))"
+# samples too short to slice (100: none; 200: two slices, but no even four; 300: START FROM 4 alone) and a long one (60 s,
+# eleven slices, a long name) (slicespage.xy, slicesedge.xy, the layout sweep)
+run cuts-bank-sizes "$PY" -c "import sys, math; sys.path.insert(0, 'tools'); import sampleio as s
+def x(n): return [int(12000 * math.sin(i * 0.11) * (1 + (i >> 14 & 3)) / 4) for i in range(n)]
+open('build/gen/cuts_sizes.bin', 'wb').write(s.user_bank([('n100', x(100), 53, None, 1, 22050), ('n200', x(200), 53, None, 1, 22050),
+    ('n300', x(300), 60, None, 1, 22050), ('sea sunrises', x(240000), 60, None, 4, 4000, 0, [k * 5900 + (k & 1) * 700 for k in range(11)])]))"
 # the units' own tests, written beside them (their WAVs in build/host/)
-for t in synth drumline fx seq chord_glitch gen factory slew mixmute gfx garden; do
+for t in cuts live synth drumline fx seq chord_glitch gen factory slew mixmute res gfx garden; do
     run "$t" sh "tests/host/${t}_test.sh"
 done
 # AddressSanitizer memory-safety check on core DSP & sequencer unit tests (catches buffer overflows/OOB writes)
@@ -69,8 +93,17 @@ if printf 'int main(void){return 0;}\n' | $CC -x c -fsanitize=address -o "$OUT/a
 else
     echo "  skip dsp-asan ($CC has no -fsanitize=address)"
 fi
+# a track's slice points edited while two threads render them, under sanitizers
+run cuts-stress sh tests/host/cuts_stress.sh
+grep -q 'SKIPPED' "$OUT/cuts-stress.log" && echo "  skip cuts-stress's ThreadSanitizer half (none here: no race check, see $OUT/cuts-stress.log)"
 if command -v node >/dev/null 2>&1; then           # the samples page's bank against soundplant_samples.py's
     run samples-web $NODE tests/host/samples_web.mjs "$PY"
+    # its slice editor, in a headless Chrome, silent (fm1-reader's Playwright and axe-core, beside this repo; not on GitHub)
+    if [ -d ../fm1-reader/tools/a11y/node_modules/playwright ] && [ -d ../fm1-reader/tools/a11y/node_modules/axe-core ]; then
+        run slices-page $NODE tests/host/slices_page.mjs "$PY"
+    else
+        echo "  skip slices-page (no Playwright and axe-core in ../fm1-reader/tools/a11y)"
+    fi
     run presets-web $NODE tests/host/presets_web.mjs "$PY"
     run convert-web $NODE tests/host/convert_web.mjs "$PY"
     # the backup page's sample section (app/web/backup/extras.js) against a simulated FM-1 and the command line
@@ -98,7 +131,6 @@ run host-build sh build.sh --host
 run lookahead sh tests/host/lookahead_test.sh    # (needs the simulator just built)
 # the emulator page's demo songs: factory sounds alone, audible all the way, no clipping; --check refuses a user sample
 run demos sh tests/host/demos_test.sh    # (needs the simulator just built)
-run live-mirror env PYTHON="$PY" sh tests/host/live_test.sh   # (the live mirror: the page's copy takes the FM-1's project and state)
 # a bank image larger than the bank's windows is refused by the simulator's loader (as the tool and the FM-1 refuse it)
 run bank-too-big sh -c "mkdir -p $OUT/big && head -c 221185 /dev/zero > $OUT/big.bin && \
     printf 'samples $OUT/big.bin\n' > $OUT/big.xy && ! $B/host/soundplant_host $OUT/big.xy $OUT/big > $OUT/big.out 2>&1 && \
@@ -130,7 +162,8 @@ done
 # the WAV export page's render in the browser build: the fixture's backup (export_fixture.xy) restored, its song and a
 # scene played to their ends
 if command -v emcc >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then
-    run export-wasm node tests/host/export_wasm.mjs $B/emu/app.wasm $B/scenarios/export_fixture/export.bkp
+    run export-wasm node tests/host/export_wasm.mjs $B/emu/app.wasm $B/scenarios/export_fixture/export.bkp \
+        $B/scenarios/export_len/export_len.bkp
     # the page's worker code: the song to a WAV at the host's level; a backup with build/gen/user_bank.bin as its samples
     run export-web node tests/host/export_web.mjs $B/emu/app.wasm $B/scenarios/export_fixture build/gen/user_bank.bin "$PY"
 else
@@ -143,20 +176,42 @@ run hop-cells "$PY" tests/hop_check.py "$B/scenarios/hop"
 run strip-tabs "$PY" tests/strip_check.py "$B/scenarios/strip"
 # the Master page's scope as scope.xy filmed it: it moves while a song plays, and holds when nothing sounds or under still
 run scope-plot "$PY" tests/scope_check.py "$B/scenarios/scope"
+# the slice engine's picture with a sample's own slice points (customslice.xy's screenshots): the cuts on the stored points
+run custom-slice-picture "$PY" tests/customslice_check.py "$B/scenarios/customslice"
+# the Slices page: the slice a key selects is the one heard, held keys always end; its picture, and Engine's, as the
+# stored points say
+run slices-keys "$PY" tests/slices_keys.py $B/host/soundplant_host "$B/scenarios/slices_keys"
+run slices-picture "$PY" tests/slices_picture.py $B/host/soundplant_host "$B/scenarios/slices_picture"
+# a kit's inserts follow a MOD lane, a step's lock and the shared LFO
+run kit-slots "$PY" tests/kitslots.py $B/host/soundplant_host "$B/scenarios/kitslots"
+# the samples page's kit maker (app/web/samples/kit.js): its data is this build's, and a kit it makes loads as made
+command -v node >/dev/null && run kit-web $NODE tests/host/kit_web.mjs $B/host/soundplant_host
+command -v node >/dev/null && run kit-page $NODE tests/host/kit_page.mjs "$PY"   # (its page in Chrome: skipped without Playwright)
 # every page, engine and type, through the layout audit (tools/layout_sweep.py)
 "$PY" tools/layout_sweep.py build/gen/layout_sweep.xy
 rm -rf "$B/scenarios/layout_sweep" && mkdir -p "$B/scenarios/layout_sweep"
 run layout-sweep $B/host/soundplant_host build/gen/layout_sweep.xy "$B/scenarios/layout_sweep"
-# the same in large type (Setup > SEL > LARGE TYPE: its faces from the resource region, built in here)
-"$PY" -c "import sys; s = open(sys.argv[1]).read(); open(sys.argv[2], 'w').write(s.replace('wait 300\\n', 'wait 300\\nlarge 1\\n', 1))" \
-    build/gen/layout_sweep.xy build/gen/layout_sweep_large.xy
+# the same in large type (Setup > SEL > LARGE TYPE): the script turns it on first, and checks that it is on
+in_large() {
+    "$PY" -c "import sys; s = open(sys.argv[1]).read(); assert 'wait 300\\n' in s, 'no wait 300'
+open(sys.argv[2], 'w').write(s.replace('wait 300\\n', 'wait 300\\nexpect large 0\\nlarge 1\\nexpect large 1\\n', 1))" "$1" "$2"
+}
+in_large build/gen/layout_sweep.xy build/gen/layout_sweep_large.xy
+echo 'expect large 1' >> build/gen/layout_sweep_large.xy
 rm -rf "$B/scenarios/layout_sweep_large" && mkdir -p "$B/scenarios/layout_sweep_large"
 run layout-sweep-large $B/host/soundplant_host build/gen/layout_sweep_large.xy "$B/scenarios/layout_sweep_large"
+# both again on an FM-1 whose resource region is missing (updated, not yet written): every face but S, and large type,
+# are then drawn from S (15 px), in the same layout
+for w in "" _large; do
+    n=layout_sweep${w}_nores
+    { printf 'res 0\nreboot\nexpect bigface 0\n'; cat build/gen/layout_sweep$w.xy; echo 'expect bigface 0'; } > build/gen/$n.xy
+    rm -rf "$B/scenarios/$n" && mkdir -p "$B/scenarios/$n"
+    run "$(echo "$n" | tr _ -)" $B/host/soundplant_host build/gen/$n.xy "$B/scenarios/$n"
+done
 # the weave pages with weaves set (the sweep sees them empty), in large type: ARP's Weave, the WEAVE track's own; the
 # MOD track's Lanes page with lanes; SoundPlant's own pages
 for sc in weavepage weavetrack modtrack garden glide scenemorph homeload euclid strip demos; do
-    "$PY" -c "import sys; s = open(sys.argv[1]).read(); open(sys.argv[2], 'w').write(s.replace('wait 300\\n', 'wait 300\\nlarge 1\\n', 1))" \
-        tests/scenarios/$sc.xy build/gen/${sc}_large.xy
+    in_large tests/scenarios/$sc.xy build/gen/${sc}_large.xy
     rm -rf "$B/scenarios/${sc}_large" && mkdir -p "$B/scenarios/${sc}_large"
     run $sc-large $B/host/soundplant_host build/gen/${sc}_large.xy "$B/scenarios/${sc}_large"
 done

@@ -10,6 +10,10 @@
 #define L16 ((uint32_t)(SEQ_FS * 60 / 120 / 4))
 
 static patterns_t P;
+uint32_t pat_lock(void) { return 0; }   /* (pattern.c's page lock: no interrupt here) */
+void pat_unlock(uint32_t f) { (void)f; }
+static step_t *stw(int t, int p, int i) { return pat_stw(&P, &P.pat[t][p], i); }
+static const step_t *stq(int t, int p, int i) { return pat_st(&P, &P.pat[t][p], i); }
 static uint8_t par[NALLTRK][NTP];
 static seq_t S;
 static int bad;
@@ -428,9 +432,9 @@ int main(void)
         P.glitch.target = GLT_T2; /* Track 2 (index 1) */
         static const uint8_t SEQ4[4] = {60, 64, 67, 72};
         for (int i = 0; i < 4; i++) {
-            P.pat[1][0].st[i].note[0] = SEQ4[i];
-            P.pat[1][0].st[i].vel = 100;
-            P.pat[1][0].st[i].len = 4;
+            stw(1, 0, i)->note[0] = SEQ4[i];
+            stw(1, 0, i)->vel = 100;
+            stw(1, 0, i)->len = 4;
         }
         seq_start(&S, 1);
         run(L16 * 4 - 20); /* play steps 0..3 -> fills 4-event history ring */
@@ -453,9 +457,9 @@ int main(void)
         reset();
         P.glitch.mode = GLM_LAB;
         P.glitch.target = GLT_T2;
-        P.pat[1][0].st[0].note[0] = 60; P.pat[1][0].st[0].vel = 100; P.pat[1][0].st[0].len = 4;
-        P.pat[2][0].st[0].note[0] = 48; P.pat[2][0].st[0].vel = 100; P.pat[2][0].st[0].len = 4;
-        P.pat[2][0].st[2].note[0] = 50; P.pat[2][0].st[2].vel = 100; P.pat[2][0].st[2].len = 4;
+        stw(1, 0, 0)->note[0] = 60; stw(1, 0, 0)->vel = 100; stw(1, 0, 0)->len = 4;
+        stw(2, 0, 0)->note[0] = 48; stw(2, 0, 0)->vel = 100; stw(2, 0, 0)->len = 4;
+        stw(2, 0, 2)->note[0] = 50; stw(2, 0, 2)->vel = 100; stw(2, 0, 2)->len = 4;
         seq_start(&S, 1);
         run(L16); /* capture initial note on T2 */
 
@@ -475,7 +479,7 @@ int main(void)
         seq_glitch_key(&S, GL_BUZZ64, 0);
 
         /* Dead-Stop mutes T2 */
-        P.pat[1][0].st[6].note[0] = 62; P.pat[1][0].st[6].vel = 100; P.pat[1][0].st[6].len = 4;
+        stw(1, 0, 6)->note[0] = 62; stw(1, 0, 6)->vel = 100; stw(1, 0, 6)->len = 4;
         nev = 0;
         seq_glitch_key(&S, GL_STOP, 1);
         run(L16 * 3);
@@ -493,7 +497,7 @@ int main(void)
         P.glitch.target = GLT_T2;
         P.glitch.stair_mode = 1; /* semitones */
         P.glitch.intensity = 96;
-        P.pat[1][0].st[0].note[0] = 60; P.pat[1][0].st[0].vel = 100; P.pat[1][0].st[0].len = 4;
+        stw(1, 0, 0)->note[0] = 60; stw(1, 0, 0)->vel = 100; stw(1, 0, 0)->len = 4;
         seq_start(&S, 1);
         run(L16);
 
@@ -552,12 +556,12 @@ int main(void)
         reset();
         P.glitch.mode = GLM_LAB;
         P.glitch.target = GLT_T2;
-        P.pat[1][0].st[0].note[0] = 60; P.pat[1][0].st[0].vel = 100; P.pat[1][0].st[0].len = 4;
+        stw(1, 0, 0)->note[0] = 60; stw(1, 0, 0)->vel = 100; stw(1, 0, 0)->len = 4;
         /* Program THROW (AUX_PUNCH) step 1 with stacked GL_RATCH32 (35) + GM_PITCH_UP (45) */
-        P.pat[AUX_PUNCH][0].st[1].note[0] = (uint8_t)(GLITCH_NOTE_BASE + GL_RATCH32);
-        P.pat[AUX_PUNCH][0].st[1].note[1] = (uint8_t)(GLITCH_NOTE_BASE + 12 + GM_PITCH_UP);
-        P.pat[AUX_PUNCH][0].st[1].len = 8; /* 2 sixteenths */
-        P.pat[AUX_PUNCH][0].st[1].vel = 100;
+        stw(AUX_PUNCH, 0, 1)->note[0] = (uint8_t)(GLITCH_NOTE_BASE + GL_RATCH32);
+        stw(AUX_PUNCH, 0, 1)->note[1] = (uint8_t)(GLITCH_NOTE_BASE + 12 + GM_PITCH_UP);
+        stw(AUX_PUNCH, 0, 1)->len = 8; /* 2 sixteenths */
+        stw(AUX_PUNCH, 0, 1)->vel = 100;
         seq_start(&S, 1);
         run(L16);
         nev = 0;
@@ -582,16 +586,16 @@ int main(void)
 
         /* Bake-to-Steps: Reverse + Ratchet + Pitch Up + Tape Stop */
         reset();
-        P.pat[1][0].len = 4;
-        P.pat[1][0].st[0].note[0] = 60; P.pat[1][0].st[0].vel = 100; P.pat[1][0].st[0].len = 4;
-        P.pat[1][0].st[1].note[0] = 64; P.pat[1][0].st[1].vel = 100; P.pat[1][0].st[1].len = 4;
-        P.pat[1][0].st[2].note[0] = 67; P.pat[1][0].st[2].vel = 100; P.pat[1][0].st[2].len = 4;
-        P.pat[1][0].st[3].note[0] = 72; P.pat[1][0].st[3].vel = 100; P.pat[1][0].st[3].len = 4;
+        tp_len_set(&P.pat[1][0], 4);
+        stw(1, 0, 0)->note[0] = 60; stw(1, 0, 0)->vel = 100; stw(1, 0, 0)->len = 4;
+        stw(1, 0, 1)->note[0] = 64; stw(1, 0, 1)->vel = 100; stw(1, 0, 1)->len = 4;
+        stw(1, 0, 2)->note[0] = 67; stw(1, 0, 2)->vel = 100; stw(1, 0, 2)->len = 4;
+        stw(1, 0, 3)->note[0] = 72; stw(1, 0, 3)->vel = 100; stw(1, 0, 3)->len = 4;
         seq_glitch_bake(&S, 1, 0, 0, (1u << GL_REV));
-        int rev_baked = (P.pat[1][0].st[0].note[0] == 72 && P.pat[1][0].st[1].note[0] == 67 &&
-                         P.pat[1][0].st[2].note[0] == 64 && P.pat[1][0].st[3].note[0] == 60);
+        int rev_baked = (stq(1, 0, 0)->note[0] == 72 && stq(1, 0, 1)->note[0] == 67 &&
+                         stq(1, 0, 2)->note[0] == 64 && stq(1, 0, 3)->note[0] == 60);
         seq_glitch_bake(&S, 1, 0, 0, (1u << GL_RATCH32) | (1u << (12 + GM_PITCH_UP)));
-        int comp_baked = (P.pat[1][0].st[0].comp == SC_MULTIPLY && P.pat[1][0].st[0].comp2 == SC_RAMP_UP);
+        int comp_baked = (stq(1, 0, 0)->comp == SC_MULTIPLY && stq(1, 0, 0)->comp2 == SC_RAMP_UP);
         check("glitch: seq_glitch_bake permanently bakes Reverse & SC_* components",
               rev_baked && comp_baked);
     }
@@ -612,11 +616,11 @@ int main(void)
                 if (w < 2)
                     all_ok = 0;
                 int non_empty = 0;
-                for (int i = 0; i < P.pat[2][0].len; i++) {
-                    if (P.pat[2][0].st[i].note[0]) {
+                for (int i = 0; i < tp_len(&P.pat[2][0]); i++) {
+                    if (stq(2, 0, i)->note[0]) {
                         non_empty++;
                         for (int k = 0; k < SN; k++) {
-                            int n = P.pat[2][0].st[i].note[k];
+                            int n = stq(2, 0, i)->note[k];
                             if (n && (n < 24 || n > 108))
                                 all_ok = 0;
                         }
@@ -639,22 +643,22 @@ int main(void)
         P.chord.prog_seed = 11;
         int w1 = seq_chord_gen_prog(&S, 2, 0, 0);
         uint8_t bar1_notes[SN], bar3_notes[SN];
-        memcpy(bar1_notes, P.pat[2][0].st[0].note, SN);
-        memcpy(bar3_notes, P.pat[2][0].st[32].note, SN);
-        int brain_synced = P.pat[AUX_BRAIN][0].st[0].note[0] == bar1_notes[0] && P.pat[AUX_BRAIN][0].len == 16;
+        memcpy(bar1_notes, stq(2, 0, 0)->note, SN);
+        memcpy(bar3_notes, stq(2, 0, 32)->note, SN);
+        int brain_synced = stq(AUX_BRAIN, 0, 0)->note[0] == bar1_notes[0] && tp_len(&P.pat[AUX_BRAIN][0]) == 16;
 
         /* Re-Time to CR_332: beat 1 chord unchanged, total hits jump from 4 -> 12! */
         P.chord.prog_rhythm = CR_332;
         int w2 = seq_chord_gen_prog(&S, 2, 0, 1);
-        int retime_ok = (w1 == 4 && w2 == 12 && memcmp(P.pat[2][0].st[0].note, bar1_notes, SN) == 0 &&
-                         P.pat[2][0].st[6].note[0] != 0 && P.pat[2][0].st[12].note[0] != 0);
+        int retime_ok = (w1 == 4 && w2 == 12 && memcmp(stq(2, 0, 0)->note, bar1_notes, SN) == 0 &&
+                         stq(2, 0, 6)->note[0] != 0 && stq(2, 0, 12)->note[0] != 0);
 
         /* Mutate (mode 2) on CR_1BAR: bar 1 stays anchored, bars 3-4 mutate */
         P.chord.prog_rhythm = CR_1BAR;
         seq_chord_gen_prog(&S, 2, 0, 2);
-        int mut_anchor = memcmp(P.pat[2][0].st[0].note, bar1_notes, SN) == 0;
-        int mut_changed = memcmp(P.pat[2][0].st[32].note, bar3_notes, SN) != 0 ||
-                          P.pat[2][0].st[48].note[0] != 0;
+        int mut_anchor = memcmp(stq(2, 0, 0)->note, bar1_notes, SN) == 0;
+        int mut_changed = memcmp(stq(2, 0, 32)->note, bar3_notes, SN) != 0 ||
+                          stq(2, 0, 48)->note[0] != 0;
 
         /* Negative case: drum track refused cleanly */
         int drum_refused = seq_chord_gen_prog(&S, 0, 0, 0) == 0;
@@ -665,14 +669,14 @@ int main(void)
 
     /* 9. FILL / !FILL step conditions + Manual Fill + Auto-Fill (every 4 bars) */
     {
-        /* Manual fill_live gates COND_FILL on and COND_NOFILL off */
+        /* Manual fill_live gates COND_FILL on and COND_NFILL off */
         reset();
         uint8_t n_fill[SN] = {72, 0, 0, 0}, n_main[SN] = {60, 0, 0, 0};
-        P.pat[2][0].len = 16;
-        step_set_notes(&P.pat[2][0].st[0], n_main, 1, 100);
-        P.pat[2][0].st[0].cond = COND_NOFILL;
-        step_set_notes(&P.pat[2][0].st[4], n_fill, 1, 100);
-        P.pat[2][0].st[4].cond = COND_FILL;
+        tp_len_set(&P.pat[2][0], 16);
+        step_set_notes(stw(2, 0, 0), n_main, 1, 100);
+        stw(2, 0, 0)->cond = COND_NFILL;
+        step_set_notes(stw(2, 0, 4), n_fill, 1, 100);
+        stw(2, 0, 4)->cond = COND_FILL;
         S.fill_live = 0;
         P.glitch.rsv[0] = 0; /* auto-fill off */
         seq_start(&S, 1);
@@ -692,16 +696,16 @@ int main(void)
                 if (ev[i].a == 60) m1++;
                 if (ev[i].a == 72) f1++;
             }
-        check("fill: manual FILL gates COND_FILL on and suppresses COND_NOFILL",
+        check("fill: manual FILL gates COND_FILL on and suppresses COND_NFILL",
               m0 == 1 && f0 == 0 && m1 == 0 && f1 == 1);
 
         /* Auto-Fill every 4 bars (rsv[0] = 1): bars 1..3 play main, bar 4 plays fill */
         reset();
-        P.pat[2][0].len = 16;
-        step_set_notes(&P.pat[2][0].st[0], n_main, 1, 100);
-        P.pat[2][0].st[0].cond = COND_NOFILL;
-        step_set_notes(&P.pat[2][0].st[4], n_fill, 1, 100);
-        P.pat[2][0].st[4].cond = COND_FILL;
+        tp_len_set(&P.pat[2][0], 16);
+        step_set_notes(stw(2, 0, 0), n_main, 1, 100);
+        stw(2, 0, 0)->cond = COND_NFILL;
+        step_set_notes(stw(2, 0, 4), n_fill, 1, 100);
+        stw(2, 0, 4)->cond = COND_FILL;
         S.fill_live = 0;
         P.glitch.rsv[0] = 1; /* every 4 bars */
         seq_start(&S, 1);

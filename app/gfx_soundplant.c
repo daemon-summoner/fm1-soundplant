@@ -3,19 +3,21 @@
  * is fm1-base's device/gfx.c, Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments, under MPL-2.0
  * as there (felucca-bsp#4) */
 /* SoundPlant's drawing over fm1-base's canvas (base/device/gfx.c: cv_px, cv_begin, cv_rect, cv_blit, the palette):
- * its own fonts in a compact format (each glyph its ink box only, the big faces run-length coded: tools/gen_font.py,
- * a third of fm1-base's), anti-aliased lines and dots, and on the host the layout audit (GFX_AUDIT). Included first by
+ * its own fonts in a compact format (each glyph its ink box only, Huffman-coded: tools/gen_font.py, a third of
+ * fm1-base's; large type's sizes are the biggest face shrunk as it is drawn), anti-aliased lines and dots, and on the host the layout audit (GFX_AUDIT). Included first by
  * app.c; from its end on, the app's FONT_*, cv_text, text_w, draw_text_box, cv_begin and cv_line are these (the
  * platform's own screens, compiled before the app, keep fm1-base's). */
 typedef struct {               /* proportional, see tools/gen_font.py */
     uint8_t h;
     uint8_t pad;               /* bitmap starts this many pixels left of the pen */
     uint8_t first, last;
-    uint8_t rle;               /* 1: the nibbles code runs of 0 and 15; 2: Huffman-coded alphas (gen_font.py) */
-    const uint8_t *adv;        /* advance per glyph */
-    const uint8_t (*box)[4];   /* ink box per glyph: x (from FONT_PAD left of the pen), y, w, h */
-    const uint16_t *off;       /* byte offset of each glyph's nibbles */
-    const uint8_t *data;
+    uint8_t px, base;          /* the letters' size, the baseline's row: a scaled face (no data) is drawn from another
+                                * by their sizes, on its own baseline (soundplant_src) */
+    const uint8_t *p;          /* the face's tables and glyphs, one run (tools/gen_font.py region_blob), n its glyphs (last - first + 1):
+                                * each glyph's byte offset into its glyphs, 16 bits little-endian (2n bytes: not aligned on the host);
+                                * advance per glyph (n); ink box per glyph, x (from FONT_PAD left of the pen), y, w, h (4n); then
+                                * three Huffman codes and the glyphs (soundplant_alpha). 0: a scaled face, and the region's faces
+                                * (XS, B, M, L) while the resource region's are missing (soundplant_faces_load) */
 } soundplant_font_t;
 #include "fastmath.h"
 #include "soundplant_font.h"
@@ -550,7 +552,7 @@ static uint32_t soundplant_glyph(const soundplant_font_t *f, uint32_t ch)
     return ch - f->first;
 }
 
-/* the next alpha of a Huffman-coded glyph (rle 2, gen_font.py huff_face): t the code for the alpha before (the counts of
+/* the next alpha of a glyph (gen_font.py huff_face): t the code for the alpha before (the counts of
  * each length 1..12, then the alphas in code order), d the face's data, *bit the next bit's index */
 static uint32_t soundplant_alpha(const uint8_t *t, const uint8_t *d, uint32_t *bit)
 {
@@ -568,68 +570,113 @@ static uint32_t soundplant_alpha(const uint8_t *t, const uint8_t *d, uint32_t *b
     return 0;
 }
 
+/* the region's faces, found again: before the splash and by app_ui_init (the installer may have written the region
+ * since: it stops the sound first, and starts the screen again after), and by the platform's screens that come before
+ * either (soundplant_sys_face). The wavetables are looked up at each use (dsp/synth.c wt_find) */
+static void soundplant_faces_load(void)
+{
+    LFONT_XS.p = res_data(RES_TAG('L', 'F', 'X', '1'), LFONT_XS_LEN);
+    LFONT_B.p = res_data(RES_TAG('L', 'F', 'B', '1'), LFONT_B_LEN);
+    LFONT_M.p = res_data(RES_TAG('L', 'F', 'M', '1'), LFONT_M_LEN);
+    LFONT_L.p = res_data(RES_TAG('L', 'F', 'L', '1'), LFONT_L_LEN);
+}
+/* the face whose glyphs f draws: its own, or L's (L itself and the faces scaled from it, a face of the region too
+ * while its own are missing); without L's glyphs, S's, the only face in the image, scaled to f's size: the same
+ * height, and no wider than any of them, so every screen keeps its layout (lighter, and its letters closer) */
+static const soundplant_font_t *soundplant_src(const soundplant_font_t *f) { return f->p ? f : LFONT_L.p ? &LFONT_L : &LFONT_S; }
+
+static int32_t soundplant_track;                           /* letters this much closer (a label a few pixels too wide: 1) */
+static int32_t soundplant_adv(const soundplant_font_t *f, uint32_t ch)   /* a character's advance, scaled to the face's size */
+{
+    const soundplant_font_t *sf = soundplant_src(f);
+    const uint8_t *adv = sf->p + 2u * ((uint32_t)sf->last - sf->first + 1u);
+    return (int32_t)((2u * adv[soundplant_glyph(sf, ch)] * f->px + sf->px) / (2u * sf->px));
+}
+
 /* text in colour c at a position in 1/16 pixels, each pixel's coverage blended over what is already on the canvas (an
  * anti-aliased face on a coloured box gets no dark fringe). A fractional position spreads each glyph pixel over the
  * four it overlaps (bilinear: the ink is kept, its centre moves by the fraction); at a whole pixel it is the glyph as
- * drawn. Returns the end x in 1/16 pixels (soundplant_text: whole pixels) */
-static int32_t soundplant_track;                           /* letters this much closer (a label a few pixels too wide: 1) */
-#define GL_W 48u                                     /* a glyph's width limit: its two source rows (the faces' widest is 25) */
+ * drawn. Returns the end x in 1/16 pixels (soundplant_text: whole pixels).
+ * A scaled face's pixel is the average of what lies under it in the face it is drawn from, each pixel there by the
+ * share of it that does. The shares are whole numbers: with n the size drawn and d the size it is drawn from (1 and 1
+ * when not scaled), a pixel there is n units wide, a pixel drawn d units, so the shares under a pixel drawn add up to
+ * d x d (31 x 31 at most: 15 times that fits 16 bits). The rows come in order from the decoder, so two rows of sums
+ * are all it keeps (128 bytes of stack); the rows drawn (alpha 0..15) are kept two at a time for the fraction's spread */
+#define SOUNDPLANT_GW 32                                   /* the widest glyph drawn (gen_font.py checks it) */
 static int32_t soundplant_text_f(int32_t x16, int32_t y16, const soundplant_font_t *f, const char *s, uint16_t c)
 {
-    uint32_t r = c >> 11, g = (c >> 5) & 63u, b = c & 31u, fx = (uint32_t)x16 & 15u, fy = (uint32_t)y16 & 15u;
+    const soundplant_font_t *sf = soundplant_src(f);
+    const uint32_t ng = (uint32_t)sf->last - sf->first + 1u;
+    const uint8_t *const off = sf->p, *const box = sf->p + 3u * ng, *const data = sf->p + 7u * ng;
+    const uint32_t r = c >> 11, g = (c >> 5) & 63u, b = c & 31u, fx = (uint32_t)x16 & 15u, fy = (uint32_t)y16 & 15u;
+    const int32_t sized = f->px != sf->px, n = sized ? f->px : 1, d = sized ? sf->px : 1, dd = d * d;
     int32_t x = x16 >> 4, y = y16 >> 4;
-    uint8_t rows[2][GL_W + 1];
+    uint16_t row[SOUNDPLANT_GW], sum[SOUNDPLANT_GW];
+    uint8_t ink[2][SOUNDPLANT_GW + 1];
 #ifdef GFX_AUDIT
     const char *s0 = s;
     int32_t ix0 = 1 << 20, iy0 = 1 << 20, ix1 = -(1 << 20), iy1 = -(1 << 20), clip = 0, shown = 0;
 #endif
     for (; *s; s++) {
-        uint32_t gi = soundplant_glyph(f, (uint8_t)*s), gx, gy, w, bh, nib = 0, run = 0, a = 0, nc, nr;
-        const uint8_t *gd = f->data + f->off[gi], *bx = f->box[gi];
-        int32_t x0 = x - f->pad + bx[0], y0 = y + bx[1] + cv_oy;
-        uint8_t *cur = rows[0], *prev = rows[1];
-        w = bx[2];
-        bh = bx[3];
-        nc = w + (fx ? 1u : 0u);                     /* (a shifted glyph reaches one column and one row further) */
-        nr = bh + (fy ? 1u : 0u);
-        if (w >= GL_W) {
-            x += f->adv[gi] - (s[1] ? soundplant_track : 0);
-            continue;
-        }
+        uint32_t gi = soundplant_glyph(sf, (uint8_t)*s), bit = ((uint32_t)off[2u * gi] | (uint32_t)off[2u * gi + 1u] << 8) * 8u, a = 0;
+        const uint8_t *bx = box + 4u * gi;
+        /* the ink box's left and top edges in units from the pen and the cell's top (a bias keeps them positive), and
+         * the pixel drawn each is in */
+        const int32_t ux = (bx[0] - sf->pad) * n + 64 * d, uy = (bx[1] - sf->base) * n + (f->base + 64) * d;
+        const int32_t x0 = x + ux / d - 64, w = (ux % d + bx[2] * n + d - 1) / d, nc = w + (fx ? 1 : 0);
+        int32_t py = y + uy / d - 64 + cv_oy, rows = bx[3], left = 0, need = d - uy % d, tail = 0;   /* (left: units of
+                                                      * the row decoded not yet used; need: those the row drawn still lacks) */
+        uint8_t *cur = ink[0], *prev = ink[1];
+        int skip = !bx[2] || !bx[3];                 /* (no ink) */
 #ifndef GFX_AUDIT                                    /* (the audit reads every glyph's ink) */
-        if (y0 >= cv_y1 || y0 + (int32_t)nr <= cv_y0 || x0 >= (int32_t)cv_w || x0 + (int32_t)nc <= 0) {
-            x += f->adv[gi] - (s[1] ? soundplant_track : 0);   /* wholly off the canvas, a band of the picture */
+        skip = skip || py >= cv_y1 || py + (uy % d + bx[3] * n + d - 1) / d + (fy ? 1 : 0) <= cv_y0 ||
+               x0 >= (int32_t)cv_w || x0 + nc <= 0;  /* (wholly off the canvas, a band of the picture) */
+#endif
+        if (skip) {
+            x += soundplant_adv(f, (uint8_t)*s) - (s[1] ? soundplant_track : 0);
             continue;
         }
+        memset(prev, 0, (uint32_t)w + 1u);
+        for (; rows || left || (fy && !tail); py++, need = d) {   /* (a fraction in y: one more row, the last one's spread) */
+            int32_t gx;
+            tail = !rows && !left;
+#ifndef GFX_AUDIT
+            if (py >= cv_y1)                         /* (below the strip: the rest is not drawn; the audit wants its ink) */
+                break;
 #endif
-        memset(prev, 0, w + 1u);
-        for (gy = 0; gy < nr; gy++) {
-            for (gx = 0; gx < w; gx++) {
-                if (gy >= bh) {
-                    cur[gx] = 0;
-                    continue;
-                }
-                if (f->rle == 2u) {                  /* (Huffman: the code for the alpha before; bits from the glyph's) */
-                    if (!gx && !gy)
-                        nib = (uint32_t)f->off[gi] * 8u, a = 0;
-                    a = soundplant_alpha(f->data + 28u * (a == 0 ? 0u : a == 15u ? 1u : 2u), f->data, &nib);
-                    run = 1;
-                } else if (!run) {                   /* the next nibble: a pixel, or a run of them */
-                    a = (nib & 1u) ? gd[nib >> 1] & 15u : gd[nib >> 1] >> 4;
-                    nib++;
-                    run = 1;
-                    if (f->rle && (a == 0 || a == 15u)) {
-                        run += (nib & 1u) ? gd[nib >> 1] & 15u : gd[nib >> 1] >> 4;
-                        nib++;
+            for (gx = 0; gx < w; gx++)
+                sum[gx] = 0;
+            while (need && (rows || left)) {
+                int32_t k;
+                if (!left) {                         /* the next row, its pixels shared out across the row drawn */
+                    int32_t in = d - ux % d, sx;
+                    for (gx = 0; gx < w; gx++)
+                        row[gx] = 0;
+                    for (gx = 0, sx = 0; sx < bx[2]; sx++) {   /* (the code for the alpha before) */
+                        int32_t m = n;
+                        a = soundplant_alpha(data + 28u * (a == 0 ? 0u : a == 15u ? 1u : 2u), data, &bit);
+                        while (m) {
+                            k = m < in ? m : in;
+                            row[gx] = (uint16_t)(row[gx] + a * (uint32_t)k);
+                            m -= k, in -= k;
+                            if (!in)
+                                gx++, in = d;
+                        }
                     }
+                    rows--;
+                    left = n;
                 }
-                run--;
-                cur[gx] = (uint8_t)a;
+                k = left < need ? left : need;
+                for (gx = 0; gx < w; gx++)
+                    sum[gx] = (uint16_t)(sum[gx] + row[gx] * k);
+                left -= k, need -= k;
             }
+            for (gx = 0; gx < w; gx++)
+                cur[gx] = (uint8_t)(sized ? (sum[gx] + (uint32_t)dd / 2u) / (uint32_t)dd : sum[gx]);
             cur[w] = 0;
             for (gx = 0; gx < nc; gx++) {            /* the row's pixels: each the four source pixels it overlaps */
-                int32_t px = x0 + (int32_t)gx, py = y0 + (int32_t)gy;
-                uint32_t cv = cur[gx], cl = gx ? cur[gx - 1u] : 0u, pv = prev[gx], pl = gx ? prev[gx - 1u] : 0u, A;
+                int32_t px = x0 + gx;
+                uint32_t cv = cur[gx], cl = gx ? cur[gx - 1] : 0u, pv = prev[gx], pl = gx ? prev[gx - 1] : 0u, A;
                 A = (fx | fy) ? (16u - fx) * (16u - fy) * cv + fx * (16u - fy) * cl + (16u - fx) * fy * pv + fx * fy * pl
                               : cv << 8;             /* (0 .. 15 * 256) */
 #ifdef GFX_AUDIT
@@ -655,7 +702,7 @@ static int32_t soundplant_text_f(int32_t x16, int32_t y16, const soundplant_font
                     uint32_t mr = (r * A + br * (15u * 256u - A)) / (15u * 256u),
                              mg = (g * A + bgg * (15u * 256u - A)) / (15u * 256u),
                              mb = (b * A + bb * (15u * 256u - A)) / (15u * 256u);
-                    cv_px[(uint32_t)py * cv_w + (uint32_t)px] = swap16((mr << 11) | (mg << 5) | mb);
+                    cv_px[(uint32_t)py * cv_w + (uint32_t)px] = swap16((uint16_t)((mr << 11) | (mg << 5) | mb));
                 }
             }
             {
@@ -663,7 +710,7 @@ static int32_t soundplant_text_f(int32_t x16, int32_t y16, const soundplant_font
                 cur = prev, prev = t;
             }
         }
-        x += f->adv[gi] - (s[1] ? soundplant_track : 0);
+        x += soundplant_adv(f, (uint8_t)*s) - (s[1] ? soundplant_track : 0);
     }
 #ifdef GFX_AUDIT
     if (shown)                                       /* (wholly outside: a list's hidden rows, not drawn) */
@@ -680,7 +727,7 @@ static int32_t soundplant_text_w(const soundplant_font_t *f, const char *s)
 {
     int32_t w = 0;
     for (; *s; s++)
-        w += f->adv[soundplant_glyph(f, (uint8_t)*s)] - (s[1] ? soundplant_track : 0);
+        w += soundplant_adv(f, (uint8_t)*s) - (s[1] ? soundplant_track : 0);
     return w;
 }
 
@@ -700,75 +747,41 @@ static void soundplant_text_box(uint32_t x, uint32_t y, uint32_t w, const soundp
 
 /* fm1-base's own screens in SoundPlant's faces (base/device/sys_text.c, APP_SYS_TEXT): the body, a heading, the big
  * one (the panel's screens: the heading's face, as before) */
-static const soundplant_font_t *const SYS_FACE[3] = {&LFONT_S, &LFONT_B, &LFONT_B};
-static int32_t app_sys_h(int face) { return SYS_FACE[face]->h; }
-static int32_t app_sys_w(int face, const char *s) { return soundplant_text_w(SYS_FACE[face], s); }
-static void app_sys_text(int32_t x, int32_t y, int face, const char *s, uint16_t c) { soundplant_text(x, y, SYS_FACE[face], s, c); }
-
-/* large type (Setup > SEL > LARGE TYPE): the roles' faces one size up or more, the larger ones from the resource region
- * (tools/gen_font.py LARGE: 18 px semibold for XS's labels, 20 px for S's and B's, 31 px bold for L and large-type M);
- * without the region (not yet written after an update) the faces built in (LFONT_M for L). The hints keep the small face
- * (LFONT_XS): they are hints. soundplant_type(1) switches every FONT_* below at once */
-static soundplant_font_t lt_face[5];
-static uint8_t lt_ok, lt_on;
-static uint16_t lt_rd16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
-static const soundplant_font_t *lt_xs = &LFONT_XS, *lt_s = &LFONT_S, *lt_b = &LFONT_B;
-#ifdef PLAT_HOST
-static const soundplant_font_t *lt_m0 = &LFONT_M, *lt_m = &LFONT_M, *lt_l = &LFONT_L;
-#else
-static const soundplant_font_t *lt_m0 = &LFONT_B, *lt_m = &LFONT_B, *lt_l = &LFONT_B;
-#endif
-static void soundplant_large_load(void)
+static const soundplant_font_t *soundplant_sys_face(int face)
 {
-    uint32_t n, i, cnt, take;
-    const uint8_t *p = res_section(RES_TAG('L', 'F', 'T', '1'), &n);
-    lt_ok = 0;
-    if (!p || n < 4u || (cnt = lt_rd16(p)) < 3u || n < 4u + 4u * cnt)
-        return;
-    take = cnt >= 5u ? 5u : cnt >= 4u ? 4u : 3u;
-    for (i = 0; i < take; i++) {
-        uint32_t o = res_rd32(p + 4 + 4 * i);
-        const uint8_t *f = p + o;
-        soundplant_font_t *t = &lt_face[i];
-        if (o > n - 24u || ((uintptr_t)f & 3u))
-            return;
-        t->h = f[0], t->pad = f[1], t->first = f[2], t->last = f[3], t->rle = f[4];
-        t->adv = f + res_rd32(f + 8);
-        t->box = (const uint8_t (*)[4])(f + res_rd32(f + 12));
-        t->off = (const uint16_t *)(f + res_rd32(f + 16));
-        t->data = f + res_rd32(f + 20);
-        if (t->last < t->first || o + res_rd32(f + 20) > n)
-            return;
-    }
-    if (take >= 4u)
-        lt_l = &lt_face[3];
-    if (take >= 5u)
-        lt_m0 = &lt_face[4];
-    lt_m = lt_on ? lt_l : lt_m0;
-    lt_ok = 1;
+    static const soundplant_font_t *const SYS_FACE[3] = {&LFONT_S, &LFONT_B, &LFONT_B};
+    if (SYS_FACE[face] == &LFONT_B && !LFONT_B.p)        /* (a crash or safe mode before the splash: B's glyphs, the region's, not found yet) */
+        soundplant_faces_load();
+    return SYS_FACE[face];
 }
-static int soundplant_type(int large)                      /* -> large type on (the faces there) */
+static int32_t app_sys_h(int face) { return soundplant_sys_face(face)->h; }
+static int32_t app_sys_w(int face, const char *s) { return soundplant_text_w(soundplant_sys_face(face), s); }
+static void app_sys_text(int32_t x, int32_t y, int face, const char *s, uint16_t c) { soundplant_text(x, y, soundplant_sys_face(face), s, c); }
+
+/* large type (Setup > SEL > LARGE TYPE): the roles' faces one size up or more, all drawn from the biggest face (L):
+ * shrunk to 18 px for XS's labels and to 20 px for S's and B's, the values as it is (31 px). S and B are then
+ * the same face. The hints keep the small face (LFONT_XS): they are hints. soundplant_type(1) switches
+ * every FONT_* below at once */
+static const soundplant_font_t LFONT_L18 = {19, 2, 32, 126, 18, 15, 0}, LFONT_L20 = {20, 2, 32, 126, 20, 16, 0};
+static uint8_t lt_on;
+static const soundplant_font_t *lt_xs = &LFONT_XS, *lt_s = &LFONT_S, *lt_b = &LFONT_B, *lt_m = &LFONT_M;
+static int soundplant_type(int large)                      /* -> large type on */
 {
-    if (large && !lt_ok)                             /* (written since the start: the installer after an update) */
-        soundplant_large_load();
-    lt_on = (uint8_t)(large && lt_ok);
-    lt_xs = lt_on ? &lt_face[0] : &LFONT_XS;
-    lt_s = lt_on ? &lt_face[1] : &LFONT_S;
-    lt_b = lt_on ? &lt_face[2] : &LFONT_B;
-    lt_m = lt_on ? lt_l : lt_m0;
+    lt_on = (uint8_t)(large != 0);
+    lt_xs = lt_on ? &LFONT_L18 : &LFONT_XS;
+    lt_s = lt_on ? &LFONT_L20 : &LFONT_S;
+    lt_b = lt_on ? &LFONT_L20 : &LFONT_B;
+    lt_m = lt_on ? &LFONT_L : &LFONT_M;
     return lt_on;
 }
 
 /* from here on, the app draws with these */
 #define felucca_font_t soundplant_font_t
-#ifndef PLAT_HOST
-#define LFONT_M (*lt_m0)
-#endif
 #define FONT_XS (*lt_xs)
 #define FONT_S (*lt_s)
 #define FONT_B (*lt_b)
 #define FONT_M (*lt_m)
-#define FONT_L (*lt_l)
+#define FONT_L LFONT_L
 #define FONT_HINT LFONT_XS                           /* (the hints: small in large type too) */
 #define cv_begin soundplant_begin
 #define cv_line soundplant_line

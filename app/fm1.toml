@@ -3,6 +3,7 @@ name = "soundplant"            # the build's files: soundplant.fwsc, soundplant-
 id_prefix = "FM-1_57"          # package identity: dev FM-1_5700, releases FM-1_57XXYYZZ (unique on The Firmware Hub)
 usb_manufacturer = "SoundPlant"
 usb_product = "SoundPlant FM-1"
+usb_serial = true              # a serial from the chip ID and the USB audio options: Windows sees SoundPlant as its own device, not one it remembers
 ble = true                     # Bluetooth MIDI with a computer
 ble_stack = "own"              # Optimist's own stack (fm1-base bt/), no JieLi library
 ble_pairing = true
@@ -25,7 +26,7 @@ backup_holds = "the three projects, the user presets and the samples"
 emu = ["backup"]               # the emulator's Save backup and Load backup (base/web/emu/parts/backup.js): the page's demo picker restores through it, the export page takes its file
 words = "words.tsv"
 boot_pack = true               # .ram_text and .data LZMA-packed in the image, unpacked at boot (Melodee's: ~9 KB of flash)
-pool_spare = 1984              # the SRAM's margin (fm1-base insists on 8 KB): spent on mirroring (2026-11-05), the 10-channel USB audio (11-06) and 64 B to fm1-base 7337375 (11-19)
+pool_spare = 1656              # the SRAM's margin (fm1-base insists on 8 KB): spent on mirroring (2026-11-05), the 10-channel USB audio (11-06), 64 B to fm1-base 7337375 (11-19), 320 B to the patterns' page lists (format 37) and 8 B to the undo's held pages (2026-12-04)
 ram_layout = "packed"            # one SRAM budget (the RAM code's unused 12 KB): the USB audio input's 10-channel ring
 audio_ahead = true             # each half rendered aside a block ahead (fm1-base FM1B_AUDIO_AHEAD): a render may take two halves
                                # without a dropout (a busy song with the ten USB channels and a clock in), for 5.8 ms more latency; 2 KiB of RAM
@@ -51,8 +52,9 @@ gen = ["../tools/gen_font.py {gen}/soundplant_font.h",
        "../tools/gen_samples.py {gen}/samples.h", "../tools/gen_build.py {gen}/soundplant_build.h",
        "../tools/gen_presets.py {gen}/presets.h", "../tools/gen_kits.py {gen}/kits.h",
        "../tools/gen_res.py {gen}/res.bin"]
-# the resource region (tools/gen_res.py: the 909 cymbals' samples, 71 KB, the wavetables, 36 KB, and the large type
-# faces, 16 KB), written after an update (fm1-base device/res.c: app.h APP_RES_BASE, APP_RES_SECTORS: 124 KB)
+# the resource region (tools/gen_res.py: the 909 cymbals' samples, 71 KB, the wavetables, 36 KB, and the letter faces
+# XS, B, M and L; large type is drawn from L), written after an update (fm1-base device/res.c: app.h
+# APP_RES_BASE, APP_RES_SECTORS: 124 KB)
 resources = "{gen}/res.bin"
 resources_what = "the 909 cymbals, the wavetables and the large type"   # (the installer's words: "Writing the 909 cymbals ...")
 resources_what_ja = "909 のシンバル、ウェーブテーブル、大きな文字"
@@ -64,7 +66,7 @@ credits = "Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hü
 
 # firmware.json, for firmware hubs (fm1-base docs/FIRMWARE-JSON.md)
 author = "daemon-summoner"
-description = "SoundPlant turns the M-VAVE FM-1 into an 8-track pocket groovebox powered by the unified Flora synth (53 presets, 10 drum kits), Chord Studio split keyboard and progression generator, 24-key MIDI Glitch Lab, Boutique master bus, Night Garden visualizer, and a 64-step sequencer with parameter locks, weaves, scenes, and songs. Streams 10-channel USB audio and Bluetooth audio/MIDI, and loads custom samples and wavetables."
+description = "SoundPlant turns the M-VAVE FM-1 into an 8-track pocket groovebox. One unified Flora synth engine plays every track from a shared 16-voice pool (53 presets, 11 drum kits), with Chord Studio split keyboard and progression generator, a per-track generative suite (Seed, Turing, Euclid, Contour), 24-key MIDI Glitch Lab, Boutique master bus, Night Garden visualizer, and a 256-step sequencer with parameter locks, weaves, scenes, and songs. Streams 10-channel USB audio and Bluetooth audio/MIDI, and loads custom samples and wavetables."
 tags = ["groovebox", "drum-machine", "sequencer", "synth", "chords", "sampler", "midi"]
 install = "https://daemon-summoner.github.io/fm1-soundplant/install/"
 site = "https://daemon-summoner.github.io/fm1-soundplant/"

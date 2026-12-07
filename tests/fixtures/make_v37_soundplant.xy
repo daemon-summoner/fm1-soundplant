@@ -1,0 +1,33 @@
+# a SoundPlant format 37 project, from before the pages and the arp's gate (format 39): each pattern its own 64 steps,
+# the arp's length short / medium / long (0..2), the generative suite's state but no Chord Studio or Glitch Lab (and no
+# FILL condition: SoundPlant's 38); saved by that build (52f8bec), for the migration's test
+# (tests/scenarios/migrate36.xy). Notes, a chord, a lock, the last pattern of the last track and the MOD track's, track
+# 1's arp short, track 2's long with a lock on medium at step 5, track 3 a random player with late % at 2, and track 2's
+# generator on Seed.
+# Run by a format 37 build: its soundplant_host tests/fixtures/make_v37_soundplant.xy OUT
+wait 300
+bpm 97
+turn ALGO 1
+expect trk 2
+tap ARP
+turn SELECT 2
+expect page Gen
+spin K1 1
+wait 40
+step 2 1 1 60 100
+step 2 1 64 67 90
+step 2 3 5 62 80
+chord 3 2 9 8 60 64 67
+step 8 8 16 70 70
+step 10 8 1 2 100
+lock 2 3 5 cut 30
+param 1 player 1
+param 1 ap1 0
+param 2 player 1
+param 2 ap1 2
+step 2 1 5 52 100
+lock 2 1 5 ap1 1
+param 3 player 4
+param 3 ap1 2
+projsave 1 v37_soundplant_test
+storesave tests/fixtures/store_v37_soundplant.bin

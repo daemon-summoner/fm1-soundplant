@@ -1,5 +1,5 @@
 {
-  "what": "8-track pocket groovebox with the unified Flora synth (53 presets, 10 kits), Chord Studio split keyboard and progression generator, 24-key MIDI Glitch Lab, Boutique master bus, Night Garden visualizer, Bluetooth and 10-channel USB audio, and custom samples/wavetables.",
+  "what": "8-track pocket groovebox where one Flora synth engine plays every track from a shared voice pool (53 presets, 11 drum kits), with Chord Studio, a 24-key MIDI Glitch Lab, per-track generative suite, Boutique master bus, Night Garden visualizer, Bluetooth and 10-channel USB audio, and custom samples.",
   "author": "daemon-summoner",
   "kinds": ["groove", "synth", "drums", "chords"],
   "image": "docs/img/fmhub-card.png",

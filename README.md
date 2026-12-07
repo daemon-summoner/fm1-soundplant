@@ -17,7 +17,7 @@ SoundPlant is a fork of LOOM-8 by Charles Vestal (https://github.com/charlesvest
 
 <p align="center">
   <b>Turn the $50 M-VAVE FM-1 into an OP-XY-inspired generative pocket groovebox.</b><br>
-  Eight tracks powered by the unified <b>Flora</b> synth on every track, a 4-mode live <b>Generative Suite</b>, a 9-style <b>Scene &amp; 4-Scene Song Generator</b>, an <b>8-slot History Time Machine</b>, a bioluminescent <b>Garden Perform Desk</b>, and a 64-step sequencer with locks, weave, throws, and USB / Bluetooth / TRS MIDI.
+  Eight tracks, with one unified <b>Flora</b> synth engine playing every track's voices from a shared 16-voice pool, a 4-mode live <b>Generative Suite</b>, a 9-style <b>Scene &amp; 4-Scene Song Generator</b>, an <b>8-slot History Time Machine</b>, a bioluminescent <b>Garden Perform Desk</b>, and a sequencer of up to 256 steps with locks, conditions, weave, throws, and USB / Bluetooth / TRS MIDI.
 </p>
 
 ---
@@ -46,13 +46,19 @@ SoundPlant is a fork of LOOM-8 by Charles Vestal (https://github.com/charlesvest
 
 ## What makes SoundPlant different
 
-A rapid two-column tour of the engine, generative tools, and workflow — all fitting inside a tiny dual-core handheld with ~50 KB flash to spare.
+A rapid two-column tour of the engine, generative tools, and workflow, all running on a tiny dual-core handheld.
+
+Compared with the parent firmware (credited at the top), SoundPlant changes:
+
+- **One engine for every synth track.** The parent's twelve synth engines become one, Flora, with nine synth types chosen under `EDIT → SEL → SYNTH TYPE`. Every track's voices come from a shared 16-voice pool (at most 6 a track), handed out by one allocator, and Flora's analog unison trims its detuned voices when the predicted load climbs, before any note is stolen.
+- **Generative and performance tools the parent does not have.** The per-track Gen Suite and Timbre Gen and the Chord Studio (the `ARP` button's pages), the Glitch Lab (the Throws page), the Boutique master bus (`GLO`, Master EQ and Master out), and the Garden Perform Desk with its 8-slot Time Machine (the third page of `HOME`).
+- **Fresh factory content.** 53 Flora presets and 11 factory drum kits (the default and ten new ones), and a Project page in the browser for editing a backup's tempo, steps, scenes and song.
 
 <table>
   <tr>
     <td valign="top" width="50%">
       <img src="docs/img/readme-card-flora.svg" width="390" alt="Flora unified synth"><br>
-      <b>One powerhouse synth on every melodic track.</b> Stack <b>6 Gen 1 worlds</b> (Analog/303, Wavetable, 2-OP FM, 4-voice Chord, 6-material Modal physical modeling, Sample/Slice/Grain) with <b>Gen 2</b> (analog, sub, noise, X-Mod), <b>7 filter models</b> (incl. 303 diode ladder, comb, formant), wavefolder, and <b>24 source-aware continuous LFO targets</b> — plus an 11-sound drum kit &amp; MIDI out. 169 factory presets + 64 user slots.
+      <b>One powerhouse synth on every melodic track.</b> Stack <b>6 Gen 1 worlds</b> (Analog/303, Wavetable, 2-OP FM, 4-voice Chord, 6-material Modal physical modeling, Sample/Slice/Grain) with <b>Gen 2</b> (analog, sub, noise, X-Mod, chip), <b>7 filter models</b> (incl. 303 diode ladder and formant), wavefolder, and <b>23 source-aware continuous LFO targets</b> — plus an 11-sound drum kit &amp; MIDI out. 53 factory presets + 64 user slots.
     </td>
     <td valign="top" width="50%">
       <img src="docs/img/readme-card-visuals.svg" width="390" alt="6 bespoke synth UIs"><br>
@@ -81,12 +87,12 @@ A rapid two-column tour of the engine, generative tools, and workflow — all fi
   </tr>
   <tr>
     <td valign="top" width="50%">
-      <img src="docs/img/readme-card-sequencer.svg" width="390" alt="64-step seq & locks"><br>
-      <b>OP-XY-class step discipline.</b> Up to <b>64 steps</b> per pattern across 8 patterns/track and 32 scenes, with step tricks (pulse, hold, multiply, ramps, bends, jumps, skips), per-step <b>parameter locks</b>, dedicated <b>MOD</b> automation track, and <b>Players</b> (arp, strum, hold).
+      <img src="docs/img/readme-card-sequencer.svg" width="390" alt="256-step seq & locks"><br>
+      <b>OP-XY-class step discipline.</b> Up to <b>256 steps</b> (16 bars) per pattern across 8 patterns/track and 32 scenes, with step tricks (pulse, hold, multiply, ramps, bends, jumps, skips), per-step <b>parameter locks</b>, step <b>conditions</b> (A:B cycles, FILL, LAST, NOT FILL), a dedicated <b>MOD</b> automation track with <b>mod envelopes</b>, <b>Players</b> (arp with gate and keys, strum, hold), <b>track groups</b> (drums or melodic) that steer throws and the master section, and <b>RISER</b> and <b>LOOP LEAD-IN</b> transitions between song slots.
     </td>
     <td valign="top" width="50%">
       <img src="docs/img/readme-card-weave.svg" width="390" alt="Weave & live throws"><br>
-      <b>Cross-pollinate and remix live.</b> <b>Weave</b> crosses two patterns bar by bar, step by step, or one's rhythm with the other's notes — and 24 momentary <b>Throws</b> (stutters, echoes, tape-stops, builds on drums or mel) fire and record on the fly.
+      <b>Cross-pollinate and remix live.</b> <b>Weave</b> crosses two patterns bar by bar, step by step, or one's rhythm with the other's notes — and 24 momentary <b>Throws</b> (stutters, echoes, tape-stops, builds on drums or mel) fire and record on the fly. A track's pump LFO can duck to any kit's kicks.
     </td>
   </tr>
   <tr>
@@ -96,17 +102,17 @@ A rapid two-column tour of the engine, generative tools, and workflow — all fi
     </td>
     <td valign="top" width="50%">
       <img src="docs/img/readme-card-midi.svg" width="390" alt="USB, BLE & TRS MIDI"><br>
-      <b>Hardware &amp; wireless connectivity.</b> Full MIDI over <b>USB</b>, <b>Bluetooth</b> (own BLE stack), and the <b>TRS jack</b>, multi-channel USB audio, plus built-in accessibility via <a href="https://charlesvestal.github.io/fm1-reader/">FM-1 Screen Reader</a> and Large Type mode.
+      <b>Hardware &amp; wireless connectivity.</b> Full MIDI over <b>USB</b>, <b>Bluetooth</b> (own BLE stack), and the <b>TRS jack</b>, a MIDI channel for every track, multi-channel USB audio, plus built-in accessibility via <a href="https://charlesvestal.github.io/fm1-reader/">FM-1 Screen Reader</a> and Large Type mode.
     </td>
   </tr>
   <tr>
     <td valign="top" width="50%">
       <img src="docs/img/readme-card-web.svg" width="390" alt="Browser Studio & Emu"><br>
-      <b>Complete browser studio — zero installs.</b> Play the <a href="https://daemon-summoner.github.io/fm1-soundplant/emu/">Live Emulator</a> (with Big Screen, Studio Split &amp; Hold Dock), back up/restore projects (<a href="https://daemon-summoner.github.io/fm1-soundplant/backup/">Backup</a>), edit patterns (<a href="https://daemon-summoner.github.io/fm1-soundplant/project/">Project</a>), render WAVs (<a href="https://daemon-summoner.github.io/fm1-soundplant/export/">Export</a>), and import Juno-106 or Prophet-5 banks directly into Flora (<a href="https://daemon-summoner.github.io/fm1-soundplant/presets/">Presets</a>).
+      <b>Complete browser studio — zero installs.</b> Play the <a href="https://daemon-summoner.github.io/fm1-soundplant/emu/">Live Emulator</a> (with Big Screen, Studio Split &amp; Hold Dock), back up/restore projects (<a href="https://daemon-summoner.github.io/fm1-soundplant/backup/">Backup</a>), edit patterns (<a href="https://daemon-summoner.github.io/fm1-soundplant/project/">Project</a>), render WAVs, per-track stems and MIDI files (<a href="https://daemon-summoner.github.io/fm1-soundplant/export/">Export</a>), and import Juno-106 or Prophet-5 banks directly into Flora (<a href="https://daemon-summoner.github.io/fm1-soundplant/presets/">Presets</a>).
     </td>
     <td valign="top" width="50%">
       <img src="docs/img/readme-card-samples.svg" width="390" alt="Samples & wavetables"><br>
-      <b>Load your own samples &amp; wavetables.</b> Upload up to 32 custom samples and custom Serum or Vital wavetables for Flora straight from the <a href="https://daemon-summoner.github.io/fm1-soundplant/samples/">Samples page</a> or via <code>tools/soundplant_samples.py</code>.
+      <b>Load your own samples &amp; wavetables.</b> Upload up to 32 custom samples and custom Serum or Vital wavetables for Flora, set where Flora's slice modes cut a sample, and build a kit from your own samples, straight from the <a href="https://daemon-summoner.github.io/fm1-soundplant/samples/">Samples page</a> or via <code>tools/soundplant_samples.py</code>.
     </td>
   </tr>
 </table>
@@ -166,11 +172,19 @@ Real captures from the running FM-1 firmware in SoundPlant's default cyan-to-pur
       <sub><b>Arrange</b><br>Per-track synth badges &amp; scenes</sub>
     </td>
     <td align="center" valign="top" width="25%">
-      <img src="docs/img/screen-beat-playing.png" width="195" alt="64-step sequencer playing in the flora theme"><br>
-      <sub><b>64-Step Sequencer</b><br>Steps, tricks &amp; parameter locks</sub>
+      <img src="docs/img/screen-beat-playing.png" width="195" alt="Step sequencer playing in the flora theme"><br>
+      <sub><b>Step Sequencer</b><br>Steps, tricks &amp; parameter locks</sub>
     </td>
   </tr>
 </table>
+
+## Controls
+
+Every button, knob and key of the FM-1 on one poster: what each does, what holding it does, what the keys do on each page and where each button's pages live (click it to open it full size).
+
+<p align="center">
+  <a href="docs/img/controls.svg"><img src="docs/img/controls.svg" width="840" alt="SoundPlant controls guide for the FM-1: a drawing of the device with a card on a leader line for every knob, button and key, then sections for the shift layers, the keys on each page, where each button goes, recording, saving and the lights."></a>
+</p>
 
 ## Sound &amp; physics inside
 
@@ -242,5 +256,7 @@ SoundPlant's way of working owes a great deal to teenage engineering's OP-XY; So
 <br>
 
 Every SVG on this page is generated deterministically by `tools/make_readme_art.py` (Python standard library + Pillow for the APNG clip) using physics simulations (Euler-Bernoulli cantilever plants on a plucked d'Alembert string, damped springs, DFT spectra of real WAVs in `app/samples/`, and Bessel-function FM epicycles) with outlined Barlow glyph paths, zero scripts, and zero external requests. Regenerate with `python3 tools/make_readme_art.py` and verify with `python3 tests/host/readme_test.py`.
+
+The controls poster is drawn the same way (outlined Barlow glyphs, no script, no outside request) by `tools/make_controls_art.py` from the words in its tables, and checked by `python3 tests/host/controls_art_test.py`.
 
 </details>

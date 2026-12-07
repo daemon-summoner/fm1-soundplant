@@ -162,20 +162,64 @@ shot t2_b2_edit.png
 pat 2 1 40
 wait 100
 shot t2_b2_cut.png
-# and whole again with a loop over its last two bars: the hits outside it are thinner
+# and whole again with a loop over its last two bars, the last bar viewed: the hits outside it are thinner (the keys no longer
+# set a loop since the Bar page went, so the script writes it into the pattern)
 pat 2 1 64
-turn SELECT 1
-expect page Bar
-press SEQ
-key b2 down
-wait 60
-key b3 down
-wait 60
-key b2 up
-key b3 up
-release SEQ
+patloop 2 1 33 64
 expect loop 2 33 64
-turn SELECT -1
-expect page Steps
+tap OCT+
 wait 100
 shot t2_b3_l33-64.png
+# T5: 100 steps (six bars and a quarter), hits past its end (steps 101-256) that no dot may show. The tabs are the group of
+# four bars the bar viewed is in (bars 1-4 on bar 2, bars 5-8 on bars 5 and 7, the last of them past the end), the ring on the
+# bar viewed and the bar of ink under the bar playing only when that bar is one of the four shown
+turn ALGO 3
+expect trk 5
+pat 5 1 100
+step 5 1 1 48
+step 5 1 16 48
+step 5 1 40 48
+step 5 1 55 48
+step 5 1 65 48
+step 5 1 81 48
+step 5 1 98 48
+step 5 1 100 48
+step 5 1 101 48
+step 5 1 128 48
+step 5 1 256 48
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+expect bar 5
+wait 100
+shot t5_b4.png
+tap OCT+
+tap OCT+
+expect bar 7
+wait 100
+shot t5_b6.png
+tap PLAY
+expect playing 1
+bars 6.125
+wait 30
+expect step 5 97
+shot t5_b6_p97.png
+tap PLAY
+expect playing 0
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+tap OCT-
+expect bar 2
+wait 100
+shot t5_b1.png
+tap PLAY
+expect playing 1
+bars 6.125
+wait 30
+expect step 5 97
+shot t5_b1_p97.png
+tap PLAY
+expect playing 0

@@ -684,5 +684,5 @@ a busy song can sound fuller than it does on the FM-1.
 
 ```bash
 git add app/web/export/index.html tools/make_pages.py docs/MANUAL.md tests/
-git commit -m "SoundPlant: the export page: a song or a scene from a backup, as a WAV, in the browser (an idea from gfcalvi's Bsoundplanty)"
+git commit -m "SoundPlant: the export page: a song or a scene from a backup, as a WAV, in the browser (an idea from gfcalvi's Bloomy)"
 ```

@@ -24,7 +24,7 @@ function moveStore() {
 // what each control does, on hover and for a screen reader (the Buttons list below the panel says the same)
 const TIP = { FX: "Sends and insert FX", SEL: "Page menu: style, plant, freeze, synth type, copy/paste", ENV: "Envelope and 7-mode filter",
   LFO: "Per-track source-aware LFO", EDIT: "Flora synth engine & 6 bespoke UIs", GLO: "Mix, master EQ/FX and setup", HOME: "Arrange, Song, and Garden Perform Desk (hold = shift)", SAVE: "Save",
-  ARP: "Players, Weave, and 4-mode Gen Suite", SEQ: "64-step sequencer (hold to enter chords)", PLAY: "Start / stop",
+  ARP: "Players, Weave, and 4-mode Gen Suite", SEQ: "256-step sequencer (hold to enter chords)", PLAY: "Start / stop",
   REC: "Held: live record; tap stopped: step record", "OCT-": "Octave down", "OCT+": "Octave up", SELECT: "Page",
   ALGORITHM: "Track", PRESETS: "History rewind (Garden) / Re-seed (Gen) / Next sound", MASTER: "Volume" };
 function tips() {

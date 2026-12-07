@@ -32,7 +32,7 @@ import time
 HDR = [0x7D, 0x46, 0x4C]
 CMD = 26
 STAGES = ["seq", "synth0", "synth1", "drum", "fx1", "master", "wait", "fx2", "prep", "mix", "out", "all", "subs", "note", "six", "step", "sub", "comp", "locks", "notes", "fire", "drain", "fxj"]
-ENGINES = ["knit", "rayon", "jacquard", "bellows", "cane", "voile", "sample", "slice", "kit", "midi", "acid", "tulle", "lace", "tartan", "chunk"]
+ENGINES = ["flora", "kit", "midi", "chunk"]   # (EG_NAME, then the chunk's own slot: samples.c synth_prof[][NENGINE + 1])
 TICK_HZ = 24e6
 SR = 44100.0
 TRAIL = ["load", "voices", "cap", "lite", "guard", "drops", "steals"]   # (lite: the 303s' switches, engine.c)

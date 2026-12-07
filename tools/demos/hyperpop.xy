@@ -111,7 +111,7 @@ knob 5 p1 1/16
 knob 5 p2 up
 knob 5 p3 2
 knob 5 p4 1
-knob 5 ap1 short
+knob 5 ap1 32
 knob 5 ap4 wide
 knob 5 level 97
 knob 5 send1 40

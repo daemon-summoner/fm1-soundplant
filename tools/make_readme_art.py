@@ -1268,7 +1268,7 @@ CARDS = (
     ("garden", "Garden Perform Desk"),
     ("history", "8-slot Time Machine"),
     ("grow", "9 styles & Grow Song"),
-    ("sequencer", "64-step seq & locks"),
+    ("sequencer", "256-step seq & locks"),
     ("weave", "Weave & live throws"),
     ("effects", "Send FX & master bus"),
     ("midi", "USB, BLE & TRS MIDI"),

@@ -36,7 +36,7 @@
  *                                upload would leave it (empty at boot)
  *   upload FILE                  an upload's SysEx frames (tools/soundplant_samples.py syx), each through samples.c as from
  *                                USB; a frame not answered, or answered with an error, fails the run
- *   expect WHAT VALUE            besides fm1-base's: playing, scene, mute (the tracks' bits), morph (the scene morph's percent), morphto (its target scene, from 1), songpos, used (the scenes' bits), voices, drumhits (the kit's hits),
+ *   expect WHAT VALUE            besides fm1-base's: playing, scene, mute (the tracks' bits), morph (the scene morph's percent), morphto (its target scene, from 1), songpos, chloop, used (the scenes' bits), voices, drumhits (the kit's hits),
  *                                guard, cores, dirty, ask, demo (the built-in song open, from 1; 0 none), projsame (1 if the
  *                                project's tracks, tempo and patterns are as at the last projsame, 0 the first time), storesame
  *                                (1 if the flash took no write since the last storesame, 0 the first time), mem (the last save's
@@ -57,6 +57,27 @@
  *                                step T VALUE, page NAME, comp T S VALUE (prints
  *                                both components; checks the first), note T PAT S VALUE, hits T PAT SOUND STRING (x where the
  *                                step has SOUND, a kit's, or any note for 0, . where not: a step each, from step 1)
+ *   cuts T add K, cuts T remove K, cuts T move K D, cuts T even N, cuts T clear   track T's own slice points edited, as
+ *                                its page does (ui.c cuts_change): slice K (from 1) split, joined to the one before, its
+ *                                start moved by D of 65,536; N even slices (START FROM); its own gone (USE SAMPLE'S
+ *                                POINTS). Nothing changed is no failure: expect cutedit says
+ *   expect cutedit WHY           the last cuts command: ok, same (nothing to change), first (slice 1), two, 32, short,
+ *                                sample (none, too short, not a slice track), lane (none left)
+ *   expect cuts T N, expect cut T K SAMPLE, expect cutsrc T even|sample|track   the points in effect on track T at custom
+ *                                with its knob's sample: how many slices (0: no sample), where slice K starts, whose
+ *   expect cutlane T N           how many slices track T's own points hold, whatever its sample (0: it has none)
+ *   expect slicenow T K          the slice track T plays now (0: none)
+ *   expect sel K, expect zoom N  the Slices page: the slice selected (from 1; 0: no sample), its picture's zoom (1..16)
+ *   expect pages N               the button shown's pages (SELECT's dots)
+ *   expect keysheld N            what keys let go may have left: voices held, keys and notes the players have down, MIDI
+ *                                notes on without their off, keys up that the panel still has as held (0: nothing)
+ *   rawlane TRK PAT PARAM V..    a lane in the first free place, as a damaged or a later project's may be (numbers as
+ *                                stored: TRK from 0; the values from the first, the rest 255)
+ *   lanefill N                   lanes on T8 until N are in use; lanefill 0: those gone again
+ *   cutsweep                     points on every track, then each action of the lists but PASTE SOUND, Slices' own and those that
+ *                                save, load, pair or change the FM-1's settings, on the track picked, with an undo and a
+ *                                redo of each: no track's points may change (then they are gone)
+ *   undo, redo                   as HOME + REC, HOME + PLAY; undosize N fails unless the undo's stage is N bytes
  * The demos' stems and taps (tools/demos/render.sh --stems), from the environment:
  *   SOUNDPLANT_SOLO=1,3,fx1,fx2        only these tracks (dry and their sends) and FX returns sound
  *   SOUNDPLANT_MST=raw|eq|comp         the master's output taken after that stage (raw: the groups summed, the level;
@@ -451,9 +472,9 @@ static void steps_print(int t, int p)
         printf("steps: no track %d pattern %d\n", t, p);
         return;
     }
-    printf("  track %d pattern %d: %d steps, scale %d, nlen %d\n", t, p, tp->len, tp->scale, tp->nlen);
-    for (s = 0; s < tp->len; s++) {
-        const step_t *st = &tp->st[s];
+    printf("  track %d pattern %d: %d steps, scale %d, nlen %d\n", t, p, tp_len(tp), tp->scale, tp->nlen);
+    for (s = 0; s < tp_len(tp); s++) {
+        const step_t *st = pat_st(&pats, tp, s);
         if (step_empty(st) && !st->comp && !st->comp2 && !st->cond)
             continue;
         printf("    %2d:", s + 1);
@@ -471,9 +492,9 @@ static void steps_print(int t, int p)
         if (!l->used || l->trk != t - 1 || l->pat != p - 1)
             continue;
         printf("    lane %d param %d:", k, l->param);
-        for (s = 0; s < NSTEP; s++)
+        for (s = 0; s < PAGE_STEPS; s++)
             if (l->val[s] != LOCK_NONE)
-                printf(" %d=%d", s + 1, l->val[s]);
+                printf(" %d=%d", lane_page(l) * PAGE_STEPS + s + 1, l->val[s]);
         printf("\n");
     }
 }
@@ -489,8 +510,50 @@ static const char *const MN[NMS] = {"lo", "mid", "hi", "clip", "color", "camount
                                     * group's, the mix's, their resonance) */
                                     [MS_POLISH] = "polish"};
 /* fm1-base's expect, for SoundPlant's own state with one value */
+/* what a key let go must not leave: the voices still held, the keys, notes and drums the players have down, the notes on
+ * out on a track's MIDI channel without their off, and the keys up that the panel still has as held or the tick as
+ * sounding (a line each when there is one) */
+static int keys_held(void)
+{
+    int n = 0, v[6] = {synth_held(SY)};
+    for (int t = 0; t < NTRK; t++) {
+        const player_t *pl = &seq.player[t];
+        v[1] += pl->nphys + __builtin_popcount(pl->drums_down);
+        v[2] += pl->nsounding + pl->nheld + (pl->arp_note != 0);
+        for (int i = 0; i < 4; i++) {
+            v[3] += __builtin_popcount(pl->sent[i]);
+            v[4] += __builtin_popcount(pl->phys[i]);
+        }
+    }
+    for (int k = 0; k < NKEYS; k++)
+        if (!(tk_keys >> k & 1u))
+            v[5] += ui.kmode[k] != KM_NONE || (tk_mine >> k & 1u);
+    for (int i = 0; i < 6; i++)
+        n += v[i];
+    if (n)
+        printf("  held: %d voices, %d keys, %d players' notes, %d MIDI notes on, %d key bits, %d panel keys\n", v[0], v[1],
+               v[2], v[3], v[4], v[5]);
+    return n;
+}
 int app_expect(const char *what, int *got)
 {
+    sl_t slv;
+    if (!strcmp(what, "keysheld")) {
+        *got = keys_held();
+        return 1;
+    }
+    if (!strcmp(what, "sel")) {                     /* Slices: the slice selected (from 1; 0: no sample) */
+        *got = sl_now(&slv) ? slv.k + 1 : 0;
+        return 1;
+    }
+    if (!strcmp(what, "zoom")) {
+        *got = 1 << ui.sl_zoom;
+        return 1;
+    }
+    if (!strcmp(what, "pages")) {                   /* the pages of the button shown, as SELECT's dots have them */
+        *got = group_n(page_group(ui.page));
+        return 1;
+    }
     if (!strcmp(what, "playing"))
         *got = seq.playing;
     else if (!strcmp(what, "scene"))
@@ -518,7 +581,15 @@ int app_expect(const char *what, int *got)
         if (t < 0 || t >= NALLTRK || p < 0 || p >= NTP)
             return 0;
         *got = epar[t][p];
-    } else if (!strcmp(what, "modview"))              /* MOD VIEW shows (Setup's on, the load under its guard) */
+    } else if (!strcmp(what, "large"))              /* large type as it shows: its faces and its bands (not the setting) */
+        *got = lt_on && LARGE;
+    else if (!strcmp(what, "bigface"))              /* the letters of the region's faces (XS, B, M and L) are its own
+                                                     * (0: any missing, the 15 px face S scaled) */
+        *got = soundplant_src(&LFONT_XS) == &LFONT_XS && soundplant_src(&LFONT_B) == &LFONT_B &&
+               soundplant_src(&LFONT_M) == &LFONT_M && soundplant_src(&LFONT_L) == &LFONT_L;
+    else if (!strcmp(what, "wavetables"))           /* jacquard's nine tables are there (the resource region's) */
+        *got = !wt_missing(0);
+    else if (!strcmp(what, "modview"))              /* MOD VIEW shows (Setup's on, the load under its guard) */
         *got = mod_view();
     else if (!strcmp(what, "modcut"))               /* the Filter page's curve: its cutoff's x as last drawn */
         *got = mv_fc;
@@ -544,7 +615,14 @@ int app_expect(const char *what, int *got)
         *got = seq.send_notes;
     else if (!strcmp(what, "clock"))                /* Setup's CLOCK: SEQ_CLK_* (0 internal, 1 send, 2 receive) */
         *got = seq.clock;
-    else if (!strcmp(what, "pat2"))                 /* track 2's pattern in the scene playing, from 1 */
+    else if (!strcmp(what, "bar"))                  /* the bar Steps shows, from 1 */
+        *got = ui.bar + 1;
+    else if (!strncmp(what, "plen", 4) && isnum(what + 4)) {   /* plenT: track T's pattern's length in steps */
+        int t = atoi(what + 4) - 1;
+        if (t < 0 || t >= NSEQT)
+            return 0;
+        *got = tp_len(tpat(t));
+    } else if (!strcmp(what, "pat2"))               /* track 2's pattern in the scene playing, from 1 */
         *got = pats.scene[seq.scene % NSCENE].pat[1] + 1;
     else if (!strncmp(what, "spat", 4) && strchr(what, '.')) {   /* spatS.T: scene S's pattern for track T, both
                                                      * from 1 */
@@ -631,11 +709,21 @@ int app_expect(const char *what, int *got)
         *got = seq.kmute[(what[5] ? atoi(what + 5) - 1 : 0) & (NKITM - 1)];
     else if (!strcmp(what, "songpos"))              /* the song slot playing, from 1 */
         *got = seq.song_pos + 1;
+    else if (!strcmp(what, "chloop"))               /* a change looping (SEQ + PLAY on Song): its bars before, 0 none */
+        *got = seq.cl_on ? seq.cl_lead : 0;
+    else if (!strcmp(what, "rise"))                 /* the riser now: 0 none, 1 rising, 2 its tail */
+        *got = seq.rise_kind;
+    else if (!strcmp(what, "chleft"))               /* (its bar lines to come before it jumps back) */
+        *got = seq.cl_left;
     else if (!strcmp(what, "used"))                 /* the scenes that exist: bit s-1 for scene s */
         for (int i = *got = 0; i < NSCENE; i++)
             *got |= pats.scene[i].used << i;
     else if (!strcmp(what, "voices"))
         *got = eng_voices;
+    else if (!strncmp(what, "held", 4) && isnum(what + 4) && atoi(what + 4) >= 1 && atoi(what + 4) <= NTRK) {
+        *got = synth_held_trk(SY, atoi(what + 4) - 1);   /* heldT: track T's synth voices held (synth.c) */
+    } else if (!strncmp(what, "arp", 3) && isnum(what + 3) && atoi(what + 3) >= 1 && atoi(what + 3) <= NTRK)
+        *got = seq.player[atoi(what + 3) - 1].nheld;   /* arpT: the notes track T's arp holds (0: none, it stopped) */
     else if (!strcmp(what, "drumhits"))             /* the kit's hits so far (sequenced and played) */
         *got = (int)host_drum_hits;
     else if (!strcmp(what, "kitsilent"))            /* the kit tracks with no drum unit: bit t-1 for track t */
@@ -723,6 +811,12 @@ int app_expect(const char *what, int *got)
         *got = pats.glitch.target;
     else if (!strcmp(what, "glitch.intensity"))
         *got = pats.glitch.intensity;
+    else if (!strncmp(what, "genmode", 7)) {         /* genmodeN: track N's generator mode (GEN_*) */
+        int n = atoi(what + 7) - 1;
+        if (n < 0 || n >= NSEQT)
+            return 0;
+        *got = pats.gen.trk[n].mode;
+    }
     else if (!strncmp(what, "mst.", 4)) {           /* mst.NAME: a master value */
         int k;
         for (k = 0; k < NMS && !ieq(what + 4, MN[k]); k++)
@@ -762,6 +856,11 @@ int app_expect(const char *what, int *got)
         *got = h == mark;
         mark = h;
     }
+    else if (!strcmp(what, "gseedsame")) {          /* 1: the genes' seed is what it was at the last look */
+        static uint32_t seed_mark;
+        *got = gdn.seed == seed_mark;
+        seed_mark = gdn.seed;
+    }
     else if (!strncmp(what, "par", 3) && strchr(what, '.')) {   /* parT.P: parameter P of track T */
         int t = atoi(what + 3) - 1, p = param_of(strchr(what, '.') + 1);
         if (t < 0 || t >= NALLTRK || p < 0 || p >= NTP)
@@ -791,9 +890,127 @@ static int expect_val(const char *what, int got, const char *val)   /* (fm1-base
     return 0;
 }
 
+static int cuts_kept(const cuts_t *want, const char *what, int a)   /* (cutsweep) every track's points as they were */
+{
+    cuts_t c;
+    for (int t = 0; t < NTRK; t++) {
+        engine_cuts_get(t, &c);
+        if (memcmp(&c, &want[t], sizeof c) || synth_cuts[t] != pats.lane[cuts_lane(t)].val) {
+            printf("FAIL cutsweep: %s (action %d) changed T%d's points\n", what, a, t + 1);
+            host_fails++;
+            return 0;
+        }
+    }
+    return 1;
+}
+static void cuts_sweep(void)
+{
+    static const uint8_t NOT[] = {A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_PASTE_SOUND, A_SAVE_PRESET, A_NEW_PROJ, A_USB_AUDIO, A_SAVE_TO, A_AUTOSAVE, A_SAVE_KIT,
+                                  A_USB_HOST, A_BT_MIDI, A_BT_AUDIO, A_BT_ADEV, A_BT_DEVICE, A_BT_DEV, A_BT_LOOK,
+                                  A_BT_FORGET, A_BT_DISCONNECT, A_LARGE_TYPE, A_THEME, A_CPU, A_PROJ1, A_PROJ2, A_PROJ3};
+    cuts_t c[NTRK];
+    int done = 0, locks = 0;
+    for (int t = 0; t < NTRK; t++) {
+        for (int i = 0; i < (int)sizeof c[t].v; i++)
+            c[t].v[i] = (uint8_t)(1 + t + i);
+        engine_cuts_set(t, &c[t]);
+    }
+    for (int lap = 0; lap < 2; lap++)
+        for (int a = 0; a < NACTIONS; a++) {
+            const int trk = sel_trk(), pt = cur_pat(trk);
+            int k, skip = 0;
+            for (k = 0; k < (int)sizeof NOT; k++)
+                skip |= NOT[k] == a;
+            if (skip)
+                continue;
+            clip_ok = 1, clip_trk = (uint8_t)trk, clip_pat = (uint8_t)((pt + 1) % NPATT), clip_kind = (uint8_t)(a % 3), clip_from = 2;
+            for (int p = 2; p < NPATT && is_seqt(trk); p++) {   /* (the others empty: COPY TO EMPTY's) */
+                pattern_init(&pats.pat[trk][(pt + p) % NPATT]);
+                pattern_clear_locks(pats.lane, trk, (pt + p) % NPATT);
+            }
+            if (is_seqt(trk)) {                     /* (something to copy and clear: a note and a lock here and there) */
+                for (int p = 0; p < 2; p++) {
+                    k = lane_alloc(pats.lane, trk, (pt + p) % NPATT, TP_CUT + p, 2);
+                    if (k >= 0)
+                        pats.lane[k].val[2] = 40, locks++;
+                    pat_stw(&pats, &pats.pat[trk][(pt + p) % NPATT], 2)->note[0] = 60;
+                    tp_len_set(&pats.pat[trk][(pt + p) % NPATT], 16);
+                }
+                ui.held = lap ? 4u : 0u;
+            }
+            action_run(a);
+            run_ms(2);
+            if (!cuts_kept(c, act_name(a), a))
+                return;
+            do_undo(0);
+            do_undo(1);
+            run_ms(2);
+            if (!cuts_kept(c, "undo and redo", a))
+                return;
+            done++;
+        }
+    ui.held = 0;
+    do_random_sounds();
+    cuts_kept(c, "RANDOMIZE PRESETS", A_RANDOM_SOUNDS);
+    step_clear_locks_held();
+    printf("%s cutsweep: %d actions, %d locks written\n", done > 100 && locks > 100 ? "  ok" : "FAIL", done, locks);
+    host_fails += !(done > 100 && locks > 100);
+    for (int t = 0; t < NTRK; t++) {
+        c[t].v[0] = 0;
+        engine_cuts_set(t, &c[t]);
+    }
+}
+static const char *const CE_NAME[] = {"ok", "same", "first", "two", "32", "short", "sample", "lane", "count",
+                                      "room"};
+static int cut_why = -1;                            /* the last cuts command's answer (CE_*) */
+static int expect_cuts(const char *what, const char *a, const char *b, const char *c)   /* 1 = handled */
+{
+    static const char *const SRC[] = {"even", "sample", "track"};
+    const int t = atoi(a) - 1;
+    const smp_t *sm = cuts_smp(t);
+    smp_pts_t pt = {0, 0};
+    const char *got, *want = b;
+    cuts_t own;
+    int from = -1, n;
+    if (sm)
+        pt = engine_cuts_pts(t, sm, &from);
+    n = sm ? sl_slices(pt, SL_CUSTOM) : 0;
+    if (!strcmp(what, "cuts")) {
+        host_fails += expect_val(what, n, b);
+        return 1;
+    }
+    if (!strcmp(what, "cut")) {
+        host_fails += expect_val(what, sm && atoi(b) >= 1 && atoi(b) <= n ? (int)smp_cut_at(pt, sm->n, n, atoi(b) - 1) : -1, c);
+        return 1;
+    }
+    if (!strcmp(what, "cutlane")) {
+        engine_cuts_get(t, &own);
+        host_fails += expect_val(what, own.v[0], b);
+        return 1;
+    }
+    if (!strcmp(what, "slicenow")) {
+        int k = 0;
+        int32_t pos;
+        host_fails += expect_val(what, synth_slice_now(SY, t, &k, &pos) ? k + 1 : 0, b);
+        return 1;
+    }
+    if (!strcmp(what, "cutsrc"))
+        got = from < 0 ? "none" : SRC[from];
+    else if (!strcmp(what, "cutedit")) {
+        got = cut_why < 0 ? "none" : CE_NAME[cut_why];
+        want = a;
+    } else
+        return 0;
+    printf("%s %s %s%s%s\n", strcmp(got, want) ? "FAIL expect" : "  ok", what, got, strcmp(got, want) ? ", expected " : "",
+           strcmp(got, want) ? want : "");
+    host_fails += strcmp(got, want) != 0;
+    return 1;
+}
 /* the expects with more words than fm1-base's: 1 = handled (a failure counted in host_fails) */
 static int expect_more(const char *what, const char *a, const char *b, const char *c)
 {
+    if (expect_cuts(what, a, b, c))
+        return 1;
     if (!strcmp(what, "step")) {                    /* expect step T VALUE: the playhead of track T (0-based) */
         host_fails += expect_val(what, eng_step[(atoi(a) - 1) % NSEQT], b);
     } else if (!strcmp(what, "slot")) {             /* expect slot S TEMPO_X10 SCENES: slot S's summary (GLO's list) */
@@ -818,9 +1035,9 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             host_fails++;
             return 1;
         }
-        printf("  comp %s step %s: %d/%d and %d/%d\n", a, b, tp->st[s].comp, tp->st[s].cval, tp->st[s].comp2,
-               tp->st[s].cval2);
-        host_fails += expect_val(what, tp->st[s].comp, c);
+        printf("  comp %s step %s: %d/%d and %d/%d\n", a, b, pat_st(&pats, tp, s)->comp, pat_st(&pats, tp, s)->cval, pat_st(&pats, tp, s)->comp2,
+               pat_st(&pats, tp, s)->cval2);
+        host_fails += expect_val(what, pat_st(&pats, tp, s)->comp, c);
     } else if (!strcmp(what, "slen")) {             /* expect slen T S VALUE: step S's length code on the playing pattern (0 = the pattern's) */
         tpat_t *tp = pat_of(atoi(a), 0);
         int s = atoi(b) - 1;
@@ -829,7 +1046,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             host_fails++;
             return 1;
         }
-        host_fails += expect_val(what, tp->st[s].len, c);
+        host_fails += expect_val(what, pat_st(&pats, tp, s)->len, c);
     } else if (!strcmp(what, "loop")) {             /* expect loop T FROM TO: the loop of track T's playing pattern (1-based steps) */
         tpat_t *tp = pat_of(atoi(a), 0);
         int f, e;
@@ -850,7 +1067,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             host_fails++;
             return 1;
         }
-        host_fails += expect_val(what, tp->st[s].cval, c);
+        host_fails += expect_val(what, pat_st(&pats, tp, s)->cval, c);
     } else if (!strcmp(what, "note")) {             /* expect note T PAT S VALUE: five words */
         char t[16], pt[16], st[16], v[16];
         tpat_t *tp;
@@ -862,7 +1079,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         }
         tp = pat_of(atoi(t), atoi(pt));
         s = atoi(st) - 1;
-        got = !tp || s < 0 || s >= NSTEP ? -1 : host_kit(atoi(t) - 1) ? kit_first(&tp->st[s]) : tp->st[s].note[0];
+        got = !tp || s < 0 || s >= NSTEP ? -1 : host_kit(atoi(t) - 1) ? kit_first(pat_st(&pats, tp, s)) : pat_st(&pats, tp, s)->note[0];
         if (got != atoi(v)) {
             printf("FAIL expect note %s %s %s == %s, got %d\n", t, pt, st, v, got);
             host_fails++;
@@ -882,12 +1099,23 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         tp = pat_of(atoi(t), atoi(pt));
         s = atoi(st) - 1;
         k = at ? atoi(i) - 1 : 0;
-        got = !tp || s < 0 || s >= NSTEP || k < 0 || k >= SN ? -1 : at ? tp->st[s].note[k] : tp->st[s].vel;
+        got = !tp || s < 0 || s >= NSTEP || k < 0 || k >= SN ? -1 : at ? pat_st(&pats, tp, s)->note[k] : pat_st(&pats, tp, s)->vel;
         if (got != atoi(v)) {
             printf("FAIL expect %s %s %s %s%s%s == %s, got %d\n", what, t, pt, st, at ? " " : "", at ? i : "", v, got);
             host_fails++;
         } else
             printf("  ok %s %s %s %s%s%s == %d\n", what, t, pt, st, at ? " " : "", at ? i : "", got);
+    } else if (!strcmp(what, "pagesfree")) {       /* expect pagesfree N: the step pages no pattern holds */
+        int f = expect_val("pages free", pat_pages_free(&pats), a);
+        for (int k = 0; f && k < NSEQT * NPATT; k++)  /* (who holds them) */
+            for (int q = 0; q < NQUART; q++)
+                if (pats.pat[k / NPATT][k % NPATT].pg[q])
+                    printf("    T%d P%d quarter %d: page %d\n", k / NPATT + 1, k % NPATT + 1, q + 1,
+                           pats.pat[k / NPATT][k % NPATT].pg[q]);
+        for (int q = 0; f && q < NQUART; q++)
+            if (pat_held[q])
+                printf("    held %d: page %d\n", q + 1, pat_held[q]);
+        host_fails += f;
     } else if (!strcmp(what, "pool")) {            /* expect pool T PAT MASK: a random pattern's pitch-class pool */
         char t[16], pt[16], v[16];
         int got;
@@ -906,9 +1134,10 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         char t[16] = {0}, pt[16] = {0}, pn[24] = {0}, nv[16] = {0};
         int ln, got = 0;
         sscanf(plat_host_line, "%*s %*s %15s %15s %23s %15s", t, pt, pn, nv);
-        ln = lane_find(pats.lane, atoi(t) - 1, atoi(pt) - 1, param_of(pn));
-        for (int i = 0; ln >= 0 && i < NSTEP; i++)
-            got += pats.lane[ln].val[i] != LOCK_NONE;
+        for (int q = 0; q < NQUART; q++)        /* (every page's lane) */
+            if ((ln = lane_find(pats.lane, atoi(t) - 1, atoi(pt) - 1, param_of(pn), q * PAGE_STEPS)) >= 0)
+                for (int i = 0; i < PAGE_STEPS; i++)
+                    got += pats.lane[ln].val[i] != LOCK_NONE;
         if ((atoi(nv) == 0) != (got == 0) || (atoi(nv) > 0 && got < atoi(nv))) {
             printf("FAIL expect lane %s %s %s >= %s, got %d\n", t, pt, pn, nv, got);
             host_fails++;
@@ -918,8 +1147,9 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         char t[16] = {0}, pt[16] = {0}, st[16] = {0}, pn[24] = {0}, v[16] = {0};
         int ln, got;
         sscanf(plat_host_line, "%*s %*s %15s %15s %15s %23s %15s", t, pt, st, pn, v);
-        ln = lane_find(pats.lane, atoi(t) - 1, atoi(pt) - 1, param_of(pn));
-        got = ln >= 0 && atoi(st) >= 1 && atoi(st) <= NSTEP ? pats.lane[ln].val[atoi(st) - 1] : -1;
+        ln = atoi(st) >= 1 && atoi(st) <= NQUART * PAGE_STEPS ? lane_find(pats.lane, atoi(t) - 1, atoi(pt) - 1, param_of(pn),
+                                                                         atoi(st) - 1) : -1;
+        got = ln >= 0 ? pats.lane[ln].val[LV(atoi(st) - 1)] : -1;
         if (got != atoi(v)) {
             printf("FAIL expect lock %s %s %s %s = %s, got %d\n", t, pt, st, pn, v, got);
             host_fails++;
@@ -937,7 +1167,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
             return 1;
         }
         for (i = 0; want[i]; i++)
-            got[i] = (atoi(sn) ? kit_has(&tp->st[i], atoi(sn)) : !step_empty(&tp->st[i])) ? 'x' : '.';
+            got[i] = (atoi(sn) ? kit_has(pat_st(&pats, tp, i), atoi(sn)) : !step_empty(pat_st(&pats, tp, i))) ? 'x' : '.';
         got[i] = 0;
         bad = strcmp(got, want) != 0;
         printf("%s hits %s %s %s: %s%s%s\n", bad ? "FAIL" : "  ok", t, pt, sn, got, bad ? ", expected " : "",
@@ -950,7 +1180,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         sscanf(plat_host_line, "%*s %*s %15s %15s %23s %15s %15s", pt, tw, pn, st, v);
         mod_target(tw, pn, &tg, &pm);
         ln = mod_lane_find(pats.lane, atoi(pt) - 1, tg, pm);
-        got = ln >= 0 && atoi(st) >= 1 && atoi(st) <= NSTEP ? pats.lane[ln].val[atoi(st) - 1] : -1;
+        got = ln >= 0 && atoi(st) >= 1 && atoi(st) <= MOD_STEPS ? mod_val_at(pats.lane, ln, atoi(st) - 1) : -1;
         if (got != atoi(v)) {
             printf("FAIL expect modval %s %s %s %s = %s, got %d\n", pt, tw, pn, st, v, got);
             host_fails++;
@@ -974,8 +1204,8 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         sscanf(plat_host_line, "%*s %*s %15s %15s %23s %15s", pt, tw, pn, v);
         mod_target(tw, pn, &tg, &pm);
         if ((ln = mod_lane_find(pats.lane, atoi(pt) - 1, tg, pm)) >= 0)
-            for (int i = got = 0; i < NSTEP; i++)
-                got += pats.lane[ln].val[i] != LOCK_NONE;
+            for (int i = got = 0; i < MOD_STEPS; i++)
+                got += mod_val_at(pats.lane, ln, i) != LOCK_NONE;
         host_fails += expect_val(what, got, v);
     } else if (!strcmp(what, "modlanes")) {        /* expect modlanes PAT N: the lanes of MOD pattern PAT */
         uint8_t ix[NMODL];
@@ -993,7 +1223,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
         char pt[16] = {0}, st[16] = {0}, m[16] = {0}, l[16] = {0};
         const wv_step_t *w;
         sscanf(plat_host_line, "%*s %*s %15s %15s %15s %15s", pt, st, m, l);
-        w = &pats.weave[(atoi(pt) - 1) & (NPATT - 1)].st[(atoi(st) - 1) & (NSTEP - 1)];
+        w = &pats.weave[(atoi(pt) - 1) & (NPATT - 1)].st[(atoi(st) - 1) & (WV_NSTEP - 1)];
         if (wv_mask(w) != (uint32_t)strtol(m, 0, 0) || w->len != atoi(l)) {
             printf("FAIL expect weave %s %s == %s %s, got 0x%03x %d\n", pt, st, m, l, (unsigned)wv_mask(w), w->len);
             host_fails++;
@@ -1033,6 +1263,7 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
  *                                ENGINE, that engine's first, with a warning)
  *   pat T PAT LEN [SCALE [NLEN [GROOVE [SHAPE]]]]   a pattern's length, scale (sixteenths a step: h 1 2 3 4 5 6
  *                                8 16), note length %, groove amount, lock shape
+ *   patloop T PAT FROM TO        a pattern's loop: steps FROM to TO (from 1)
  *   hits T PAT SOUND STRING      a drum sound on the steps: one character a step from step 1 (| and spaces skip):
  *                                . or - none, x 100, X 127, o 80, g 45, 1..9 = 14..126; a step's other sounds stay
  *                                (a drum step has one velocity: the loudest written)
@@ -1045,9 +1276,12 @@ static int expect_more(const char *what, const char *a, const char *b, const cha
  *   weaveset T FROM PAT RULE     track T's weave (ARP's Weave page): with track FROM's pattern PAT by RULE
  *   weave T DST A B RULE         pattern DST of track T = A woven with B (bars steps rhythm pitch: SEL's WEAVE WITH
  *                                COPIED, A the pattern, B the copy)
- *   chance T PAT S PCT|A:B [SOUND]   the step's condition; SOUND (a kit, 1..11): that sound's own
+ *   chance T PAT S PCT|A:B|FILL[PCT]|LAST[PCT]|NOTFILL [SOUND]   the step's condition (PCT of FILL and LAST: 100, 75, 50
+ *                                or 25; fill, nofill and !fill, as FILL and NOTFILL); SOUND (a kit, 1..11): that sound's own
  *   nudge T PAT S TICKS          -12..12 (24 a step)
  *   lock T PAT S PARAM VALUE     a parameter lock on the step (PARAM / VALUE as knob)
+ *   kitdata FILE                 the samples page's kit maker's data as JSON: a kit's layout, the models, the factory
+ *                                kits' images, the factory samples' names (app/web/samples/kitdata.json)
  *   scenedef N P1 .. P10         scene N's pattern for tracks 1-8, COND, THROW (1-based; 0 = pattern 1); used
  *   scenemute N MASK             scene N's mutes: a character a track 1-8, COND, THROW (an 11th: MOD): x muted, . not
  *   scenemod N PAT|-             scene N's MOD pattern (1..8), or none
@@ -1135,6 +1369,13 @@ static int param_of(const char *s)                 /* a TP_* name, dK.NAME (drum
     if ((s[0] == 's' || s[0] == 'S') && (s[1] == '1' || s[1] == '2') && (s[2] == 'x' || s[2] == 'X') && s[3] >= '1' &&
         s[3] <= '4' && !s[4])
         return (s[1] == '1' ? TP_S1X1 : TP_S2X1) + (s[3] - '1');
+    if ((s[0] == 'm' || s[0] == 'M') && (s[1] == '1' || s[1] == '2')) {   /* the mod envelopes: m1tgt, m1a, m1d, m1s,
+                                                     * m1r, m1amt, m1loop (m2...) */
+        static const char *const MEN[ME_N] = {"tgt", "a", "d", "s", "r", "amt", "loop"};
+        for (k = 0; k < ME_N; k++)
+            if (ieq(s + 2, MEN[k]))
+                return TP_ME(s[1] - '1', k);
+    }
     if (ieq(s, "rops") || ieq(s, "penv"))
         return TP_FL_PENV;
     if (ieq(s, "rratio") || ieq(s, "vel") || ieq(s, "velsens"))
@@ -1241,7 +1482,7 @@ static step_t *step_or_die(tpat_t *tp, const char *s)
     int k = atoi(s) - 1;
     if (k < 0 || k >= NSTEP)
         host_die("no step", s);
-    return &tp->st[k];
+    return pat_stw(&pats, tp, k);
 }
 
 /* the peaks, every simulated millisecond: the voices, and the load the FM-1's Status page would show, by a model
@@ -1603,6 +1844,45 @@ static int song_cmd(const char *cmd)
             fwrite(&up, sizeof up, 1, f);
         }
         fclose(f);
+    } else if (!strcmp(cmd, "kitdata")) {           /* kitdata FILE: what the samples page's kit maker needs, as JSON
+                                                     * (app/web/samples/kitdata.json): a kit's layout (KIT_PUT's image),
+                                                     * the models (names, knobs, defaults), the factory kits' images
+                                                     * (kit_factory), the factory samples' names; tests/run_tests.sh
+                                                     * checks the committed one is this build's */
+        FILE *f = fopen(w[1], "w");
+        uint8_t img[KIT_LEN];
+        const int keys = NAME_LEN + NTP_SOUND;
+        if (!f)
+            host_die("cannot write", w[1]);
+        fprintf(f, "{\"format\": %u, \"kit_len\": %d, \"name_len\": %d, \"keys_at\": %d, \"dp_n\": %d, \"x_at\": %d, "
+                   "\"dpx_n\": %d,\n \"dp\": {\"model\": %d, \"k1\": %d, \"random\": %d, \"pan\": %d, \"volume\": %d, "
+                   "\"mode\": %d, \"decay\": %d},\n \"sample_model\": %d, \"nfact\": %d, \"nuser\": %d,\n \"keys\": [",
+                PRESETS_FORMAT, KIT_LEN, NAME_LEN, keys, DP_N, keys + (TP_DRUMX0 - TP_DRUM0), DPX_N, DP_MODEL, DP_K1,
+                DP_RANDOM, DP_PAN, DP_VOLUME, DP_MODE, DP_DECAY, DM_SAMPLE, smp_factory(), SMP_NUSER);
+        for (int k = 0; k < DL_NSOUND; k++)
+            fprintf(f, "%s\"%s\"", k ? ", " : "", DL_SOUND_NAME[k]);
+        fprintf(f, "],\n \"models\": [");
+        for (int m = 0; m < NDM; m++) {
+            fprintf(f, "%s\n  {\"name\": \"%s\", \"knobs\": [", m ? "," : "", DM_NAME[m]);
+            for (int j = 0; j < 4; j++)
+                fprintf(f, "%s\"%s\"", j ? ", " : "", dm_knob_name(m, j) ? dm_knob_name(m, j) : "");
+            fprintf(f, "], \"def\": [%d, %d, %d, %d], \"def2\": [%d, %d, %d, %d]}", DM_DEFAULT[m][0], DM_DEFAULT[m][1],
+                    DM_DEFAULT[m][2], DM_DEFAULT[m][3], DM_DEFAULT2[m][0], DM_DEFAULT2[m][1], DM_DEFAULT2[m][2],
+                    DM_DEFAULT2[m][3]);
+        }
+        fprintf(f, "],\n \"samples\": [");
+        for (int i = 0; i < smp_factory(); i++)
+            fprintf(f, "%s\"%s\"", i ? ", " : "", smp_name(i));
+        fprintf(f, "],\n \"kits\": [");
+        for (int k = 0; k <= NGKITS; k++) {
+            kit_factory(k, img);
+            fprintf(f, "%s\n  {\"name\": \"%s\", \"img\": [", k ? "," : "", kit_name(k));
+            for (int i = 0; i < KIT_LEN; i++)
+                fprintf(f, "%s%d", i ? "," : "", img[i]);
+            fprintf(f, "]}");
+        }
+        fprintf(f, "]}\n");
+        fclose(f);
     } else if (!strcmp(cmd, "sysexfile")) {         /* sysexfile FILE: each F0 .. F7 frame of a .syx as from USB (smp_frame);
                                                      * "sysex: CMD rc R" for each answer (a preset pack's USER_PUT) */
         static uint8_t buf[65536];
@@ -1668,7 +1948,7 @@ static int song_cmd(const char *cmd)
         tpat_t *tp = pat_or_die(w[1], w[2]);
         if (n < 4)
             host_die("pat T PAT LEN ...", "");
-        tp->len = (uint8_t)(atoi(w[3]) < 1 ? 1 : atoi(w[3]) > NSTEP ? NSTEP : atoi(w[3]));
+        tp_len_set(tp, (atoi(w[3]) < 1 ? 1 : atoi(w[3]) > NSTEP ? NSTEP : atoi(w[3])));
         if (n > 4) {
             for (k = 0; k < NTS && strcmp(w[4], SC[k]); k++)
                 ;
@@ -1696,7 +1976,7 @@ static int song_cmd(const char *cmd)
                     continue;
                 if (s >= NSTEP)
                     host_die("more than 64 steps", w[i]);
-                st = &tp->st[s++];
+                st = pat_stw(&pats, tp, s++);
                 if (!vel)
                     continue;
                 kit_add(st, snd);
@@ -1771,7 +2051,7 @@ static int song_cmd(const char *cmd)
         int p = atoi(w[1]) - 1, s = atoi(w[2]) - 1;
         uint32_t m = 0;
         char b[32], *q;
-        if (n < 5 || p < 0 || p >= NPATT || s < 0 || s >= NSTEP || atoi(w[4]) < 1 || atoi(w[4]) > NSTEP)
+        if (n < 5 || p < 0 || p >= NPATT || s < 0 || s >= WV_NSTEP || atoi(w[4]) < 1 || atoi(w[4]) > WV_NSTEP)
             host_die("wvstep PAT S TRACKS LEN", "");
         snprintf(b, sizeof b, "%s", w[3]);
         for (q = strtok(b, ","); q; q = strtok(0, ","))
@@ -1789,28 +2069,31 @@ static int song_cmd(const char *cmd)
         pats.scene[sc].weave = (uint8_t)(atoi(w[2]) - 1);
     } else if (!strcmp(cmd, "weave")) {             /* weave T DST A B RULE: pattern DST = A woven with B */
         static const char *const RN[NWV] = {"bars", "steps", "rhythm", "pitch"};
-        static tpat_t out;
         tpat_t *d = pat_or_die(w[1], w[2]), *a = pat_or_die(w[1], w[3]), *b = pat_or_die(w[1], w[4]);
         int r = -1;
         for (k = 0; k < NWV; k++)
             if (n > 5 && ieq(w[5], RN[k]))
                 r = k;
-        if (r < 0)
-            host_die("weave T DST A B bars|steps|rhythm|pitch", "");
+        if (r < 0 || d == a || d == b)
+            host_die("weave T DST A B bars|steps|rhythm|pitch (DST another pattern)", "");
         {
             int tk = atoi(w[1]) - 1, kd = tk == AUX_PUNCH ? WK_FX : host_kit(tk) ? WK_KIT : WK_MEL;
-            pattern_woven(&out, a, kd, b, kd, r);
+            pattern_woven(&pats, d, a, kd, b, kd, r);
         }
-        *d = out;
-    } else if (!strcmp(cmd, "chance")) {            /* chance T PAT S PCT|A:B */
+    } else if (!strcmp(cmd, "chance")) {            /* chance T PAT S PCT|A:B|FILL[PCT]|LAST[PCT]|NOTFILL */
         step_t *st = step_or_die(pat_or_die(w[1], w[2]), w[3]);
         if (n < 5)
-            host_die("chance T PAT S PCT|A:B", "");
-        if (ieq(w[4], "fill"))
+            host_die("chance T PAT S PCT|A:B|FILL[PCT]|LAST[PCT]|NOTFILL", "");
+        if (!strcmp(w[4], "NOTFILL") || ieq(w[4], "nofill") || ieq(w[4], "!fill"))
+            k = COND_NFILL;
+        else if (ieq(w[4], "fill"))
             k = COND_FILL;
-        else if (ieq(w[4], "nofill") || ieq(w[4], "!fill"))
-            k = COND_NOFILL;
-        else if (strchr(w[4], ':')) {
+        else if (!strncmp(w[4], "FILL", 4) || !strncmp(w[4], "LAST", 4)) {
+            int pc = w[4][4] ? atoi(w[4] + 4) : 100;
+            if (pc != 100 && pc != 75 && pc != 50 && pc != 25)
+                host_die("FILL / LAST: 100, 75, 50 or 25", w[4]);
+            k = (w[4][0] == 'F' ? COND_FILL : COND_LAST) + (100 - pc) / 25;
+        } else if (strchr(w[4], ':')) {
             int A = atoi(w[4]), B = atoi(strchr(w[4], ':') + 1), a2, b2;
             for (k = 0; k < COND_NAB; k++) {
                 cond_ab(k, &a2, &b2);
@@ -1845,12 +2128,16 @@ static int song_cmd(const char *cmd)
         p = param_of(w[4]);
         if (p < 0 || p >= NTP)
             host_die("no parameter", w[4]);
-        l = lane_find(pats.lane, t, atoi(w[2]) - 1, p);
-        if (l < 0)
-            l = lane_alloc(pats.lane, t, atoi(w[2]) - 1, p);
+        l = lane_alloc(pats.lane, t, atoi(w[2]) - 1, p, s);
         if (l < 0)
             host_die("the lanes are full", "");
-        pats.lane[l].val[s] = (uint8_t)value_of(t, p, w[5]);
+        pats.lane[l].val[LV(s)] = (uint8_t)value_of(t, p, w[5]);
+    } else if (!strcmp(cmd, "patloop")) {           /* patloop T PAT FROM TO */
+        tpat_t *tp = pat_or_die(w[1], w[2]);
+        if (n < 5 || atoi(w[3]) < 1 || atoi(w[4]) < atoi(w[3]) || atoi(w[4]) > NSTEP)
+            host_die("patloop T PAT FROM TO", "");
+        tp->lstart = (uint8_t)(atoi(w[3]) - 1);
+        tp->lend = (uint8_t)atoi(w[4]);
     } else if (!strcmp(cmd, "scenedef")) {          /* scenedef N P1 .. P10 */
         int sc = atoi(w[1]) - 1;
         if (sc < 0 || sc >= NSCENE)
@@ -1883,9 +2170,9 @@ static int song_cmd(const char *cmd)
     } else if (!strcmp(cmd, "modpat")) {            /* modpat PAT LEN [SCALE] */
         static const char *const SC[NTS] = {"h", "1", "2", "3", "4", "5", "6", "8", "16"};
         int pt = atoi(w[1]) - 1;
-        if (n < 3 || pt < 0 || pt >= NPATT || atoi(w[2]) < 1 || atoi(w[2]) > NSTEP)
+        if (n < 3 || pt < 0 || pt >= NPATT || atoi(w[2]) < 1 || atoi(w[2]) > MOD_STEPS)
             host_die("modpat PAT LEN [SCALE]", "");
-        pats.mod[pt].len = (uint8_t)atoi(w[2]);
+        md_len_set(&pats.mod[pt], atoi(w[2]));
         if (n > 3) {
             for (k = TS_1; k < NTS && strcmp(w[3], SC[k]); k++)
                 ;
@@ -1893,6 +2180,45 @@ static int song_cmd(const char *cmd)
                 host_die("no MOD scale (1 2 3 4 5 6 8 16)", w[3]);
             pats.mod[pt].scale = (uint8_t)k;
         }
+    } else if (!strcmp(cmd, "cuts")) {
+        static const char *const OP[] = {"add", "remove", "move", "even", "clear"};
+        int op = 0;
+        while (n > 2 && op < 5 && !ieq(w[2], OP[op]))
+            op++;
+        if (n < 3 || op == 5 || n < (op == 4 ? 3 : op == 2 ? 5 : 4))
+            host_die("cuts T add K | remove K | move K D | even N | clear", "");
+        k = op < 3 ? atoi(w[3]) - 1 : 0;
+        cut_why = cuts_change(atoi(w[1]) - 1, CE_ADD + op, k, op == 2 ? atoi(w[4]) : op == 3 ? atoi(w[3]) : 0);
+        printf("  cuts: %s\n", CE_NAME[cut_why]);
+        run_ms(5);
+    } else if (!strcmp(cmd, "rawlane")) {
+        lane_t *l = pats.lane;
+        while (l < pats.lane + NLANE && l->used)
+            l++;
+        if (n < 4 || l == pats.lane + NLANE)
+            host_die("rawlane TRK PAT PARAM V..: no lane left, or too few words", "");
+        l->trk = (uint8_t)strtol(w[1], 0, 0);
+        l->pat = (uint8_t)strtol(w[2], 0, 0);
+        l->param = (uint16_t)strtol(w[3], 0, 0);
+        for (k = 0; k < PAGE_STEPS; k++)
+            l->val[k] = k + 4 < n ? (uint8_t)strtol(w[k + 4], 0, 0) : LOCK_NONE;
+        l->gen++;
+        l->used = 1;
+        mark_dirty();
+    } else if (!strcmp(cmd, "lanefill")) {
+        int want = atoi(w[1]);
+        for (k = 0; !want && k < NLANE; k++)
+            if (pats.lane[k].used && pats.lane[k].trk == NTRK - 1 && pats.lane[k].pat == NPATT - 1)
+                lane_clear(pats.lane, k);
+        for (k = 0; want && lane_count(pats.lane) < want && k < NTP; k++)
+            lane_alloc(pats.lane, NTRK - 1, NPATT - 1, k, 0);
+    } else if (!strcmp(cmd, "cutsweep")) {
+        cuts_sweep();
+    } else if (!strcmp(cmd, "undo") || !strcmp(cmd, "redo")) {
+        do_undo(cmd[0] == 'r');
+        run_ms(5);
+    } else if (!strcmp(cmd, "undosize")) {
+        host_fails += expect_val(cmd, (int)sizeof undo.u, w[1]);
     } else if (!strcmp(cmd, "modlane")) {           /* modlane PAT TARGET PARAM SHAPE: step, linear (or glide),
                                                      * ease_in, ease_out, smooth */
         static const char *const SH[NLS] = {"step", "linear", "ease_in", "ease_out", "smooth"};
@@ -1918,9 +2244,12 @@ static int song_cmd(const char *cmd)
             host_die("no such MOD lane (modlane first)", plat_host_line);
         for (int i = 4; i + 1 < n; i += 2) {
             int st = atoi(w[i]) - 1;
-            if (st < 0 || st >= NSTEP)
+            if (st < 0 || st >= MOD_STEPS)
                 host_die("no step", w[i]);
-            pats.lane[l].val[st] = !strcmp(w[i + 1], "-") ? LOCK_NONE
+            const int j = mod_lane_pgw(pats.lane, l, st);   /* (its page's lane) */
+            if (j < 0)
+                host_die("the lanes are full", "");
+            pats.lane[j].val[LV(st)] = !strcmp(w[i + 1], "-") ? LOCK_NONE
                                  : (uint8_t)(tg == MODT_MST ? mst_value(pm, w[i + 1]) : value_of(tg, pm, w[i + 1]));
         }
     } else if (!strcmp(cmd, "song")) {              /* song S:R ... */
@@ -1930,8 +2259,21 @@ static int song_cmd(const char *cmd)
             if (sc < 0 || sc >= NSCENE || r < 1 || r > SONG_BARS)
                 host_die("a song slot is S:R (scene 1..32, 1..64 bars)", w[i]);
             pats.song.slot[pats.song.len].scene = (uint8_t)sc;
+            pats.song.slot[pats.song.len].rise = 0;
+            slot_tail_set(&pats.song.slot[pats.song.len], 0);
             pats.song.slot[pats.song.len++].rep = (uint8_t)r;
         }
+    } else if (!strcmp(cmd, "riser")) {             /* riser SLOT RISE TAIL: a riser into song slot SLOT (from 1): RISE
+                                                     * 0 off, 1, 2, 4 (bars); TAIL cut, beat, bar, 2bars */
+        static const char *const TN[NTAIL] = {"cut", "beat", "bar", "2bars"};
+        int k = n > 1 ? atoi(w[1]) - 1 : -1, b = n > 2 ? atoi(w[2]) : -1, tl = -1;
+        for (int i = 0; n > 3 && i < NTAIL; i++)
+            if (ieq(w[3], TN[i]))
+                tl = i;
+        if (n < 3 || k < 0 || k >= pats.song.len || (b != 0 && b != 1 && b != 2 && b != 4) || (n > 3 && tl < 0))
+            host_die("riser SLOT 0|1|2|4 [cut|beat|bar|2bars]", "");
+        pats.song.slot[k].rise = (uint8_t)(b == 4 ? 3 : b);
+        slot_tail_set(&pats.song.slot[k], tl < 0 ? 0 : tl);
     } else if (!strcmp(cmd, "songloop"))
         pats.song.loop = (uint8_t)(atoi(w[1]) != 0);
     else if (!strcmp(cmd, "mst")) {                 /* mst NAME VALUE (MN: the knobs, plus bus/ab for Boutique Master Bus) */
@@ -1980,17 +2322,25 @@ static int song_cmd(const char *cmd)
         engine_punch(fx, !strcmp(w[2], "on"), n > 4 ? atoi(w[4]) - 1 : -1);
         run_ms(1);
     } else if (!strcmp(cmd, "bars")) {              /* on the sequencer's sixteenths while it plays: no drift */
-        static uint32_t mark;
+        static uint32_t mark, base, last;           /* (base: the sixteenths before a loop's jumps back, which start
+                                                     * step_tick again: the count goes on across them) */
         uint32_t six = (uint32_t)(atof(w[1]) * 16.0 + 0.5), guard = 0;
         if (!seq.playing) {
             run_ms((uint32_t)(atof(w[1]) * 240000.0 / seq_tempo(&seq) + 0.5));
-            mark = 0;
+            mark = base = last = 0;
         } else {
-            if (seq.step_tick + 1u < mark)          /* (started again) */
-                mark = 0;
+            if (seq.step_tick < last && seq.cl_on)
+                base += last + 1u;
+            else if (seq.step_tick < last || base + seq.step_tick + 1u < mark)   /* (started again) */
+                mark = base = 0;
+            last = seq.step_tick;
             mark += six;
-            while (seq.playing && seq.step_tick < mark && guard++ < 600000u)
+            while (seq.playing && base + seq.step_tick < mark && guard++ < 600000u) {
                 run_ms(1);
+                if (seq.step_tick < last && seq.cl_on)   /* (the loop's jump: its tick 0 is the one after last) */
+                    base += last + 1u;
+                last = seq.step_tick;
+            }
         }
     }
     else if (!strcmp(cmd, "work"))                     /* work: the blocks' work since the last (SOUNDPLANT_WORK=1) */
@@ -2041,7 +2391,7 @@ static void demo_rule(void)
         const lane_t *l = &pats.lane[k];
         if (!l->used || l->trk >= NTRK)
             continue;
-        for (int s = 0; s < NSTEP; s++) {
+        for (int s = 0; s < PAGE_STEPS; s++) {
             int v = l->val[s];
             if (v == LOCK_NONE)
                 continue;
@@ -2288,7 +2638,7 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
     else if (!strcmp(cmd, "weavesteps")) {          /* weavesteps PAT: the WEAVE track's pattern: each step's tracks, length */
         const wvpat_t *wp = &pats.weave[(atoi(a) - 1) & (NPATT - 1)];
         printf("  weave pattern %d: %d sixteenths\n", atoi(a), wp->len);
-        for (int s2 = 0; s2 < NSTEP; s2++)
+        for (int s2 = 0; s2 < WV_NSTEP; s2++)
             if (wv_mask(&wp->st[s2]))
                 printf("    %2d: tracks 0x%03x len %d\n", s2 + 1, (unsigned)wv_mask(&wp->st[s2]), wp->st[s2].len);
     }
@@ -2303,15 +2653,15 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             exit(2);
         }
         if (note <= 0) {
-            memset(&tp->st[s], 0, sizeof tp->st[s]);
+            memset(pat_stw(&pats, tp, s), 0, sizeof(step_t));
         } else {
             uint8_t n1 = (uint8_t)note;
             if (host_kit(atoi(a) - 1)) {             /* a kit track: the sound note on the step, alone */
-                kit_set(&tp->st[s], 0);
-                kit_add(&tp->st[s], note);
-                tp->st[s].vel = (uint8_t)vel;
+                kit_set(pat_stw(&pats, tp, s), 0);
+                kit_add(pat_stw(&pats, tp, s), note);
+                pat_stw(&pats, tp, s)->vel = (uint8_t)vel;
             } else
-                step_set_notes(&tp->st[s], &n1, 1, vel);
+                step_set_notes(pat_stw(&pats, tp, s), &n1, 1, vel);
         }
     } else if (!strcmp(cmd, "chord")) {             /* chord T PAT S LEN N1 N2 [N3 [N4]]: notes on one step */
         char w[4][16] = {{0}};
@@ -2326,8 +2676,8 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
             printf("no step %s %s %s\n", a, b, c);
             exit(2);
         }
-        step_set_notes(&tp->st[s], notes, n, 90);
-        tp->st[s].len = (uint8_t)atoi(d);
+        step_set_notes(pat_stw(&pats, tp, s), notes, n, 90);
+        pat_stw(&pats, tp, s)->len = (uint8_t)atoi(d);
     } else if (!strcmp(cmd, "scene"))
         engine_scene((atoi(a) - 1) & (NSCENE - 1), 0);
     else if (!strcmp(cmd, "punch")) {               /* punch KEY on|off: through the key's punch bit, on the group */
@@ -2503,27 +2853,6 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         }
         fclose(f);
     }
-    else if (!strcmp(cmd, "statesave") || !strcmp(cmd, "stateload")) {   /* statesave FILE / stateload FILE: the live
-                                                     * mirror's state (app.c app_state_get) to a file, and taken from
-                                                     * one as live.html's copy takes it (tests/scenarios/live*.xy) */
-        static uint32_t sb[MR_STATE_MAX / 4u];
-        int save = cmd[5] == 's';
-        uint32_t n = 0;
-        FILE *f = fopen(a, save ? "wb" : "rb");
-        if (!f)
-            host_die(save ? "statesave: cannot write" : "stateload: cannot read", a);
-        if (save) {
-            n = app_state_get((uint8_t *)sb, sizeof sb);
-            if (!n)
-                host_die("statesave: the state is larger than MR_STATE_MAX", a);
-            fwrite(sb, 1, n, f);
-        } else {
-            n = (uint32_t)fread(sb, 1, sizeof sb, f);
-            app_state_set((const uint8_t *)sb, n);
-        }
-        fclose(f);
-        run_ms(1);
-    }
     else if (!strcmp(cmd, "projdump")) {           /* projdump FILE: what the state's project hash covers (pats, proj,
                                                      * proj_par), raw: where two copies differ */
         FILE *f = fopen(a, "wb");
@@ -2535,13 +2864,6 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         fclose(f);
         printf("projdump: pats %u B, proj %u B, proj_par %u B\n", (unsigned)sizeof pats, (unsigned)sizeof proj,
                (unsigned)sizeof proj_par);
-    }
-    else if (!strcmp(cmd, "statesig")) {           /* statesig: the state's signature, as the FM-1 sends it (mirror.c) */
-        static uint32_t sb[MR_STATE_MAX / 4u];
-        uint32_t n = app_state_get((uint8_t *)sb, sizeof sb), h = 2166136261u;
-        for (uint32_t i = 0; i < n; i++)
-            h = (h ^ ((const uint8_t *)sb)[i]) * 16777619u;
-        printf("statesig %08x (%u B)\n", h, n);
     }
     else if (!strcmp(cmd, "projsave")) {           /* projsave SLOT [NAME]: saved into slot 1..3 (as SAVE there) */
         int slot = atoi(a) - 1;

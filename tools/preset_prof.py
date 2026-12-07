@@ -3,7 +3,7 @@
 """The presets' cost: every factory preset (or an engine's) held as a chord of 1, 4, 8 .. notes, its load measured,
 on an attached FM-1 (the profiler: tools/perf_read.py) and in the host's load model (app/host.c meter), side by side.
 
-  tools/preset_prof.py [--engines knit,rayon] [--names a,b] [--voices 1,4,8] [--hold S] [--host-only] [--device-only]
+  tools/preset_prof.py [--engines flora] [--names a,b] [--voices 1,4,8] [--hold S] [--host-only] [--device-only]
                        [--out build/preset_prof]
   tools/preset_prof.py --scenario NAME,NAME..   tests/scenarios/loadmodel.xy from OUT.csv's FM-1 rows (those presets,
                                                 each chord within TOL points: the host's model held to the FM-1)

@@ -64,7 +64,7 @@ const EXPORT_TEXT = {
   muted: (n) => `${plural(n, "track", "tracks")} ${are(n)} muted in this scene and left out.`,
   groove: (n) => `${plural(n, "pattern has", "patterns have")} a groove. MIDI has no way to carry it, so the notes sit on the grid, moved only by each step's nudge.`,
   loop: (n) => `${plural(n, "pattern has", "patterns have")} a loop window. The whole pattern is exported.`,
-  conds: (n) => `${plural(n, "step has", "steps have")} a condition (a chance or a cycle such as 2:4). In the file ${n === 1 ? "it is" : "they are"} plain notes.`,
+  conds: (n) => `${plural(n, "step has", "steps have")} a condition (a chance, a cycle such as 2:4, FILL or LAST). In the file ${n === 1 ? "it is" : "they are"} plain notes.`,
   tricks: (n) => `${plural(n, "step has", "steps have")} tricks. The file leaves them out.`,
   cut: (n) => `${plural(n, "note runs", "notes run")} past the end of ${n === 1 ? "its" : "their"} pattern and ${are(n)} cut there.`,
   shortened: (n) => `${plural(n, "note is", "notes are")} cut short where the same pitch starts again (a MIDI note cannot be held twice at once).`,
@@ -293,7 +293,7 @@ const IMPORT_TEXT = {
   mixed: (n) => `${plural(n, "step", "steps")} had notes with different velocities, lengths or timing. A step has one of each: it keeps the loudest velocity, the longest length and the earliest timing.`,
   offgrid: (n) => `${plural(n, "note", "notes")} did not fall on the step grid and ${are(n)} moved onto the nearest step.`,
   offnudge: (n) => `${plural(n, "note", "notes")} did not fall on the step grid or its nudge and ${are(n)} rounded to the nearest nudge.`,
-  lenround: (n) => `${plural(n, "note's length is", "notes' lengths are")} rounded to a quarter of a step (a whole step past 16).`,
+  lenround: (n) => `${plural(n, "note's length is", "notes' lengths are")} rounded to a quarter of a step (a whole step past 16, a whole beat past 64 steps).`,
   lenmax: (n) => `${plural(n, "note is", "notes are")} longer than ${NSTEP} steps and cut to ${NSTEP}.`,
   stray: (n) => `${plural(n, "note-off has", "note-offs have")} no note before ${n === 1 ? "it" : "them"} and ${are(n)} ignored.`,
   hanging: (n) => `${plural(n, "note is", "notes are")} never switched off and held to the end of the track.`,
@@ -303,10 +303,15 @@ const IMPORT_TEXT = {
   replaced: (n) => `This replaces the ${plural(n, "step", "steps")} now in the pattern, conditions and tricks included.`,
 };
 
-// the length code a note of d ticks gets in a pattern whose step is SL / 8 ticks, and whether it is exact: {code, exact, max}
+// the length code a note of D / 8 ticks gets in a pattern whose step is SL / 8 ticks, and whether it is exact: {code, exact, max}.
+// 1..64 quarter steps; 65..112 whole steps from 17 to 64; 113..160 steps from 68 to 256, four (a beat) each
 function lengthCode(D, SL) {
-  const w = roundAway(D / SL);
   if (D > NSTEP * SL) return { code: LEN_MAX, exact: false, max: true };
+  const w = roundAway(D / SL);
+  if (w > 64) {
+    const beats = Math.min(48, roundAway((D - 64 * SL) / (4 * SL)));
+    return { code: 112 + beats, exact: (64 + 4 * beats) * SL === D, max: false };
+  }
   if (w >= 17) return { code: 48 + w, exact: w * SL === D, max: false };
   const q = Math.min(64, Math.max(1, roundAway(D * 4 / SL)));
   return { code: q, exact: q * SL === D * 4, max: false };

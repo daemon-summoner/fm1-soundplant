@@ -22,6 +22,9 @@ EFFECTS = ["off", "drive", "rat", "fold", "crush", "ring", "tilt", "tape", "samp
 XDEF = {"lofi": (40, 0, 0, 0), "phaser": (80, 0, 0, 0), "chorus": (127, 0, 0, 0), "delay": (64, 127, 0, 0),
         "reverb": (12, 48, 0, 0)}
 NOLFO = ("off", 3, 64, "filter", 0, 1)
+ME_TARGETS = ["pitch", "E1", "E2", "E3", "E4", "X1", "X2", "X3", "X4", "O2FINE", "O2SHAPE", "KSYNC", "KSWEEP", "KCROSS",
+              "KSUB", "RDEPTH", "RFB", "CUT", "RES", "FENV", "KTRK", "PAN", "HPF"]   # synth.c ME_TARGET, in order
+NOMENV = (0, 0, 64, 0, 64, 64, 0)                    # synth.c ME_P's defaults: off
 NOFX1 = ("off", 64, 64, 0, 127, 0, 0, 0, 0)
 NOFX2 = ("off", 0, 0, 0, 127, 0, 0, 0, 0)
 
@@ -42,7 +45,7 @@ PRESETS = []
 def P(name, role, source, e2, e3, e4, mode="poly", glide=0, bend=2, volume=100, amp=(0, 64, 127, 40),
       fenv=(0, 64, 0, 40), filter=("lp24", 127, 0, 64, 64), sends=(0, 0), lfo=None, fx1=None, fx2=None,
       g2=("off", 64, 64, 0), fine=64, sub=0, sub_wave="sine", width=0, shaper=0, env_mod=64, env_dst="timbre",
-      drift=0, lowcut=0, octave=None, genres=()):
+      drift=0, lowcut=0, menv=(), octave=None, genres=()):
     assert role in ROLES, (name, role)
     assert source in SOURCES, (name, source)
     assert len(name) <= 11 and name == name.lower(), name
@@ -58,6 +61,18 @@ def P(name, role, source, e2, e3, e4, mode="poly", glide=0, bend=2, volume=100, 
     oc = octave if octave is not None else (-2 if role == "bass" else 0)
     assert -2 <= oc <= 2, (name, oc)
     knobs = [SOURCES.index(source), e2, e3, e4]
+    # menv: up to two mod envelopes (target, attack, decay, sustain, release, amount, loop); the target "pitch", a knob by
+    # name (KNOBS) or a TP_ name (ME_TARGETS); amount 64 = none
+    me = []
+    assert len(menv) <= 2, (name, menv)
+    for e in menv:
+        assert len(e) == 7 and e[6] in (True, False), (name, e)
+        t = e[0]
+        t = "E%d" % (KNOBS["flora"].index(t) + 1) if t in KNOBS["flora"] else t
+        assert t in ME_TARGETS, (name, e)
+        assert all(isinstance(v, int) and 0 <= v <= 127 for v in e[1:6]), (name, e)
+        me += [ME_TARGETS.index(t) + 1, *e[1:6], int(e[6])]
+    me += list(NOMENV) * (2 - len(menv))
     xs = (g2[1], g2[3], sub, width)
     vals = [*knobs, glide, bend, volume, *amp, *fenv, filter[1], filter[2], filter[3], filter[4],
             *sends, lf[1], lf[2], lf[4], lf[5], *xs, fine, g2[2], shaper, env_mod, drift, lowcut]
@@ -66,7 +81,8 @@ def P(name, role, source, e2, e3, e4, mode="poly", glide=0, bend=2, volume=100, 
                         volume=volume, amp=tuple(amp), fenv=tuple(fenv), filter=tuple(filter), sends=tuple(sends),
                         lfo=tuple(lf), fx1=ch, fx2=ins, x=xs, g2_mode=G2MODES.index(g2[0]), g2_shape=g2[2],
                         fine=fine, shaper=shaper, env_mod=env_mod, env_dst=ENVDSTS.index(env_dst),
-                        sub_wave=SUBS.index(sub_wave), drift=drift, lowcut=lowcut, octave=oc, genres=tuple(genres)))
+                        sub_wave=SUBS.index(sub_wave), drift=drift, lowcut=lowcut, menv=tuple(me), octave=oc,
+                        genres=tuple(genres)))
 
 
 def smp(name):

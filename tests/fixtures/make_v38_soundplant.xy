@@ -1,0 +1,43 @@
+# a SoundPlant format 38 project, from before the pages and the arp's gate (format 39): each pattern its own 64 steps,
+# the arp's length short / medium / long (0..2), "not FILL" as 136, the generative suite's, Chord Studio's and Glitch
+# Lab's state; saved by that build (5dba138), for the migration's test (tests/scenarios/migrate37.xy). The same project
+# as make_v37_soundplant.xy, with Chord Studio on (mel), the Metal bank, voice leading off, chord track 6 and Glitch Lab
+# on its lab mode, the drums, intensity 90 (none of them a default).
+# Run by a format 38 build: its soundplant_host tests/fixtures/make_v38_soundplant.xy OUT
+wait 300
+bpm 97
+turn ALGO 1
+expect trk 2
+tap ARP
+turn SELECT 2
+expect page Gen
+spin K1 1
+wait 40
+step 2 1 1 60 100
+step 2 1 64 67 90
+step 2 3 5 62 80
+chord 3 2 9 8 60 64 67
+step 8 8 16 70 70
+step 10 8 1 2 100
+lock 2 3 5 cut 30
+hits 1 1 1 x...x...x...
+hits 1 1 2 x.......x...
+chance 1 1 5 136
+chance 1 1 9 136 2
+param 1 player 1
+param 1 ap1 0
+param 2 player 1
+param 2 ap1 2
+step 2 1 5 52 100
+lock 2 1 5 ap1 1
+param 3 player 4
+param 3 ap1 2
+chordstudio on 1
+chordstudio bank 5
+chordstudio vlead 0
+chordstudio chtrk 6
+glitch mode 1
+glitch target 1
+glitch intensity 90
+projsave 1 v38_soundplant_test
+storesave tests/fixtures/store_v38_soundplant.bin

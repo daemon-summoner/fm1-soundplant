@@ -125,6 +125,9 @@ const smp_t *smp_get(int i)
 }
 
 const smp_t *(*volatile smp_get_far)(int i) = smp_get;
+#ifdef PLAT_HOST
+uint16_t smp_rev(int i) { return i >= 0 && i < SMP_NFACT && fact[i].n ? 0 : smp_gen; }
+#endif
 
 const char *smp_name(int i)
 {
@@ -179,8 +182,14 @@ static void ima_span(const smp_t *s, uint32_t i, uint32_t n, int32_t *ppred, int
     ima_run(s->adp2, 0, n - k, ppred, pidx, out ? out + k : 0);
 }
 
+#ifdef PLAT_HOST
+uint32_t smp_fills;
+#endif
 void smp_fill(smp_cache_t *c, const smp_t *s, int32_t w)
 {
+#ifdef PLAT_HOST
+    __atomic_fetch_add(&smp_fills, 1u, __ATOMIC_RELAXED);   /* both cores' threads in the stress test */
+#endif
     uint32_t n = s->n > (uint32_t)w ? s->n - (uint32_t)w : 0u, k;
     int32_t pred, idx;
     if (n > SMP_WIN + 1u)
@@ -328,11 +337,134 @@ int smp_bank_crc(uint32_t len, uint32_t *crc)
     return 0;
 }
 
+volatile uint16_t smp_gen;
+
+static uint32_t cut_f(const uint8_t *p, int k)   /* (slice 1's: sample.h cuts_t; a sample's own points begin with a 0) */
+{
+    uint32_t f;
+    if (!k && (!p[0] || p[0] >= SMP_NCUT))
+        return 0;
+    f = (uint32_t)p[k ? 2 * k : 2 * (int)SMP_NCUT - 2] | (uint32_t)p[k ? 2 * k + 1 : 2 * (int)SMP_NCUT - 1] << 8;
+    return !k && f == 0xFFFFu ? 0u : f;
+}
+uint32_t smp_cut_at(smp_pts_t pt, uint32_t n, int ns, int k)
+{
+    uint32_t f;
+    if (!pt.n)
+        return (uint32_t)k * n / (uint32_t)ns;
+    if (k >= (int)pt.n)
+        return n;
+    f = cut_f(pt.p, k);
+    return (n >> 16) * f + (((n & 0xFFFFu) * f) >> 16);
+}
+int cuts_valid(smp_pts_t pt, uint32_t n)
+{
+    uint32_t a, b;
+    if (pt.n < 2u || pt.n > SMP_NCUT)
+        return 0;
+    a = smp_cut_at(pt, n, 1, 0);
+    for (int k = 1; k <= (int)pt.n; k++, a = b) {
+        b = smp_cut_at(pt, n, 1, k);
+        if (b < a + SMP_CUT_MIN)
+            return 0;
+    }
+    return 1;
+}
+
+static uint32_t chk(uint32_t h, uint32_t v) { return (h ^ v) * 0x9E3779B1u; }
+uint8_t smp_check(const smp_t *s)
+{
+    uint32_t h = 0;
+    for (const char *p = s->name; *p; p++)       /* (it always ends in a 0; a counted loop came out unrolled, 100 B more) */
+        h = chk(h, (uint8_t)*p);
+    h = chk(chk(chk(chk(h, s->n), s->rate), s->root), s->bars);
+    return (uint8_t)(h >> 24);
+}
+int smp_from(const smp_t *s, const uint8_t *trk)
+{
+    if (trk && trk[1] == smp_check(s) && cuts_valid(smp_pts(s, trk, CUTS_TRK), s->n))
+        return CUTS_TRK;
+    return s->ncut ? CUTS_SMP : CUTS_EVEN;
+}
+
+static void cut_put(cuts_t *c, int k, uint32_t f)
+{
+    c->v[2 * k] = (uint8_t)f;
+    c->v[2 * k + 1] = (uint8_t)(f >> 8);
+}
+int cuts_edit(cuts_t *c, int what, int k, int d, uint32_t n)
+{
+    int cnt = c->v[0], i;
+    int32_t f, to, gap, first = what == CE_START ? 0 : (int32_t)cut_f(c->v, 0);
+    if (what == CE_START) {
+        if (d < 2 || d > (int)SMP_NCUT)
+            return CE_SAME;
+        for (i = 0; i < d; i++)
+            cut_put(c, i, (uint32_t)i * 65536u / (uint32_t)d);
+        cnt = d;
+    } else {
+        if (k < 0 || k >= cnt)
+            return CE_SAME;
+        f = (int32_t)cut_f(c->v, k);
+        to = k + 1 < cnt ? (int32_t)cut_f(c->v, k + 1) : 65536;
+        if (what == CE_ADD) {
+            if (cnt + (first != 0) >= (int)SMP_NCUT)   /* (the last one's place is taken) */
+                return CE_MAX;
+            for (i = cnt++; i > k + 1; i--)
+                cut_put(c, i, cut_f(c->v, i - 1));
+            cut_put(c, k + 1, (uint32_t)(f + to + 1) >> 1);
+        } else if (!k && (what == CE_REMOVE || cnt >= (int)SMP_NCUT)) {
+            return CE_FIRST;
+        } else if (what == CE_REMOVE) {
+            if (cnt <= 2)
+                return CE_MIN;
+            for (cnt--; k < cnt; k++)
+                cut_put(c, k, cut_f(c->v, k + 1));
+        } else {                                 /* (as cutRange: a whole sample more than the least, the floors
+                                                  * cannot close it; where it is now always allowed) */
+            gap = (int32_t)(((SMP_CUT_MIN + 1u) * 65536u + n - 1u) / n);
+            to -= gap;
+            i = k ? (int32_t)cut_f(c->v, k - 1) + gap : 0;
+            to = to < f ? f : to;                /* the most it can be, and the least */
+            i = i > f ? f : i;
+            d = d > 65536 ? 65536 : d < -65536 ? -65536 : d;   /* (any int: no overflow) */
+            to = f + d > to ? to : f + d < i ? i : f + d;
+            if (to == f)
+                return CE_SAME;
+            if (k)
+                cut_put(c, k, (uint32_t)to);
+            else
+                first = to;
+        }
+    }
+    c->v[0] = (uint8_t)cnt;
+    for (i = 2 * cnt; i < (int)sizeof c->v; i++)
+        c->v[i] = 0xFFu;
+    if (first)
+        cut_put(c, (int)SMP_NCUT - 1, (uint32_t)first);
+    return cuts_valid(smp_pts(0, c->v, CUTS_TRK), n) ? CE_OK : CE_SHORT;
+}
+
+/* a sample's slice points, its other fields set: cnt if they are good, else 0 (it plays without them) */
+static uint32_t cuts_ok(const smp_t *s, uint32_t cnt, uint32_t ck)
+{
+    const uint32_t tb = (2u * cnt + 3u) & ~3u;
+    uint32_t room;
+    smp_pts_t pt;
+    if (cnt < 2u || cnt > SMP_NCUT || ck < SMP_BANK_HDR + tb)
+        return 0;
+    pt.p = vptr(ck - tb, &room);
+    pt.n = cnt;
+    if (!pt.p || room <= tb || pt.p[0] || pt.p[1])   /* (in the checkpoints' window; the first is 0) */
+        return 0;
+    return cuts_valid(pt, s->n) ? cnt : 0u;
+}
+
 /* the header (tools/sampleio.py user_bank): magic, version 2, count, data length, CRC, the bank's size it was
  * made for, then up to 44 entries of 40 bytes from byte 64: name (12), ADPCM, checkpoints (virtual offsets in
- * the bank), samples, loop start, loop end, root, flags (SMP_E_FACTORY), bars, a spare, rate (Hz, 16 bits), two spare. Each entry
- * checked against the data (its checkpoints in one window, its ADPCM in one or running on into the next), the
- * data against its CRC */
+ * the bank), samples, loop start, loop end, root, flags (SMP_E_FACTORY), bars, slices (sample.h smp_cuts: its own
+ * points, left out if they are not good), rate (Hz, 16 bits), two spare. Each entry checked against the data (its
+ * checkpoints in one window, its ADPCM in one or running on into the next), the data against its CRC */
 int smp_user_scan(void)
 {
     const uint8_t *h;
@@ -367,6 +499,7 @@ int smp_user_scan(void)
                 n > end - adp || !(s->adp = vptr(adp, &room)) || room < n)
                 return 0;
             s->ck = 0, s->adp2 = 0, s->split = s->n = n, s->ls = s->le = 0, s->rate = 0, s->root = 60, s->bars = 0;
+            s->ncut = 0;
             for (k = 0; k < SMP_NAME - 1 && e[k] >= 32u && e[k] < 127u; k++)
                 s->name[k] = (char)e[k];
             s->name[k] = 0;
@@ -397,6 +530,7 @@ int smp_user_scan(void)
         s->rate = (uint16_t)rate;
         s->root = e[32];
         s->bars = e[34] <= SMP_BARS_MAX ? e[34] : 0u;
+        s->ncut = blk == SMP_BLK ? cuts_ok(s, e[35], ck) : 0u;
         for (k = 0; k < SMP_NAME - 1 && e[k] >= 32u && e[k] < 127u; k++)
             s->name[k] = (char)e[k];
         s->name[k] = 0;
@@ -434,6 +568,8 @@ int smp_user_scan(void)
                     }
             moved[i] = m;
         }
+        __asm__ volatile("" ::: "memory");
+        smp_gen++;                            /* (the samples written, none seen yet: vis_n, user_n below) */
         vis_n = (uint8_t)nv;
         wt_n = (uint8_t)nw;
     }

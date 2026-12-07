@@ -789,11 +789,29 @@ static void gx_glitch(int kind, unsigned amt, uint32_t ks)
 }
 
 /* ---------------------------------------------------------------- the page --- */
+/* a pattern's settings and the bytes of its step pages, not which pages hold them (the allocator's choice: a copy or an
+ * undo of the same song must grow the same garden) */
+static uint32_t hash_pat_steps(uint32_t h, const tpat_t *tp)
+{
+    tpat_t own = *tp;
+    memset(own.pg, 0, sizeof own.pg);
+    h = hash_pat(h, &own);
+    for (int q = 0; q < NQUART; q++) {
+        const uint32_t *w;
+        if (!tp->pg[q])
+            continue;
+        w = (const uint32_t *)(const void *)&pats.page[tp->pg[q] - 1];
+        h = hash_u(h, (uint32_t)q);
+        for (uint32_t i = 0; i < sizeof(page_t) / 4u; i++)
+            h = hash_u(h, w[i]);
+    }
+    return h;
+}
 static void garden_feed(int t)                       /* one track's patterns + generative state into the seed */
 {
     const tpat_t *tp = tpat(t);
     int alive = pats.gen.trk[t].mode != GEN_OFF;
-    uint32_t ph = hash_pat(2166136261u, tp);
+    uint32_t ph = hash_pat_steps(2166136261u, tp);
     if (pats.gen.trk[t].mode != GEN_OFF)
         ph ^= (uint32_t)pats.gen.trk[t].mode * 2654435761u ^ pats.gen.trk[t].seed;
     for (int s = 0; s < NSTEP && !alive; s++)

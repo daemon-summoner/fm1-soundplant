@@ -9,7 +9,7 @@
         library: the presets page, app/web/presets, places them on the FM-1's slots); send takes them to U(N) on
   tools/soundplant_presets.py list PACK.syx         each preset and kit in a pack: its slot, its name, its presets format
   tools/soundplant_presets.py export PACK.syx       the FM-1's user presets and kits as a pack (USER_GET, KIT_GET)
-  tools/soundplant_presets.py frombackup BACKUP.soundplant8 PACK.syx
+  tools/soundplant_presets.py frombackup BACKUP.soundplant PACK.syx
                                               a backup's user presets and kits as a pack (any backup: SoundPlant makes an
                                               older format its own when it takes them)
   tools/soundplant_presets.py send PACK.syx [--slot N]
@@ -102,7 +102,7 @@ KIT_LEN, KIT_LEN16 = 321, 315
 
 def preset_len(fmt):
     """a user preset's bytes in presets format fmt (app/project.c preset_len)"""
-    return (79 if fmt >= 17 else 69 if fmt >= 16 else 64 if fmt >= 15 else 63 if fmt >= 14 else 59 if fmt >= 13
+    return (93 if fmt >= 20 else 79 if fmt >= 17 else 69 if fmt >= 16 else 64 if fmt >= 15 else 63 if fmt >= 14 else 59 if fmt >= 13
             else 55 if fmt >= 12 else 53 if fmt >= 9 else 52)
 
 
@@ -138,7 +138,7 @@ def name_of(data):
 
 
 def backup_items(b):
-    """a SoundPlant backup (.soundplant8, any version) -> [(kind, fmt, bytes)]: its user presets (OBJ_UP0, OBJ_UP1 from presets
+    """a SoundPlant backup (.soundplant, any version) -> [(kind, fmt, bytes)]: its user presets (OBJ_UP0, OBJ_UP1 from presets
     format 19; the presets object's 16 before) and its kits (the presets object's: KIT_LEN from 17, KIT_LEN16 from 11),
     each as it was saved, in its format (SoundPlant makes an older one its own when it takes it)"""
     if b[:4] != b"LM8B":

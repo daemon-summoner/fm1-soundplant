@@ -5,14 +5,16 @@
 // stream of patterns_t (app/seq/pattern.h), both LZ-packed by app/lz.c, whose compressor lzCompress() repeats exactly.
 //
 // What the model holds: the user presets' and kits' names, and for each slot its settings (tempo, groove, start scene
-// ...), its 13 tracks' parameters and names, the 8 instrument tracks' 8 patterns of 64 steps, the 32 scenes and the
-// song. Everything else (the conductor's and the throws' patterns, the weave, the MOD track, the parameter lock lanes,
-// the kit hits' settings, the Mix page's mutes, a preset's sound, the sample sections after the backup) is carried as it
-// was, byte for byte: encode() of a model nothing changed in gives the same file, and a slot whose patterns are
-// unchanged keeps its packed bytes whether or not another part of it changed. tests/host/project_web.mjs checks all of
-// this against images the firmware's simulator made and the simulator's restore of an edited one.
+// ...), its 13 tracks' parameters and names, the 8 instrument tracks' 8 patterns of up to 256 steps, the 32 scenes and
+// the song. A pattern's steps live on pages of 64 in the stream (pattern.h page_t): the model lists all 256 steps of every
+// pattern and encode() gives a quarter that now holds steps a free page, as the FM-1 does. Everything else (the
+// conductor's and the throws' patterns, the weave, the MOD track, the parameter lock lanes, the kit hits' settings, the Mix
+// page's mutes, a preset's sound, the sample sections after the backup) is carried as it was, byte for byte: encode() of a
+// model nothing changed in gives the same file, and a slot whose patterns are unchanged keeps its packed bytes whether
+// or not another part of it changed. tests/host/project_web.mjs checks all of this against images the firmware's
+// simulator made and the simulator's restore of an edited one.
 //
-// Only the format the firmware writes now (PROJ_FORMAT 36) is read: decode() throws on an older slot (the FM-1 migrates it
+// Only the format the firmware writes now (PROJ_FORMAT 39) is read: decode() throws on an older slot (the FM-1 migrates it
 // when it loads it; load and save it there, then back up again), and on a backup of another container version (2: the
 // user presets in their own two objects, after the projects'). A slot's project name (settings_t.name) is not read by
 // the firmware since projects lost their names, so it is not in the model.
@@ -28,9 +30,13 @@ export class ProjectError extends Error {
 }
 
 // ---- constants, from app/app.h, app/project.c, app/seq/pattern.h and app/dsp/synth.h
-export const NTRK = 8, NALLTRK = 13, NSEQT = 10, NPATT = 8, NSTEP = 64, SN = 4, NSCENE = 32, NSONG = 64, NHIT = 48;
-export const NPROJ = 3, NDRUM = 11, NAME_LEN = 12, NENGINE = 3, NTS = 9, NBS = 10, SONG_BARS = 64;
-export const COND_AB = 100, COND_NAB = 35, COND_FILL = 135, COND_NOFILL = 136, COND_MAX = COND_NOFILL, LEN_MAX = NSTEP + 48, NSC = 16;
+export const NTRK = 8, NALLTRK = 13, NSEQT = 10, NPATT = 8, SN = 4, NSCENE = 32, NSONG = 64, NHIT = 48;
+export const PAGE_STEPS = 64, NQUART = 4, NSTEP = PAGE_STEPS * NQUART, NPAGE = NSEQT * NPATT;   // a pattern: up to 4 pages; the project's pool
+export const NPROJ = 3, NDRUM = 11, NAME_LEN = 12, NENGINE = 3, NTS = 9, NBS = 10, SONG_BARS = 64, NRISE = 4, NTAIL = 4;
+// a step's condition: AB cycles, then FILL and LAST in four chances each (100, 75, 50, 25 %), then NOT FILL
+export const COND_AB = 100, COND_NAB = 35, COND_FILL = COND_AB + COND_NAB, COND_LAST = COND_FILL + 4, COND_NFILL = COND_LAST + 4;
+export const COND_MAX = COND_NFILL, LEN_MAX = 160, NSC = 16;
+export const RISE_NAMES = ["off", "1 bar", "2 bars", "4 bars"], TAIL_NAMES = ["cut", "1 beat", "1 bar", "2 bars"];
 export const BUS_FLAVOR_NAMES = ["clean", "tape", "punch", "lo-fi"];
 export const FILL_AUTO_NAMES = ["off", "4 bars", "8 bars", "16 bars"];
 export const CHORD_MODE_NAMES = ["off", "split", "chord", "arp"];
@@ -40,7 +46,7 @@ export const GLITCH_TARGET_NAMES = ["all", "drums", "melodic", "T1", "T2", "T3",
 export const TEMPO_MIN = 400, TEMPO_MAX = 3000;     // tempo x10
 export const EG_DRUMLINE = 1;                       // the kit engine: a step's notes are its sounds as bits
 // parameter indices in a track's par[] (synth.h TP_*)
-export const TP = { ENGINE: 0, VOLUME: 8, LEVEL: 48, PAN: 49, BRAIN: 50, CHAN: 51, N: 344 };
+export const TP = { ENGINE: 0, VOLUME: 8, LEVEL: 48, PAN: 49, BRAIN: 50, CHAN: 51, ME0: 344, N: 358 };   // ME0: the mod envelopes' 14 bytes, last
 export const ENGINE_NAMES = ["flora", "kit", "midi"];
 export const DRUM_SOUND_NAMES = ["kick", "snare", "hat", "open", "clap", "ltom", "htom", "conga", "shaker", "string", "fm"];
 const NOTE_NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
@@ -49,22 +55,24 @@ export const SCALE_SIXTEENTHS = [0.5, 1, 2, 3, 4, 5, 6, 8, 16];   // a pattern's
 const BACKUP_MAGIC = 0x42384D4C, BACKUP_VERSION = 2, BACKUP_OBJS = 24, BACKUP_HEAD = 16, BACKUP_REC = 8;
 const STORE_MAX = 3840, OBJ_PRESETS = 1, PROJ_NOBJ = 7, NSTREAM = 6, POOL_SECTORS = 20;
 const UP0_AT = 1 + NPROJ * PROJ_NOBJ, NUP = 2;       // the records of the two user preset objects (OBJ_UP0, OBJ_UP1), after the projects'
-const PROJ_MAGIC = 0x384D4F4C, PROJ_FORMAT = 38, PROJ_STREAM = 2, PRESETS_FORMAT = 19;
+const PROJ_MAGIC = 0x384D4F4C, PROJ_FORMAT = 39, PROJ_STREAM = 2, PRESETS_FORMAT = 20, KITS_FORMAT_FIRST = 19;
 const GEN_BYTES = 144, CHORD_GLITCH_BYTES = 40;
 const STREAM_HDR = 16, STREAM_CAP = NSTREAM * (STORE_MAX - 4) - (STREAM_HDR - 4);   // project.c: more is MEMORY FULL
 const AUX_MOD = NALLTRK, MUTE_BITS = NSEQT + 1;      // the MOD track: its number in trkSel, and its bit in a scene's mute mask (MOD_BIT)
 const SET_RSV = 32, NRSV = 10, SET_MASTER = SET_RSV + NRSV, NMS = 26, SET_HDR = SET_MASTER + NMS;   // settings_t before trk[]: 68
 const TRK_LEN = TP.N + NAME_LEN + 4, NMIX = NTRK * 3;   // a track: par[], name, rsv[4]; after the 13: the Mix page's mutes (mixm[8], mixk[8][2])
 const TRK_RAW = NALLTRK * TRK_LEN + NMIX;
-const STEP_LEN = 12, TPAT_LEN = NSTEP * STEP_LEN + 8, WVPAT_LEN = 4 + NSTEP * 3, LANE_LEN = 70, SCENE_LEN = 26;
+// patterns_t: the 80 tpat_t (8 settings bytes, then the 4 pages' numbers + 1, 0 none), the pool of 80 pages of 64 steps, then the rest
+const STEP_LEN = 12, TPAT_SET = 8, TPAT_LEN = TPAT_SET + NQUART, PAGE_LEN = PAGE_STEPS * STEP_LEN;
+const WV_NSTEP = 64, WVPAT_LEN = 4 + WV_NSTEP * 3, LANE_LEN = 70, SCENE_LEN = 26;
 const SONG_LEN = 4 + NSONG * 2, HIT_LEN = 5, NLANE = 96;
-const WEAVE0 = NSEQT * NPATT * TPAT_LEN, LANE0 = WEAVE0 + NPATT * WVPAT_LEN, SCENE0 = LANE0 + NLANE * LANE_LEN;
+const PAGE0 = NSEQT * NPATT * TPAT_LEN, WEAVE0 = PAGE0 + NPAGE * PAGE_LEN, LANE0 = WEAVE0 + NPATT * WVPAT_LEN, SCENE0 = LANE0 + NLANE * LANE_LEN;
 const SONG0 = SCENE0 + NSCENE * SCENE_LEN, HIT0 = SONG0 + SONG_LEN, MOD0 = HIT0 + NHIT * HIT_LEN;
 const GEN0 = MOD0 + NPATT * 2 + NSCENE;
 const CHORD0 = GEN0 + GEN_BYTES, GLITCH0 = CHORD0 + 24;
-const RAW_LEN = GEN0 + GEN_BYTES + CHORD_GLITCH_BYTES; // 71804: MOD + gen_store_t (144) + chord/glitch (40)
+const RAW_LEN = GEN0 + GEN_BYTES + CHORD_GLITCH_BYTES; // 72124: MOD + gen_store_t (144) + chord/glitch (40)
 const NTP_SOUND = 39, KIT_KEYS = 264, KIT_NSLOT = 6, UP_PER = 32, NUSER_PRESETS = NUP * UP_PER, NUSER_KITS = 8;
-const PRESET_LEN = NAME_LEN + 1 + NTP_SOUND + 27, KIT_LEN = NAME_LEN + NTP_SOUND + KIT_KEYS + KIT_NSLOT;   // user_preset_t (79), a kit's image
+const PRESET_LEN = NAME_LEN + 1 + NTP_SOUND + 27 + 14, KIT_LEN = NAME_LEN + NTP_SOUND + KIT_KEYS + KIT_NSLOT;   // user_preset_t (93: the 14 mod envelope bytes last), a kit's image
 const PRESETS_KITS = 4, PRESETS_LEN = PRESETS_KITS + NUSER_KITS * KIT_LEN, UP_LEN = 4 + UP_PER * PRESET_LEN;
 
 const u16 = (b, o) => b[o] | b[o + 1] << 8;
@@ -168,7 +176,8 @@ export function lzDecompress(src, pos, left, n) {
 
 // ---- steps and patterns
 export const newStep = () => ({ notes: [0, 0, 0, 0], vel: 0, len: 0, nudge: 0, comp: 0, cval: 0, cond: 0, comp2: 0, cval2: 0 });
-// pattern_init: 16 steps at scale 1, quantise 100, note length half a step
+// pattern_init: 16 steps at scale 1, quantise 100, note length half a step; all NSTEP steps are listed, the ones past the
+// length and in a quarter that has no page in the file empty
 export const newPattern = () => ({
   len: 16, scale: 1, groove: 0, quant: 100, nlen: 50, shape: 0, lstart: 0, lend: 0,
   steps: Array.from({ length: NSTEP }, newStep),
@@ -213,14 +222,17 @@ export function toggleKitSound(pat, i, sound) {
   kitSet(st, kitMask(st) ^ 1 << sound - 1);
   if (stepIsEmpty(st)) resetStep(st); else grow(pat, i);
 }
-// a step's length (len): 0 the pattern's note length; 1..64 quarter steps; 65..112 whole steps from 17 to 64 (pattern.h)
-export const stepLenQuarters = (len) => len <= 64 ? len : (len > LEN_MAX ? NSTEP : len - 48) * 4;
+// a step's length (len): 0 the pattern's note length; 1..64 quarter steps; 65..112 whole steps from 17 to 64; 113..160 steps
+// from 68 to 256, a beat (4 steps) each (pattern.h step_len_q, step_len_code)
+export const stepLenQuarters = (len) => len <= 64 ? len : len <= 112 ? (len - 48) * 4 : (len <= LEN_MAX ? (len - 112) * 4 + 64 : NSTEP) * 4;
 export function stepLenCode(q) {
   if (q <= 64) return q < 1 ? 1 : q;
-  const c = Math.floor((q + 3) / 4) + 48;
-  return c > LEN_MAX ? LEN_MAX : c;
+  const whole = Math.floor((q + 3) / 4);
+  return whole <= 64 ? whole + 48 : Math.min(LEN_MAX, Math.floor((whole - 64 + 3) / 4) + 112);
 }
-// a step's condition: 0 always; 1..99 that chance in %; COND_AB + k the k-th A:B cycle (1:2 2:2 1:3 2:3 3:3 1:4 ... 8:8)
+// a step's condition: 0 always; 1..99 that chance in %; COND_AB + k the k-th A:B cycle (1:2 2:2 1:3 2:3 3:3 1:4 ... 8:8);
+// COND_FILL + k only in a fill bar and COND_LAST + k only on the pattern's last pass before a change, each at 100 - 25 k %;
+// COND_NFILL every bar but a fill's
 export function condAB(k) {
   let n = 2;
   k = Math.min(Math.max(k, 0), COND_NAB - 1);
@@ -229,8 +241,11 @@ export function condAB(k) {
 }
 export function condText(cond) {
   if (cond === 0) return "always";
-  if (cond === COND_FILL) return "FILL";
-  if (cond === COND_NOFILL) return "!FILL";
+  if (cond === COND_NFILL) return "!FILL";
+  if (cond >= COND_FILL) {
+    const k = (cond - COND_FILL) % 4, name = cond < COND_LAST ? "FILL" : "LAST";
+    return k ? `${name} ${100 - 25 * k} %` : name;
+  }
   if (cond < COND_AB) return `${cond} %`;
   const [a, b] = condAB(cond - COND_AB);
   return `${a}:${b}`;
@@ -309,7 +324,7 @@ function buildContainer(version, flags, payloads, sections) {
   return out;
 }
 
-// ---- the user presets (app/project.c): presets format 19. The presets object holds the 8 kits; the 64 presets are 32 each in
+// ---- the user presets (app/project.c): presets format 20 (the kits object is the same since 19). The presets object holds the 8 kits; the 64 presets are 32 each in
 // the two objects after the projects' (OBJ_UP0, OBJ_UP1), each a format word and 32 user_preset_t. Only their names are the model's.
 const nameAt = (b, o) => {
   let s = "";
@@ -328,7 +343,7 @@ function decodePresets(kits, up) {
   const head = [kits, ...up].find((r) => r.length >= 4);
   const format = head ? u32(head, 0) : null;
   const upOk = (r) => !r.length || r.length === UP_LEN && u32(r, 0) === PRESETS_FORMAT;
-  const kitsOk = !kits.length || kits.length === PRESETS_LEN && u32(kits, 0) === PRESETS_FORMAT;
+  const kitsOk = !kits.length || kits.length === PRESETS_LEN && u32(kits, 0) >= KITS_FORMAT_FIRST && u32(kits, 0) <= PRESETS_FORMAT;
   if (!kitsOk || !up.every(upOk)) return { format, presets: null, kits: null, _raw: kits, _up: up };
   const presets = [], kitList = [];
   for (let k = 0; k < NUSER_PRESETS; k++) {
@@ -395,14 +410,38 @@ function decodeStep(raw, o) {
   };
 }
 
-function decodePattern(raw, o) {
-  const p = o + NSTEP * STEP_LEN;
+// tpat_t n (track * NPATT + pattern) is at tpatAt(n), its quarter q's page number (+ 1, 0 none) one byte on; page g (1..NPAGE) is at pageAt(g)
+const tpatAt = (n) => n * TPAT_LEN;
+const pageAt = (g) => PAGE0 + (g - 1) * PAGE_LEN;
+const pageOf = (raw, n, q) => raw[tpatAt(n) + TPAT_SET + q];
+
+// the firmware clears a page number past the pool or one two quarters name (project.c patterns_clamp); such a file is not one it wrote
+function checkPages(raw, where) {
+  const seen = new Uint8Array(NPAGE + 1);
+  for (let n = 0; n < NSEQT * NPATT; n++) {
+    for (let q = 0; q < NQUART; q++) {
+      const g = pageOf(raw, n, q);
+      if (g > NPAGE || g && seen[g]) throw new ProjectError(`${where} is damaged (a pattern names a page the project does not have, or one that another holds).`);
+      seen[g] = 1;
+    }
+  }
+}
+
+function decodePattern(raw, n) {
+  const o = tpatAt(n);
   return {
-    len: raw[p], scale: raw[p + 1], groove: raw[p + 2] << 24 >> 24, quant: raw[p + 3], nlen: raw[p + 4], shape: raw[p + 5],
-    lstart: raw[p + 6], lend: raw[p + 7],
-    steps: Array.from({ length: NSTEP }, (_, k) => decodeStep(raw, o + k * STEP_LEN)),
+    len: raw[o] || NSTEP, scale: raw[o + 1], groove: raw[o + 2] << 24 >> 24, quant: raw[o + 3], nlen: raw[o + 4], shape: raw[o + 5],
+    lstart: raw[o + 6], lend: raw[o + 7],
+    steps: Array.from({ length: NSTEP }, (_, i) => {
+      const g = pageOf(raw, n, Math.floor(i / PAGE_STEPS));
+      return g ? decodeStep(raw, pageAt(g) + i % PAGE_STEPS * STEP_LEN) : newStep();
+    }),
   };
 }
+
+// song_slot_t: scene 5 bits, rise 2, the tail's high bit; the bars 7 bits, the tail's low bit
+const decodeSongSlot = (a, b) => ({ scene: a & 31, rise: a >> 5 & 3, tail: a >> 7 << 1 | b >> 7, rep: b & 127 });
+const songBytes = (s) => [s.scene | s.rise << 5 | s.tail >> 1 << 7, s.rep | (s.tail & 1) << 7];
 
 function decodeScene(raw, o) {
   return {
@@ -453,7 +492,8 @@ function decodeSlot(n, objs) {
   try { pats = lzDecompress(packed, 0, plen, RAW_LEN); } catch (e) { throw new ProjectError(`${where} is damaged (its patterns: ${e.message}).`); }
   if (crc32(pats) !== u32(st, 8)) throw new ProjectError(`${where} is damaged (its patterns do not match their check sum).`);
 
-  const patterns = Array.from({ length: NTRK }, (_, t) => Array.from({ length: NPATT }, (_, p) => decodePattern(pats, (t * NPATT + p) * TPAT_LEN)));
+  checkPages(pats, where);
+  const patterns = Array.from({ length: NTRK }, (_, t) => Array.from({ length: NPATT }, (_, p) => decodePattern(pats, t * NPATT + p)));
   return {
     tempoX10, swing: s[22], groove: s[23], metronome: s[24], lights: s[25], clock: s[26], sendNotes: s[27], oneCore: s[28], usbFull: s[29],
     scene: s[30], trkSel: s[31], rsv: s.slice(SET_RSV, SET_MASTER), master: s.slice(SET_MASTER, SET_HDR),
@@ -462,7 +502,7 @@ function decodeSlot(n, objs) {
     scenes: Array.from({ length: NSCENE }, (_, k) => decodeScene(pats, SCENE0 + k * SCENE_LEN)),
     song: {
       len: pats[SONG0], loop: pats[SONG0 + 1],
-      slots: Array.from({ length: NSONG }, (_, k) => ({ scene: pats[SONG0 + 4 + 2 * k], rep: pats[SONG0 + 5 + 2 * k] })),
+      slots: Array.from({ length: NSONG }, (_, k) => decodeSongSlot(pats[SONG0 + 4 + 2 * k], pats[SONG0 + 5 + 2 * k])),
     },
     chord: {
       on: pats[CHORD0], bank: pats[CHORD0 + 1], complex: pats[CHORD0 + 2], perform: pats[CHORD0 + 3],
@@ -502,18 +542,48 @@ function patchTracks(slot) {
   return trk;
 }
 
-function patchPatterns(slot) {
-  const raw = slot._src.pats.slice();
+function putStep(raw, a, s) {
+  raw.set(s.notes, a);
+  raw[a + 4] = s.vel; raw[a + 5] = s.len; raw[a + 6] = s.nudge & 255; raw[a + 7] = s.comp; raw[a + 8] = s.cval;
+  raw[a + 9] = s.cond; raw[a + 10] = s.comp2; raw[a + 11] = s.cval2;
+}
+
+// a step that is the empty one every quarter without a page reads as
+const stepBlank = (s) => s.notes.every((v) => v === 0) && !(s.vel || s.len || s.nudge || s.comp || s.cval || s.cond || s.comp2 || s.cval2);
+const quarterBlank = (p, q) => p.steps.slice(q * PAGE_STEPS, (q + 1) * PAGE_STEPS).every(stepBlank);
+
+// the page (+ 1) each quarter of the model's patterns is written to, [(track * NPATT + pattern) * NQUART + q]: the one the file
+// gives it, and for a quarter that now holds steps and has none the lowest page no pattern names (pat_page_new); `short` counts
+// the quarters left without one because all NPAGE are named. (The FM-1 then takes a page back from a pattern that holds one
+// wholly past its length; this does not, and says the pool is full.) A page a quarter holds stays its own when its steps are cleared.
+function planPages(slot) {
+  const raw = slot._src.pats, named = new Uint8Array(NPAGE + 1), pg = [];
+  for (let n = 0; n < NSEQT * NPATT; n++) for (let q = 0; q < NQUART; q++) named[pageOf(raw, n, q)] = 1;
+  let free = 1, short = 0;
   slot.patterns.forEach((row, t) => row.forEach((p, k) => {
-    const o = (t * NPATT + k) * TPAT_LEN, q = o + NSTEP * STEP_LEN;
-    p.steps.forEach((s, i) => {
-      const a = o + i * STEP_LEN;
-      raw.set(s.notes, a);
-      raw[a + 4] = s.vel; raw[a + 5] = s.len; raw[a + 6] = s.nudge & 255; raw[a + 7] = s.comp; raw[a + 8] = s.cval;
-      raw[a + 9] = s.cond; raw[a + 10] = s.comp2; raw[a + 11] = s.cval2;
-    });
-    raw[q] = p.len; raw[q + 1] = p.scale; raw[q + 2] = p.groove & 255; raw[q + 3] = p.quant; raw[q + 4] = p.nlen;
-    raw[q + 5] = p.shape; raw[q + 6] = p.lstart; raw[q + 7] = p.lend;
+    for (let q = 0; q < NQUART; q++) {
+      let g = pageOf(raw, t * NPATT + k, q);
+      if (!g && !quarterBlank(p, q)) {
+        while (free <= NPAGE && named[free]) free++;
+        if (free <= NPAGE) { g = free; named[g] = 1; } else short++;
+      }
+      pg.push(g);
+    }
+  }));
+  return { pg, short };
+}
+
+function patchPatterns(slot) {
+  const raw = slot._src.pats.slice(), { pg } = planPages(slot);
+  slot.patterns.forEach((row, t) => row.forEach((p, k) => {
+    const n = t * NPATT + k, o = tpatAt(n);
+    raw[o] = p.len & 255; raw[o + 1] = p.scale; raw[o + 2] = p.groove & 255; raw[o + 3] = p.quant; raw[o + 4] = p.nlen;
+    raw[o + 5] = p.shape; raw[o + 6] = p.lstart; raw[o + 7] = p.lend;
+    for (let q = 0; q < NQUART; q++) {
+      const g = pg[n * NQUART + q];
+      raw[o + TPAT_SET + q] = g;
+      if (g) for (let j = 0; j < PAGE_STEPS; j++) putStep(raw, pageAt(g) + j * STEP_LEN, p.steps[q * PAGE_STEPS + j]);
+    }
   }));
   slot.scenes.forEach((s, k) => {
     const o = SCENE0 + k * SCENE_LEN;
@@ -525,7 +595,7 @@ function patchPatterns(slot) {
   });
   raw[SONG0] = slot.song.len;
   raw[SONG0 + 1] = slot.song.loop;
-  slot.song.slots.forEach((s, k) => { raw[SONG0 + 4 + 2 * k] = s.scene; raw[SONG0 + 5 + 2 * k] = s.rep; });
+  slot.song.slots.forEach((s, k) => raw.set(songBytes(s), SONG0 + 4 + 2 * k));
   if (slot.chord) {
     const c = slot.chord;
     raw[CHORD0] = c.on; raw[CHORD0 + 1] = c.bank; raw[CHORD0 + 2] = c.complex; raw[CHORD0 + 3] = c.perform;
@@ -556,6 +626,36 @@ function slotShape(slot) {
   return "";
 }
 
+// what the firmware would clamp in a step, or cannot store: [does it hold, what is wrong]. Every step of a slot is checked at each
+// touch of the editor, so a step that holds builds no message.
+const STEP_RULES = [
+  [(s, kit) => s.notes.every((v) => isInt(v, 0, kit ? 255 : 127)), "its notes are 0 to 127"],
+  [(s, kit) => !kit || s.notes[1] < 1 << NDRUM - 8 && !s.notes[2] && !s.notes[3], `a kit step holds its sounds 1 to ${NDRUM} only`],
+  [(s) => isInt(s.vel, 0, 127), "the velocity is 0 to 127"],
+  [(s) => isInt(s.len, 0, LEN_MAX), `the length is 0 to ${LEN_MAX}`],
+  [(s) => isInt(s.nudge, -12, 12), "the nudge is -12 to 12"],
+  [(s) => isInt(s.comp, 0, NSC - 1) && isInt(s.comp2, 0, NSC - 1), `its tricks are 0 to ${NSC - 1}`],
+  [(s) => isInt(s.cval, 0, 255) && isInt(s.cval2, 0, 255), "its trick values are bytes"],
+  [(s) => isInt(s.cond, 0, COND_MAX), `its condition is 0 to ${COND_MAX}`],
+];
+
+// the problems a slot has whatever else changed, because its bytes would not show them: a value that spills into another field's bits
+// (the pattern length of 256 is the byte 0; a song part's scene, riser, tail and bars share two bytes), and a quarter without a page
+function unpackable(slot) {
+  const part = slot.song.slots.findIndex((s) => !(isInt(s.scene, 0, NSCENE - 1) && isInt(s.rise, 0, NRISE - 1) && isInt(s.tail, 0, NTAIL - 1) && isInt(s.rep, 0, 127)));
+  if (part >= 0) return `song part ${part + 1}: its scene, riser, tail and bars do not fit the bits the project has for them`;
+  for (let t = 0; t < NTRK; t++) {
+    const k = slot.patterns[t].findIndex((p) => !isInt(p.len, 1, NSTEP));
+    if (k >= 0) return `track ${t + 1} pattern ${k + 1}: its length is 1 to ${NSTEP} steps`;
+  }
+  return pagesProblem(slot);
+}
+
+function pagesProblem(slot) {
+  const { short } = planPages(slot);
+  return short ? `MEMORY FULL: ${short} ${short === 1 ? "quarter" : "quarters"} of patterns hold steps and no page is free (the project has ${NPAGE} pages of ${PAGE_STEPS} steps); clear a pattern on the FM-1 to free its pages` : "";
+}
+
 // what the firmware would clamp or cannot store: the values it would change when it loads the slot
 function slotProblems(slot, n, bad) {
   const at = `Slot ${n + 1}`;
@@ -581,17 +681,11 @@ function slotProblems(slot, n, bad) {
     need(isInt(p.quant, 0, 100) && isInt(p.nlen, 0, 100), `${pp}: its quantise and note length are 0 to 100`);
     need(isInt(p.shape, 0, 255) && isInt(p.lstart, 0, 255) && isInt(p.lend, 0, 255), `${pp}: its shape and loop are bytes`);
     p.steps.forEach((s, i) => {
-      const ss = `${pp} step ${i + 1}`;
-      need(s.notes.every((v) => isInt(v, 0, kit ? 255 : 127)), `${ss}: its notes are 0 to 127`);
-      if (kit) need(s.notes[1] < 1 << NDRUM - 8 && !s.notes[2] && !s.notes[3], `${ss}: a kit step holds its sounds 1 to ${NDRUM} only`);
-      need(isInt(s.vel, 0, 127), `${ss}: the velocity is 0 to 127`);
-      need(isInt(s.len, 0, LEN_MAX), `${ss}: the length is 0 to ${LEN_MAX}`);
-      need(isInt(s.nudge, -12, 12), `${ss}: the nudge is -12 to 12`);
-      need(isInt(s.comp, 0, NSC - 1) && isInt(s.comp2, 0, NSC - 1), `${ss}: its tricks are 0 to ${NSC - 1}`);
-      need(isInt(s.cval, 0, 255) && isInt(s.cval2, 0, 255), `${ss}: its trick values are bytes`);
-      need(isInt(s.cond, 0, COND_MAX), `${ss}: its condition is 0 to ${COND_MAX}`);
+      for (const [holds, what] of STEP_RULES) if (!holds(s, kit)) need(false, `${pp} step ${i + 1}: ${what}`);
     });
   }));
+  const full = pagesProblem(slot);
+  need(!full, full);
   slot.scenes.forEach((s, k) => {
     const sc = `scene ${k + 1}`;
     need(s.pat.every((v) => isInt(v, 0, NPATT - 1)), `${sc}: each track's pattern is 1 to ${NPATT}`);
@@ -606,8 +700,9 @@ function slotProblems(slot, n, bad) {
   need(isInt(slot.song.loop, 0, 1), "the song's loop is 0 or 1");
   slot.song.slots.forEach((s, k) => {   // (the parts past the song's end play nothing; the firmware stores them as 0 bars)
     const live = k < slot.song.len;
-    need(isInt(s.scene, 0, live ? NSCENE - 1 : 255), `song part ${k + 1}: its scene is 1 to ${NSCENE}`);
-    need(isInt(s.rep, live ? 1 : 0, live ? SONG_BARS : 255), `song part ${k + 1}: its bars are 1 to ${SONG_BARS}`);
+    need(isInt(s.scene, 0, NSCENE - 1), `song part ${k + 1}: its scene is 1 to ${NSCENE}`);
+    need(isInt(s.rep, live ? 1 : 0, live ? SONG_BARS : 127), `song part ${k + 1}: its bars are 1 to ${SONG_BARS}`);
+    need(isInt(s.rise, 0, NRISE - 1) && isInt(s.tail, 0, NTAIL - 1), `song part ${k + 1}: its riser and its tail are 0 to ${NRISE - 1}`);
   });
   if (slot.chord) {
     const c = slot.chord;
@@ -645,6 +740,8 @@ function packStream(pats, packed) {
 function slotObjects(slot, n) {
   const shape = slotShape(slot);
   if (shape) throw new ProjectError(`Slot ${n + 1}: ${shape}`);
+  const unfit = unpackable(slot);
+  if (unfit) throw new ProjectError(`Slot ${n + 1}: ${unfit}`);
   const src = slot._src, head = patchHead(slot), trk = patchTracks(slot), pats = patchPatterns(slot);
   const trkSame = same(trk, src.trk), patsSame = same(pats, src.pats), headSame = same(head, src.head);
   if (trkSame && patsSame && headSame) return { objects: src.objects, changed: false };
@@ -671,14 +768,14 @@ function slotObjects(slot, n) {
 
 // ---- the model
 // decode(bytes) -> {container: {version, flags}, presets, slots: [slot | null] x 3, sections: [{tag, data}]}
-// presets: null (none saved) or {format, presets: [{name, engine} | null] x 64, kits: [{name} | null] x 8} (format 19; another
+// presets: null (none saved) or {format, presets: [{name, engine} | null] x 64, kits: [{name} | null] x 8} (format 20; another
 // format: presets and kits null, kept as they are)
 // slot: {tempoX10, swing, groove, metronome, lights, clock, sendNotes, oneCore, usbFull, scene (the start scene, 0-based),
 //   trkSel, rsv, master, tracks: [{name, par (TP.*: engine, level, pan ...), rsv}] x 13 (T1..T8, conductor, throws, FX I,
-//   FX II, weave), patterns[track 0..7][pattern 0..7]: {len, scale, groove, quant, nlen, shape, lstart, lend, steps: [{notes,
-//   vel, len, nudge, comp, cval, cond, comp2, cval2}] x 64}, scenes: [{pat: [track patterns x 10], used, mute (a bit a
+//   FX II, weave), patterns[track 0..7][pattern 0..7]: {len (1..256), scale, groove, quant, nlen, shape, lstart, lend, steps:
+//   [{notes, vel, len, nudge, comp, cval, cond, comp2, cval2}] x 256}, scenes: [{pat: [track patterns x 10], used, mute (a bit a
 //   sequenced track, and the MOD track's last), brainKey, brainScale, brainDeg, weave, kmute}] x 32, song: {len, loop,
-//   slots: [{scene, rep}] x 64}}; trkSel is 0..13 (13 the MOD track)
+//   slots: [{scene, rise, tail, rep}] x 64}}; trkSel is 0..13 (13 the MOD track)
 // A track's mute is the scene's: a scene mutes the tracks in its mask.
 export function decode(bytes) {
   const file = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);

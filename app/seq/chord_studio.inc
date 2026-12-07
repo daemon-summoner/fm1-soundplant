@@ -966,11 +966,11 @@ static uint32_t cs_hash(uint32_t seed, uint32_t salt)
     return x ^ (x >> 16);
 }
 
-static void cs_write_step(tpat_t *tp, int step, const uint8_t *notes, int nnotes, int len_q, int vel, int8_t nudge)
+static void cs_write_step(patterns_t *P, tpat_t *tp, int step, const uint8_t *notes, int nnotes, int len_q, int vel, int8_t nudge)
 {
-    if (step < 0 || step >= NSTEP || nnotes <= 0)
+    if (step < 0 || step >= PAGE_STEPS || nnotes <= 0)
         return;
-    step_t *st = &tp->st[step];
+    step_t *st = pat_stw(P, tp, step);
     for (int i = 0; i < SN; i++)
         st->note[i] = (i < nnotes) ? notes[i] : 0;
     st->len = (uint8_t)(len_q < 1 ? 1 : len_q > 255 ? 255 : len_q);
@@ -1057,18 +1057,9 @@ int seq_chord_gen_prog(seq_t *s, int trk, int pat, int mode)
     tpat_t *tp = &s->P->pat[trk][pat];
     int pat_steps = (bars == 2) ? 32 : 64;
     int spb = (bars == 8) ? 8 : 16; /* steps per bar (8 for 8-bar TS_2 mode, 16 for 2/4-bar TS_1 mode) */
-    tp->len = (uint8_t)pat_steps;
+    pat_free(tp);
+    tp_len_set(tp, pat_steps);
     tp->scale = (uint8_t)(bars == 8 ? TS_2 : TS_1);
-    for (int i = 0; i < NSTEP; i++) {
-        for (int k = 0; k < SN; k++)
-            tp->st[i].note[k] = 0;
-        tp->st[i].len = 0;
-        tp->st[i].vel = 0;
-        tp->st[i].nudge = 0;
-        tp->st[i].comp = SC_NONE;
-        tp->st[i].comp2 = SC_NONE;
-        tp->st[i].cond = 0;
-    }
 
     int written = 0;
     for (int b = 0; b < bars; b++) {
@@ -1080,12 +1071,12 @@ int seq_chord_gen_prog(seq_t *s, int trk, int pat, int mode)
 
         switch (rhythm) {
         case CR_1BAR:
-            cs_write_step(tp, b0, ch_notes[sA], nA, spb * 4 - 2, (b == 0) ? 108 : 96, 0);
+            cs_write_step(s->P, tp, b0, ch_notes[sA], nA, spb * 4 - 2, (b == 0) ? 108 : 96, 0);
             written++;
             break;
         case CR_2BAR:
-            cs_write_step(tp, b0, ch_notes[sA], nA, (spb / 2) * 4 - 2, 104, 0);
-            cs_write_step(tp, b0 + spb / 2, ch_notes[sB], nB, (spb / 2) * 4 - 2, 92, 0);
+            cs_write_step(s->P, tp, b0, ch_notes[sA], nA, (spb / 2) * 4 - 2, 104, 0);
+            cs_write_step(s->P, tp, b0 + spb / 2, ch_notes[sB], nB, (spb / 2) * 4 - 2, 92, 0);
             written += 2;
             break;
         case CR_PUSH16: {
@@ -1093,33 +1084,33 @@ int seq_chord_gen_prog(seq_t *s, int trk, int pat, int mode)
             int mid = spb / 2;
             int push = mid > 1 ? mid - 1 : mid;
             int start = (b > 0 && spb >= 16) ? b0 - 1 : b0;
-            cs_write_step(tp, start, ch_notes[sA], nA, (b0 + push - start) * 4 - 1, 106, 2);
-            cs_write_step(tp, b0 + push, ch_notes[sB], nB, (spb - push) * 4 - 2, 96, -2);
+            cs_write_step(s->P, tp, start, ch_notes[sA], nA, (b0 + push - start) * 4 - 1, 106, 2);
+            cs_write_step(s->P, tp, b0 + push, ch_notes[sB], nB, (spb - push) * 4 - 2, 96, -2);
             written += 2;
             break;
         }
         case CR_332:
             if (spb >= 16) {
-                cs_write_step(tp, b0 + 0, ch_notes[sA], nA, 22, 110, 0);
-                cs_write_step(tp, b0 + 6, ch_notes[sA], nA, 20, 94, 3);
-                cs_write_step(tp, b0 + 12, ch_notes[sB], nB, 14, 100, -2);
+                cs_write_step(s->P, tp, b0 + 0, ch_notes[sA], nA, 22, 110, 0);
+                cs_write_step(s->P, tp, b0 + 6, ch_notes[sA], nA, 20, 94, 3);
+                cs_write_step(s->P, tp, b0 + 12, ch_notes[sB], nB, 14, 100, -2);
                 written += 3;
             } else {
-                cs_write_step(tp, b0 + 0, ch_notes[sA], nA, 11, 108, 0);
-                cs_write_step(tp, b0 + 3, ch_notes[sA], nA, 10, 94, 2);
-                cs_write_step(tp, b0 + 6, ch_notes[sB], nB, 7, 100, 0);
+                cs_write_step(s->P, tp, b0 + 0, ch_notes[sA], nA, 11, 108, 0);
+                cs_write_step(s->P, tp, b0 + 3, ch_notes[sA], nA, 10, 94, 2);
+                cs_write_step(s->P, tp, b0 + 6, ch_notes[sB], nB, 7, 100, 0);
                 written += 3;
             }
             break;
         case CR_TURN:
             if (b == bars - 1 && spb >= 16) {
                 /* 2+1+1 turnaround bar: 3 quick chords resolving back to I! */
-                cs_write_step(tp, b0 + 0, ch_notes[sA], nA, 30, 106, 0);
-                cs_write_step(tp, b0 + 8, ch_notes[sB], nB, 14, 98, 0);
-                cs_write_step(tp, b0 + 12, ch_notes[7], ch_cnt[7] > SN ? SN : ch_cnt[7], 14, 104, 0);
+                cs_write_step(s->P, tp, b0 + 0, ch_notes[sA], nA, 30, 106, 0);
+                cs_write_step(s->P, tp, b0 + 8, ch_notes[sB], nB, 14, 98, 0);
+                cs_write_step(s->P, tp, b0 + 12, ch_notes[7], ch_cnt[7] > SN ? SN : ch_cnt[7], 14, 104, 0);
                 written += 3;
             } else {
-                cs_write_step(tp, b0, ch_notes[sA], nA, spb * 4 - 2, 100, 0);
+                cs_write_step(s->P, tp, b0, ch_notes[sA], nA, spb * 4 - 2, 100, 0);
                 written++;
             }
             break;
@@ -1130,13 +1121,13 @@ int seq_chord_gen_prog(seq_t *s, int trk, int pat, int mode)
                 for (int j = 0; j < 5; j++) {
                     const uint8_t *ns = j < 3 ? ch_notes[sA] : ch_notes[sB];
                     int nn = j < 3 ? nA : nB;
-                    cs_write_step(tp, b0 + SO[j], ns, nn, j == 0 ? 10 : 7, SV[j], (j & 1) ? 4 : 0);
+                    cs_write_step(s->P, tp, b0 + SO[j], ns, nn, j == 0 ? 10 : 7, SV[j], (j & 1) ? 4 : 0);
                     written++;
                 }
             } else {
-                cs_write_step(tp, b0 + 0, ch_notes[sA], nA, 6, 110, 0);
-                cs_write_step(tp, b0 + 3, ch_notes[sA], nA, 5, 92, 3);
-                cs_write_step(tp, b0 + 6, ch_notes[sB], nB, 6, 100, 0);
+                cs_write_step(s->P, tp, b0 + 0, ch_notes[sA], nA, 6, 110, 0);
+                cs_write_step(s->P, tp, b0 + 3, ch_notes[sA], nA, 5, 92, 3);
+                cs_write_step(s->P, tp, b0 + 6, ch_notes[sB], nB, 6, 100, 0);
                 written += 3;
             }
             break;
@@ -1150,7 +1141,7 @@ int seq_chord_gen_prog(seq_t *s, int trk, int pat, int mode)
                 uint8_t n1 = ns[EO[j] % nn];
                 if (j == 5 || j == 7)
                     n1 = (uint8_t)clamp_note(n1 + 12);
-                cs_write_step(tp, b0 + j * stride, &n1, 1, stride * 6, (j % 3 == 0) ? 106 : 86, (j & 1) ? 2 : 0);
+                cs_write_step(s->P, tp, b0 + j * stride, &n1, 1, stride * 6, (j % 3 == 0) ? 106 : 86, (j & 1) ? 2 : 0);
                 written++;
             }
             break;
@@ -1159,11 +1150,11 @@ int seq_chord_gen_prog(seq_t *s, int trk, int pat, int mode)
         default:
             if ((b & 1) == 0) {
                 int span = (b + 1 < bars) ? spb * 2 : spb;
-                cs_write_step(tp, b0, ch_notes[sA], nA, span * 4 - 4, 96, 0);
+                cs_write_step(s->P, tp, b0, ch_notes[sA], nA, span * 4 - 4, 96, 0);
                 written++;
             } else if (b == bars - 1 && spb >= 16) {
                 /* Passing swell turnaround on final half-bar */
-                cs_write_step(tp, b0 + 8, ch_notes[7], ch_cnt[7] > SN ? SN : ch_cnt[7], 30, 92, 0);
+                cs_write_step(s->P, tp, b0 + 8, ch_notes[7], ch_cnt[7] > SN ? SN : ch_cnt[7], 30, 92, 0);
                 written++;
             }
             break;
@@ -1175,21 +1166,16 @@ int seq_chord_gen_prog(seq_t *s, int trk, int pat, int mode)
         int bpat = s->P->scene[s->scene % NSCENE].pat[AUX_BRAIN] % NPATT;
         tpat_t *bp = &s->P->pat[AUX_BRAIN][bpat];
         bp->scale = TS_4; /* quarter-note steps: 4 per bar */
-        bp->len = (uint8_t)(bars * 4 > NSTEP ? NSTEP : bars * 4);
-        for (int i = 0; i < NSTEP; i++) {
-            for (int k = 0; k < SN; k++)
-                bp->st[i].note[k] = 0;
-            bp->st[i].len = 0;
-            bp->st[i].vel = 0;
-        }
-        for (int b = 0; b < bars && b * 4 + 2 < NSTEP; b++) {
+        pat_free(bp);
+        tp_len_set(bp, bars * 4 > PAGE_STEPS ? PAGE_STEPS : bars * 4);
+        for (int b = 0; b < bars && b * 4 + 2 < PAGE_STEPS; b++) {
             int sA = (bars == 8) ? b : (b & 3);
             int sB = (bars == 8) ? ((b + 1) & 7) : ((b + 4) & 7);
             int nA = ch_cnt[sA] > SN ? SN : ch_cnt[sA];
             int nB = ch_cnt[sB] > SN ? SN : ch_cnt[sB];
-            cs_write_step(bp, b * 4, ch_notes[sA], nA, 8, 100, 0);
+            cs_write_step(s->P, bp, b * 4, ch_notes[sA], nA, 8, 100, 0);
             if (rhythm == CR_2BAR || rhythm == CR_PUSH16 || rhythm == CR_332 || rhythm == CR_STAB || rhythm == CR_EMO)
-                cs_write_step(bp, b * 4 + 2, ch_notes[sB], nB, 8, 100, 0);
+                cs_write_step(s->P, bp, b * 4 + 2, ch_notes[sB], nB, 8, 100, 0);
         }
     }
     return written;

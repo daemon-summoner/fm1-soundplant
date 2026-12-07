@@ -1,8 +1,9 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: MPL-2.0
      SoundPlant's project editor: a .soundplant backup (the file the backup page saves) opened in the browser, one of its
-     three project slots edited, and saved as a backup again. A slot's tempo, its tracks' names, levels and pans, the 64-step
-     patterns, the scenes (which pattern each track plays, which are muted) and the song are edited here; the rest of the
+     three project slots edited, and saved as a backup again. A slot's tempo, its tracks' names, levels and pans, the patterns
+     (up to 256 steps), the scenes (which pattern each track plays, which are muted) and the song (each part's scene, bars,
+     riser and tail) are edited here; the rest of the
      file is written back as it was. A pattern, or a scene, is saved as a MIDI file, and a MIDI file imported into a pattern
      with a preview of what it makes. The container and the project's layout are soundplant_project.js, the MIDI files
      soundplant_midi.js (both inlined at the placeholder below by tools/make_pages.py; tests/host/project_web.mjs checks them
@@ -194,7 +195,7 @@
       <div class="pgrid">
         <label>Track<select id="trk"></select></label>
         <label>Pattern<select id="pat"></select></label>
-        <label>Steps in the pattern<input type="number" id="plen" min="1" max="64" step="1" inputmode="numeric" autocomplete="off"></label>
+        <label>Steps in the pattern<input type="number" id="plen" min="1" max="256" step="1" inputmode="numeric" autocomplete="off"></label>
         <label>Each step lasts<select id="pscale"></select></label>
         <label>Note length (% of a step)<input type="number" id="pnlen" min="0" max="100" step="1" inputmode="numeric" autocomplete="off"></label>
         <label><span id="penlabel">Note to toggle</span><select id="pen"></select></label>
@@ -208,7 +209,7 @@
         <div class="chips" id="notechips" role="group" aria-label="Notes on this step"></div>
         <div class="pgrid">
           <label>Velocity (0 to 127)<input type="number" id="svel" min="0" max="127" step="1" inputmode="numeric" autocomplete="off"></label>
-          <label>Length (steps, empty: the pattern's)<input type="number" id="slen" min="0.25" max="64" step="0.25" inputmode="decimal" autocomplete="off"></label>
+          <label>Length (steps, empty: the pattern's)<input type="number" id="slen" min="0.25" max="256" step="0.25" inputmode="decimal" autocomplete="off"></label>
           <label>Nudge (ticks, 24 to a step)<input type="number" id="snudge" min="-12" max="12" step="1" inputmode="numeric" autocomplete="off"></label>
           <label>Plays<select id="scond"></select></label>
           <button class="quiet" id="sclear" type="button">Clear this step</button>
@@ -280,7 +281,7 @@
           tempo. A scene is one MIDI track for each track it plays (muted tracks left out), each for one pass of its pattern. A
           melodic track is on the MIDI channel of its number and a kit on channel 10. Each step's velocity, length and nudge are kept,
           and so are its up to four notes. On import the pattern's step size sets the grid; a note between steps is kept as the step's
-          nudge, or moved onto the step if you turn that off. A groove, a step's condition and tricks, the loop window and the
+          nudge, or moved onto the step if you turn that off. A groove, a step's condition and tricks and the
           parameter lanes are not in the file, and a MIDI file has none of them to give.</p>
         <p id="mmap"></p>
       </details>
@@ -295,13 +296,15 @@
   <p class="small">On the steps, pick the track and the pattern, then a note (or a sound, on a kit track), and move over the grid with
     the arrow keys: Space or Enter turns the note on or off on that step. With the mouse, a click turns a step on or off, and a click
     on a step that is on selects it first. The panel under the grid edits the step you are on: its velocity, how long it holds,
-    a nudge ahead of or behind the beat, and when it plays (always, a chance, or a cycle such as 2:4). A step can hold four notes.</p>
+    a nudge ahead of or behind the beat, and when it plays (always, a chance, a cycle such as 2:4, only in a fill bar, or only on the
+    pattern's last pass before a change). A step can hold four notes. A pattern has up to 256 steps; the grid shows all of them, and the
+    steps past the end of the pattern are dimmed.</p>
   <p class="small">A track's mute belongs to the scene, as on the FM-1: the Scenes section says which pattern each track plays in a
-    scene and which tracks that scene mutes. The song is a list of scenes, each for a number of bars; "Add a part" copies the one
-    before it. Parts are numbered from 1 and the song plays them in order.</p>
+    scene and which tracks that scene mutes. The song is a list of scenes, each for a number of bars, with an optional riser into
+    it and, after a riser, how long its tail runs; "Add a part" repeats the scene and bars of the one before it (with no riser). Parts are numbered from 1 and the song plays them in order.</p>
   <p class="small">In the MIDI section, pick a track and a pattern. "Save as a MIDI file" writes it (or every track of a scene) as a
     Standard MIDI file. "Import a MIDI file" reads one into that pattern: you see the steps it makes and what it could not hold (notes
-    past step 64, more than four at once, drum notes with no kit sound, timing it rounded, other channels) before you press Apply,
+    past step 256, more than four at once, drum notes with no kit sound, timing it rounded, other channels) before you press Apply,
     and "Undo the import" takes it back until you change something else.</p>
   <h2>What it edits, and what it keeps</h2>
   <p class="small">Edited here: the tempo, the scene the project starts on, the eight tracks' names, levels and pans, the eight patterns
@@ -491,8 +494,9 @@ function paintPen() {
                         : Array.from({ length: 127 }, (_, k) => [k + 1, `${noteName(k + 1)} (${k + 1})`]), kit ? penSound : penNote);
 }
 const condItems = (cond) => {
-  const vals = new Set([0, 10, 25, 50, 75, 90, COND_FILL, COND_NOFILL, cond]);
+  const vals = new Set([0, 10, 25, 50, 75, 90, COND_NFILL, cond]);
   for (let k = 0; k < COND_NAB; k++) vals.add(COND_AB + k);
+  for (let k = 0; k < 4; k++) vals.add(COND_FILL + k).add(COND_LAST + k);
   return [...vals].sort((a, b) => a - b).map((v) => [v, v === 0 ? "every time" : condText(v)]);
 };
 function paintStepBox() {
@@ -599,6 +603,10 @@ function renderSong() {
     options(scene, cur().scenes.map((_, n) => [n, String(n + 1)]), Math.min(s.scene, NSCENE - 1));
     const rep = el("input", { type: "number", min: 1, max: SONG_BARS, step: 1, inputmode: "numeric", autocomplete: "off", "aria-label": `Part ${k + 1} bars` });
     rep.value = s.rep;
+    const rise = el("select", { "aria-label": `Part ${k + 1} riser` }), tail = el("select", { "aria-label": `Part ${k + 1} riser tail` });
+    options(rise, RISE_NAMES.map((t, n) => [n, t]), s.rise);
+    options(tail, TAIL_NAMES.map((t, n) => [n, t]), s.tail);
+    tail.disabled = s.rise === 0;
     const act = (label, text, fn) => {
       const b = el("button", { type: "button", class: "quiet", "aria-label": `${label} part ${k + 1}`, text });
       on(b, "click", fn);
@@ -609,12 +617,14 @@ function renderSong() {
       if (Number.isFinite(rep.valueAsNumber)) { s.rep = Math.round(rep.valueAsNumber); songInfo(); touch(); }
     });
     on(rep, "change", () => { rep.value = s.rep; });
+    on(rise, "change", () => { s.rise = +rise.value; tail.disabled = s.rise === 0; touch(); });
+    on(tail, "change", () => { s.tail = +tail.value; touch(); });
     const up = act("Move", "Up", () => moveSong(k, -1)), down = act("Move", "Down", () => moveSong(k, 1));
     up.disabled = k === 0;
     down.disabled = k === g.len - 1;
     return el("li", { class: "part" },
       el("span", { class: "num", text: String(k + 1) }),
-      el("label", {}, "Scene", scene), el("label", {}, "Bars", rep),
+      el("label", {}, "Scene", scene), el("label", {}, "Bars", rep), el("label", {}, "Riser", rise), el("label", {}, "Tail", tail),
       el("span", { class: "acts" }, up, down, act("Copy", "Copy", () => copySong(k)), act("Remove", "Remove", () => removeSong(k))));
   }));
 }
@@ -639,7 +649,7 @@ function copySong(k) {
 function removeSong(k) {
   const g = cur().song;
   g.slots.splice(k, 1);
-  g.slots.push({ scene: 0, rep: 1 });
+  g.slots.push({ scene: 0, rise: 0, tail: 0, rep: 1 });
   g.len--;
   songChanged();
 }
@@ -953,7 +963,7 @@ on($("songloop"), "change", () => { cur().song.loop = $("songloop").checked ? 1 
 on($("partadd"), "click", () => {
   const g = cur().song, prev = g.len ? g.slots[g.len - 1] : null;
   if (g.len >= NSONG) throw new ProjectError(`The song holds ${NSONG} parts at most.`);
-  g.slots[g.len] = { scene: prev ? prev.scene : cur().scene, rep: prev ? prev.rep : 4 };
+  g.slots[g.len] = { scene: prev ? prev.scene : cur().scene, rise: 0, tail: 0, rep: prev ? prev.rep : 4 };
   g.len++;
   songChanged();
 });

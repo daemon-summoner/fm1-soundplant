@@ -1,7 +1,7 @@
 # WAV export page
 
-Idea from gfcalvi's Bsoundplanty (a fork of SoundPlant 0.9.3, MPL-2.0), which exports songs to audio in the browser. Written
-fresh for SoundPlant; nothing taken from Bsoundplanty's code.
+Idea from gfcalvi's Bloomy (a fork of the firmware SoundPlant was made from, at 0.9.3, MPL-2.0), which exports songs to audio in the browser. Written
+fresh for SoundPlant; nothing taken from Bloomy's code.
 
 ## What it does
 

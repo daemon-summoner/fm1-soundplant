@@ -14,8 +14,10 @@
 enum { AUX_BRAIN = NTRK, AUX_PUNCH, AUX_FX1, AUX_FX2, AUX_WEAVE, NALLTRK };   /* (WEAVE: its own steps, wvpat_t) */
 #define NSEQT (AUX_PUNCH + 1)         /* sequenced tracks: 1-8, brain, punch */
 #define NPATT 8                       /* patterns per track */
-#define NSTEP 64                      /* 4 bars of 16 */
-#define NBAR 4
+#define NSTEP 256                     /* a pattern's most steps: 16 bars of 16 (format 39; before: 64) */
+#define NBAR 4                        /* bars shown at once (a group of four: ui.bar / NBAR) */
+#define WV_NSTEP 64                   /* the WEAVE track's steps (wvpat_t): 4 bars */
+#define MOD_STEPS 256                 /* a MOD pattern's most steps (format 39; before: 64) */
 #define SN 4                          /* notes a step may hold */
 #define NKITM 4                       /* kit tracks a scene keeps sound mutes for (the first four kits) */
 #define NSCENE 32                     /* two pages of the 16 white keys (OCT on Arrange and Song) */
@@ -32,7 +34,7 @@ enum { SC_NONE, SC_PULSE, SC_HOLD, SC_MULTIPLY, SC_VELOCITY, SC_RAMP_UP, SC_RAMP
        SC_PORTAMENTO, SC_BEND, SC_TONALITY, SC_JUMP, SC_SKIP_LOCK, SC_SKIP_COMP, SC_SKIP, SC_FLAM, NSC };
 static inline int sc_is_skip(int c) { return c >= SC_SKIP_LOCK && c <= SC_SKIP; }   /* (the flam is after them) */
 #define SC_RANDOM_VAL 9
-#define JUMP_LAST 21                       /* SC_JUMP's values run 0..21 (see below) */
+#define JUMP_LAST 69                       /* SC_JUMP's values run 0..69 (see below) */
 extern const uint8_t SC_DEFAULT[NSC];      /* pulse 3 (= 4), hold 3, multiply 1, velocity 4, ramps 3, random 3,
                                             * portamento 3, bend 0, tonality 3, jump 3, skips 1, flam 3 (0-based
                                             * values) */
@@ -48,7 +50,8 @@ extern const uint8_t SC_DEFAULT[NSC];      /* pulse 3 (= 4), hold 3, multiply 1,
  * SC_TONALITY: ignore progression, transpose only, octave up, fifth up, third up (by the scale), chromatic up,
  *   chromatic down, quantize 33 %, 66 %, 100 %
  * SC_JUMP: to 1, 5, 9, 13 (0..3), forward (skips the next step), back, forward-or-back, stay, align, random (4..9),
- *   then to 17, 21 .. 61 (10..21: a longer pattern's beats; the knob turns through the beats the pattern has first)
+ *   then to 17, 21 .. 253 (10..69: a longer pattern's beats, 22..69 since format 39; the knob turns through the beats
+ *   the pattern has first)
  * SC_SKIP_LOCK / SC_SKIP_COMP / SC_SKIP: a cycle of 1..9 passes (random); which passes play is the cycle's
  *   mode in the value's upper bits: SK_MODE(v) 0 = play on the last pass of the cycle, 1 = skip the last pass,
  *   2 = play only on the first; SK_N(v) = the cycle length value 0..9 */
@@ -57,19 +60,24 @@ extern const uint8_t SC_DEFAULT[NSC];      /* pulse 3 (= 4), hold 3, multiply 1,
 #define SK_VAL(n, mode) ((uint8_t)(((mode) << 4) | (n)))
 
 /* a step's condition: 0 always; 1..99 that chance in %; COND_AB + k = the A:B cycle k (X0X's order
- * 1:2 2:2 1:3 2:3 3:3 1:4 ... 8:8: on the A-th of every B passes of the pattern);
- * COND_FILL = only when live FILL is active or during auto-fill bar; COND_NOFILL = suppressed during fill */
+ * 1:2 2:2 1:3 2:3 3:3 1:4 ... 8:8: on the A-th of every B passes of the pattern); COND_FILL + k only in the bar
+ * before a scene change (the song's next scene, a scene cued) or while FILL is on (the live FILL held, or the glitch
+ * lab's auto-fill bar: seq.c seq_fill_active), COND_LAST + k only on the pattern's last pass before a change, each at
+ * 100 - 25 k % (k 0..3); COND_NFILL every bar but those of FILL. A change is seq.c to_change's. (SoundPlant's
+ * formats 36..38 kept the live FILL's "not FILL" as 136, a step's or a hit's: project.c makes it COND_NFILL) */
 #define COND_AB 100
 #define COND_NAB 35
 #define COND_FILL (COND_AB + COND_NAB)
-#define COND_NOFILL (COND_AB + COND_NAB + 1)
-#define COND_MAX COND_NOFILL
+#define COND_LAST (COND_FILL + 4)
+#define COND_NFILL (COND_LAST + 4)
+#define COND_END (COND_NFILL + 1)     /* past the last */
 
 typedef struct {
     uint8_t note[SN];                 /* MIDI notes, 0 = none (a kit track: its sounds as bits, seq.h kit_*) */
     uint8_t vel;                      /* 1..127 */
     uint8_t len;                      /* 0 = the pattern's note length; 1..64 quarter steps; 65..112 = 17..64 whole
-                                       * steps (a note as long as the pattern: step_len_q) */
+                                       * steps; 113..160 = 68..256 steps, a beat each (a note as long as the pattern:
+                                       * step_len_q) */
     int8_t nudge;                     /* ticks, -12..12 */
     uint8_t comp;                     /* SC_* */
     uint8_t cval;                     /* the component's value 0..9 (skips: SK_VAL) */
@@ -79,11 +87,16 @@ typedef struct {
 /* a kit track's step: any of its NDRUM sounds (1..11), a bit each (bit k: sound k + 1) in note[0] (sounds 1-8) and
  * note[1] (9-11); note[2] and note[3] stay 0, so step_empty holds */
 #define KIT_ALL ((1u << NDRUM) - 1u)
-#define LEN_MAX (NSTEP + 48)          /* a step's longest len: 64 steps */
-static inline int step_len_q(int len) { return len <= 64 ? len : (len > LEN_MAX ? NSTEP : len - 48) * 4; }   /* quarter steps */
-static inline int step_len_code(int q)   /* quarter steps (1..NSTEP * 4) to a len: past 16 steps, whole steps up */
+#define LEN_MAX 160                   /* a step's longest len: 256 steps (113..160: 68 .. 256, a beat each, format 39) */
+static inline int step_len_q(int len)   /* quarter steps */
 {
-    return q <= 64 ? (q < 1 ? 1 : q) : (q + 3) / 4 + 48 > LEN_MAX ? LEN_MAX : (q + 3) / 4 + 48;
+    return len <= 64 ? len : len <= 112 ? (len - 48) * 4 : len <= LEN_MAX ? ((len - 112) * 4 + 64) * 4 : NSTEP * 4;
+}
+static inline int step_len_code(int q)   /* quarter steps (1..NSTEP * 4) to a len: past 16 steps whole steps up, past 64
+                                         * whole beats up */
+{
+    int st = (q + 3) / 4;
+    return q <= 64 ? (q < 1 ? 1 : q) : st <= 64 ? st + 48 : (st - 64 + 3) / 4 + 112 > LEN_MAX ? LEN_MAX : (st - 64 + 3) / 4 + 112;
 }
 static inline uint32_t kit_mask(const step_t *st) { return ((uint32_t)st->note[0] | (uint32_t)st->note[1] << 8) & KIT_ALL; }
 static inline int kit_has(const step_t *st, int sound) { return sound >= 1 && sound <= NDRUM && (kit_mask(st) >> (sound - 1) & 1u); }
@@ -101,9 +114,18 @@ enum { GR_SWING, GR_LILT, GR_WEAVE, GR_STRETCH, GR_DRUNK, GR_JITTER, GR_ACCENT, 
        GR_SWAY, GR_SWELL, NGROOVE };
 extern const char *const GR_NAME[NGROOVE];   /* "swing", "lilt", .. */
 
+/* a pattern's steps come from the project's pool of pages (patterns_t page[]), 64 steps a page, a page for each quarter
+ * of the pattern that has steps written (pg[]: the page + 1, 0 none: a zeroed pattern holds none). A page belongs to
+ * one pattern; one no pattern names is free (pat_page_new finds them). Steps only through pat_st / pat_stw */
+#define PAGE_STEPS 64
+#define NQUART 4                      /* pages a pattern may hold: 256 steps */
 typedef struct {
-    step_t st[NSTEP];
-    uint8_t len;                      /* steps 1..64 */
+    step_t st[PAGE_STEPS];
+} page_t;                             /* 768 bytes */
+#define NPAGE (NSEQT * NPATT)         /* 80: as many as the patterns (a 64-step store each before format 39) */
+#define PAT_STEPS (NQUART * PAGE_STEPS)   /* a pattern's most steps: 256 */
+typedef struct {
+    uint8_t nst;                      /* its steps 1..255, 0 = 256 (tp_len; a project before format 39: 1..64) */
     uint8_t scale;                    /* TS_* */
     int8_t groove;                    /* this track's groove amount -99..99 (the type is the project's) */
     uint8_t quant;                    /* live record quantise 0..100 */
@@ -111,11 +133,15 @@ typedef struct {
     uint8_t shape;                    /* lock smoothing 0..100 */
     uint8_t lstart;                   /* the loop: the first step it plays, 0-based (0 = the first) */
     uint8_t lend;                     /* and where it ends: the last step + 1 (0 = the pattern's end) */
-} tpat_t;                             /* 776 bytes */
+    uint8_t pg[NQUART];               /* its pages, + 1 (0: none, its steps empty); the interrupt reads them as bytes */
+} tpat_t;                             /* 12 bytes (format 39; before: 64 steps of its own then these settings, 776) */
+#define TPAT_SET 8u                   /* the settings, before pg (what a pattern copies besides its steps) */
+static inline int tp_len(const tpat_t *p) { return p->nst ? p->nst : PAT_STEPS; }   /* its steps, 1..256 */
+static inline void tp_len_set(tpat_t *p, int n) { p->nst = (uint8_t)(n >= PAT_STEPS ? 0 : n < 1 ? 1 : n); }
 /* the loop the pattern plays, cropped to its length: steps from .. to - 1 (a pattern never plays outside it) */
 static inline void pat_loop(const tpat_t *p, int *from, int *to)
 {
-    int len = p->len < 1 ? 1 : p->len > NSTEP ? NSTEP : p->len, f = p->lstart < len ? p->lstart : len - 1, e = p->lend;
+    int len = tp_len(p), f = p->lstart < len ? p->lstart : len - 1, e = p->lend;
     *from = f;
     *to = e > f && e < len ? e : len;
 }
@@ -150,11 +176,16 @@ static inline int lane_is_note(unsigned param)   /* a lane of notes, not locks (
 #define TUNE_0 64
 #define TUNE_MAX 24
 typedef struct {
-    uint8_t used, gen;                /* gen: bumped when the slot is reused (the interrupt resets its runtime) */
+    uint8_t used, gen;                /* used: 0 free, else 1 + the page of the pattern's steps it holds (lane_page: a lane
+                                       * covers 64 steps, a pattern's steps 64 .. 127 another lane, format 39; before: 1);
+                                       * gen: bumped when the slot is reused (the interrupt resets its runtime) */
     uint8_t trk, pat;                 /* the track and pattern */
     uint16_t param;                   /* the parameter (synth.h TP_*: past a byte, the kit's keys), or LANE_TUNE */
-    uint8_t val[NSTEP];
+    uint8_t val[64];                  /* (PAGE_STEPS: a page's) */
 } lane_t;                             /* 70 bytes */
+static inline int lane_page(const lane_t *l) { return (int)((l->used - 1u) & (NQUART - 1u)); }
+static inline int lane_on(const lane_t *l, int step) { return l->used && lane_page(l) == (int)((unsigned)step / PAGE_STEPS % NQUART); }
+#define LV(step) ((unsigned)(step) % PAGE_STEPS)   /* a step's place in its lane's val[] */
 
 typedef struct {
     uint8_t pat[NSEQT];               /* each sequenced track's pattern */
@@ -191,14 +222,23 @@ typedef struct {
 static inline uint32_t wv_mask(const wv_step_t *w) { return (uint32_t)w->m0 | (uint32_t)w->m1 << 8; }
 typedef struct {
     uint8_t len, rsv[3];
-    wv_step_t st[NSTEP];
+    wv_step_t st[WV_NSTEP];
 } wvpat_t;                            /* 18 bytes */
 
-typedef struct {
-    uint8_t scene;                    /* 0..15 */
-    uint8_t rep;                      /* 1..SONG_BARS bars (16 sixteenths each, whatever the patterns' lengths; a project
+typedef struct {                      /* (two bytes: the scene and the bars in their low bits, as saved before the riser;
+                                       * a project without one has the high bits 0) */
+    uint8_t scene : 5;                /* 0..NSCENE-1 */
+    uint8_t rise : 2;                 /* a riser into this slot: 0 off, 1 bar, 2 bars, 4 bars (RISE_BARS) */
+    uint8_t tail_hi : 1;              /* its tail after the slot's start (slot_tail): cut, 1 beat, 1 bar, 2 bars */
+    uint8_t rep : 7;                  /* 1..SONG_BARS bars (16 sixteenths each, whatever the patterns' lengths; a project
                                        * saved before counted track 1's spans: its value now reads as bars) */
+    uint8_t tail_lo : 1;
 } song_slot_t;
+_Static_assert(sizeof(song_slot_t) == 2, "a song slot is two bytes in the project");
+static inline int slot_tail(const song_slot_t *sl) { return sl->tail_hi << 1 | sl->tail_lo; }
+static inline void slot_tail_set(song_slot_t *sl, int v) { sl->tail_hi = (uint8_t)(v >> 1 & 1), sl->tail_lo = (uint8_t)(v & 1); }
+#define NRISE 4
+#define NTAIL 4
 
 typedef struct {
     uint8_t len;                      /* slots used, 0 = empty */
@@ -232,14 +272,26 @@ static inline int hit_plain(const hit_t *h) { return !h->cond && !h->comp && !h-
 enum { LS_STEP, LS_LINEAR, LS_EASE_IN, LS_EASE_OUT, LS_SMOOTH, NLS };   /* a MOD lane's shape between its values */
 #define NMODL 8
 typedef struct {
-    uint8_t len;                      /* steps 1..64 */
+    uint8_t nst;                      /* steps 1..255, 0 = 256 (md_len; before format 39: 1..64) */
     uint8_t scale;                    /* TS_1 .. TS_16 */
 } modpat_t;
+static inline int md_len(const modpat_t *m) { return m->nst ? m->nst : MOD_STEPS; }
+static inline void md_len_set(modpat_t *m, int n) { m->nst = (uint8_t)(n >= MOD_STEPS ? 0 : n < 1 ? 1 : n); }
 static inline int lane_is_mod(const lane_t *l) { return l->trk >= LANE_MOD && l->trk <= LANE_MOD + MODT_MST; }
 static inline int lane_mod_tgt(const lane_t *l) { return l->trk - (int)LANE_MOD; }   /* its target's track (MODT_MST) */
 static inline int lane_mod_pat(const lane_t *l) { return l->pat & 7; }
 static inline int lane_glide(const lane_t *l) { return (l->pat & LANE_GLIDE) != 0; }   /* (any shape but step) */
 static inline int lane_shape(const lane_t *l) { return lane_glide(l) ? LS_LINEAR + ((l->pat & LANE_SHAPE) >> 4) : LS_STEP; }
+/* a track's own slice points (2026-11-30): one lane a track, trk LANE_CUTS + the track (past every track and MOD lane),
+ * pat 0, param LANE_CUT (past every parameter and note lane). Its values are no steps': dsp/sample.h cuts_t (the count,
+ * the sample's check, the starts). Nothing plays it as a lane, and no pattern's, step's or MOD edit matches it: engine.c
+ * engine_cuts_* alone find, write and free it. A firmware before frees it when it loads the project */
+#define LANE_CUTS 0x60u
+#define LANE_CUT 0xFFFCu
+static inline int lane_is_cuts(const lane_t *l)
+{
+    return l->trk >= LANE_CUTS && l->trk < LANE_CUTS + NTRK && l->param == LANE_CUT && !l->pat;
+}
 /* a shape over x 0..1 (its share of the way from one value to the next): ease in x^2, ease out 1 - (1 - x)^2, smooth
  * x^2 (3 - 2x), linear x */
 static inline float lane_curve(int sh, float x)
@@ -251,8 +303,8 @@ static inline uint8_t lane_shape_bits(int sh)  /* a shape's bits in pat */
     return sh <= LS_STEP || sh >= NLS ? 0u : (uint8_t)(LANE_GLIDE | (unsigned)(sh - LS_LINEAR) << 4);
 }
 
-/* Per-track multi-mode generative music engine + global Garden Perform Desk (format 37; appended to patterns_t so
- * older stores load cleanly by prefix and default to GEN_OFF). */
+/* Per-track multi-mode generative music engine + global Garden Perform Desk (SoundPlant's own, after scene_mod in
+ * patterns_t: a store without them loads by its length, project.c stream_fixup, and they default to GEN_OFF). */
 enum { GEN_OFF, GEN_SEED, GEN_TURING, GEN_EUCLID, GEN_CONTOUR, NGEN_MODE };
 enum { GR_KICK, GR_PERC, GR_BASS, GR_CHORD, GR_ARP, GR_LEAD, GR_PAD, NGEN_ROLE };
 enum { GP_AAAB, GP_ABAC, GP_CALL, GP_LINEAR, NGEN_PHRASE };
@@ -302,7 +354,8 @@ typedef struct {
 void gen_store_init(gen_store_t *g);
 void gen_trk_defaults(gen_trk_t *g, int trk, int mode);
 
-/* Chord Studio, Split Keyboard & Hold-to-Embellish + MIDI Glitch Lab (format 38; appended after gen). */
+/* Chord Studio, Split Keyboard & Hold-to-Embellish + MIDI Glitch Lab (SoundPlant's own, after gen: absent from an older
+ * store, project.c stream_fixup). */
 enum { CS_OFF, CS_MEL, CS_ARP, CS_FULL, NCS_MODE };
 enum { CB_TRAP, CB_EMO, CB_NEOSOUL, CB_LIQUID, CB_HYPERPOP, CB_METAL, CB_GOSPEL, CB_ANIME,
        CB_LOFI, CB_SYNTHWAVE, CB_HOUSE, CB_CINEMATIC, CB_DREAMPOP, CB_RNB, CB_ACID, CB_POPPUNK, NCBANK };
@@ -376,6 +429,7 @@ void glitch_cfg_init(glitch_cfg_t *g);
 /* the whole pattern store: the project's (in the pool) */
 typedef struct {
     tpat_t pat[NSEQT][NPATT];
+    page_t page[NPAGE];               /* the patterns' steps (format 39 on) */
     wvpat_t weave[NPATT];             /* the WEAVE track's patterns */
     lane_t lane[NLANE];
     scene_t scene[NSCENE];
@@ -383,14 +437,51 @@ typedef struct {
     hit_t hit[NHIT];                  /* the kits' hit settings (format 18 on; an older store: none) */
     modpat_t mod[NPATT];              /* the MOD track's patterns (format 32 on; an older store: empty, 16 steps) */
     uint8_t scene_mod[NSCENE];        /* each scene's MOD pattern + 1, 0 none ("-": a new scene's) */
-    gen_store_t gen;                  /* per-track generative suite + Garden Perform Desk (format 37 on) */
-    chord_cfg_t chord;                /* Chord Studio, Split Keyboard & Hold-to-Embellish (format 38 on) */
-    glitch_cfg_t glitch;              /* MIDI Glitch & Stutter-Edit Lab (format 38 on) */
+    gen_store_t gen;                  /* per-track generative suite + Garden Perform Desk (format 39 on; SoundPlant's 37 before) */
+    chord_cfg_t chord;                /* Chord Studio, Split Keyboard & Hold-to-Embellish (format 39 on; SoundPlant's 38 before) */
+    glitch_cfg_t glitch;              /* MIDI Glitch & Stutter-Edit Lab (format 39 on; SoundPlant's 38 before) */
 } patterns_t;
+/* a track pattern's steps, only ever through these. pat_st reads step i of tp (one of P's patterns): a quarter with
+ * no page reads as empty steps (STEP_NONE). pat_stw is for writing it: a quarter with no page takes a free one
+ * (zeroed, under plat_lock: the interrupt's live recording takes them too); with none free, a scratch step whose writes
+ * go nowhere, and pat_no_room set (the UI says so). Each pointer is good for that one step */
+extern const step_t STEP_NONE;
+extern volatile uint8_t pat_no_room;
+static inline int pat_has(const tpat_t *tp, int i) { return tp->pg[(unsigned)i / PAGE_STEPS % NQUART] != 0; }
+static inline const step_t *pat_st(const patterns_t *P, const tpat_t *tp, int i)   /* (pg[] past the pool never: the
+                                                      * load clamps it, project.c patterns_clamp) */
+{
+    unsigned g = tp->pg[(unsigned)i / PAGE_STEPS % NQUART];
+    return g ? &P->page[g - 1].st[(unsigned)i % PAGE_STEPS] : &STEP_NONE;
+}
+step_t *pat_stw(patterns_t *P, tpat_t *tp, int i);
+void pat_free(tpat_t *tp);                                  /* its pages free, its steps empty (settings kept) */
+/* pages held outside every pattern (+ 1, 0 none): the undo's copies of a pattern's steps 64..255 (ui.c undo_pat), taken
+ * as any pattern's are. Cleared with the store (patterns_init, a load) */
+extern uint8_t pat_held[NQUART];
+int pat_hold(patterns_t *P, int q);                         /* a free page into pat_held[q]: its index, -1 none */
+/* dst becomes a copy of src: settings and steps, on pages of its own (0; -1: the pool ran short, the steps that had no
+ * page left empty). The caller moves the locks */
+int pat_copy(patterns_t *P, tpat_t *dst, const tpat_t *src);
+int pat_pages_free(const patterns_t *P);                    /* the pool's free pages */
+/* the lock the page allocator takes (the app's plat_lock; a test's own) */
+uint32_t pat_lock(void);
+void pat_unlock(uint32_t f);
 void modpats_init(patterns_t *P);     /* the MOD track empty: 16 steps a sixteenth, no scene playing one */
 /* a MOD pattern's lanes (up to NMODL, in the pool's order): their indexes into out, the count */
 int mod_lanes(const lane_t *L, int pat, uint8_t *out);
 int mod_lane_find(const lane_t *L, int pat, int tgt, int param);   /* -1 none */
+/* a MOD lane past 64 steps: the lane mod_lanes names (its first page's) holds steps 1..64 and its runtime; each later
+ * page of values its own lane (the same target, MOD pattern and parameter; its shape bits the first's when made).
+ * mod_lane_pg: lane k's lane for step's page (k itself on the first), -1 none; mod_lane_pgw makes it (-1: none free) */
+int mod_lane_pg(const lane_t *L, int k, int step);
+int mod_lane_pgw(lane_t *L, int k, int step);
+static inline int mod_val_at(const lane_t *L, int k, int step)   /* lane k's value on step, LOCK_NONE none */
+{
+    int j = mod_lane_pg(L, k, step);
+    return j < 0 ? LOCK_NONE : L[j].val[LV(step)];
+}
+void mod_lane_drop(lane_t *L, int k, int wipe);   /* lane k and its pages' lanes gone (wipe: their values cleared, kept) */
 /* a lane for target (tgt, param) on MOD pattern pat, of shape LS_*: -1 the pool full, -2 the pattern has NMODL already */
 int mod_lane_add(lane_t *L, int pat, int tgt, int param, int shape);
 /* MOD lane k to another target (its pattern, kind, steps and values kept: the caller clamps them), in its place: the
@@ -401,8 +492,10 @@ int mod_lane_retarget(lane_t *L, int k, int tgt, int param);
 void pattern_init(tpat_t *p);         /* empty, 16 steps, scale 1, no groove, note length half a step */
 void patterns_init(patterns_t *P);    /* everything empty, scene 1 used with pattern 1 on every track */
 /* lanes */
-int lane_find(const lane_t *L, int trk, int pat, int param);     /* lane index, -1 */
-int lane_alloc(lane_t *L, int trk, int pat, int param);          /* -1 = full */
+/* the lane holding step's values (its page: step / 64; its value then val[LV(step)]), -1 none. A lane of no steps (a
+ * random pattern's pool, a MOD lane, slice points) is the first page's: step 0 */
+int lane_find(const lane_t *L, int trk, int pat, int param, int step);
+int lane_alloc(lane_t *L, int trk, int pat, int param, int step);   /* -1 = full */
 void lane_clear(lane_t *L, int k);
 int lane_count(const lane_t *L);
 int step_has_lock(const lane_t *L, int trk, int pat, int step);
@@ -426,7 +519,7 @@ enum { WV_BARS, WV_STEPS, WV_RHYTHM, WV_NOTES, NWV };
 enum { WK_MEL, WK_KIT, WK_FX };       /* a track's kind of steps: notes (synths, the conductor), a kit's sounds, throws */
 /* ak / bk: a's and b's kinds; notes cross between them (pattern.c notes_cross: a kit's sounds as a pentatonic ladder
  * from C3, notes as sounds by note mod 11, throws only with throws) */
-void weave_step(const tpat_t *a, int ak, const tpat_t *b, int bk, int rule, uint32_t pos, step_t *out);
+void weave_step(const patterns_t *P, const tpat_t *a, int ak, const tpat_t *b, int bk, int rule, uint32_t pos, step_t *out);
 /* the weave written whole into out (KEEP AS PATTERN): a's settings, the longer one's length (by bars: two bars at
  * least), each step weave_step's from the start */
-void pattern_woven(tpat_t *out, const tpat_t *a, int ak, const tpat_t *b, int bk, int rule);
+void pattern_woven(patterns_t *P, tpat_t *out, const tpat_t *a, int ak, const tpat_t *b, int bk, int rule);

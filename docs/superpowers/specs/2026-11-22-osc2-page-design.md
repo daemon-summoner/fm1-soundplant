@@ -1,6 +1,6 @@
 # knit: an Osc 2 page
 
-Testers asked for more from knit's second oscillator (Bsoundplanty, a SoundPlant fork, rebuilt knit with a filter and envelopes
+Testers asked for more from knit's second oscillator (Bloomy, a fork of the firmware SoundPlant was made from, rebuilt knit with a filter and envelopes
 per oscillator: measured at 1.44x to 1.88x a knit voice's cost and +2 KB RAM, so not that). This gives osc 2 its own
 wave instead, at about no cost.
 

@@ -157,7 +157,7 @@ export function nextZero(x, i, dir) {
 
 // the trim's "start" or "end" in p put at sample i -> where it lands. A typed value that is no legal cut is refused; a
 // dragged one (clamp) stops at the nearest legal place. With snap: the nearest zero crossing of x, when the cut stays legal there.
-export function moveCut(x, p, side, i, snap, clamp = false) {
+export function moveEdge(x, p, side, i, snap, clamp = false) {
   if (side !== "start" && side !== "end") throw new Error(`no trim end called ${side}`);
   const n = x.length, min = Math.min(MIN_TRIM, n), isStart = side === "start";
   const pair = (v) => (isStart ? [v, p.end, n] : [p.start, v, n]);
@@ -182,7 +182,7 @@ export function checkLoop(loop, start, end) {
   if (why) throw new RangeError(why);
   return loop;
 }
-// p's loop (else the trim) with its "start" or "end" put at sample i -> the new loop; snap as in moveCut
+// p's loop (else the trim) with its "start" or "end" put at sample i -> the new loop; snap as in moveEdge
 export function moveLoop(x, p, side, i, snap) {
   if (side !== "start" && side !== "end") throw new Error(`no loop end called ${side}`);
   const cur = p.loop || [p.start, p.end], pair = (v) => (side === "start" ? [v, cur[1]] : [cur[0], v]);

@@ -85,7 +85,7 @@ expect noteat 2 1 4 2 57
 expect note 2 1 2 0
 expect note 2 1 10 72
 # a random player keeps one note a step: the first of the keys
-knob 2 player rand
+knob 2 player random
 tap SEL
 row EUCLID
 spin ALGO 2
