@@ -203,6 +203,13 @@ expect gseedsame 0
 wait 600
 expect gseedsame 1
 
+# so does a pattern's own length, no step touched (the settings are hashed with the steps)
+pat 3 1 24
+wait 600
+expect gseedsame 0
+wait 600
+expect gseedsame 1
+
 # a steady arpeggio on T3: its seeds come to rest on the plate's nodal lines and, the harmony holding, bloom there; a scene
 # change withers the beds to dust and the wind takes them, then the next season grows them again
 tap PLAY

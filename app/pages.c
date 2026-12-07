@@ -723,6 +723,17 @@ static char *s_cat(char *b, const char *s)
     return b;
 }
 static uint32_t hash_u(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
+static uint32_t hash_mem(uint32_t h, const void *p, size_t n)   /* n bytes as little-endian words, n a multiple of 4: read by copy,
+                                                                   * for byte structs are not uint32_t objects (gcc hashed stale bytes) */
+{
+    const uint8_t *b = (const uint8_t *)p;
+    for (size_t i = 0; i + 4u <= n; i += 4u) {
+        uint32_t w;
+        memcpy(&w, b + i, sizeof w);
+        h = hash_u(h, w);
+    }
+    return h;
+}
 static uint32_t hash_s(uint32_t h, const char *s)
 {
     while (s && *s)
@@ -5222,13 +5233,7 @@ static int begin_main(uint32_t h)
     return 1;
 }
 #define MAIN_BANDS for (pfx_main(), pic_begin(MAIN_Y, MAIN_H, K_BG); pic_next(); pic_send())
-static uint32_t hash_pat(uint32_t h, const tpat_t *p)
-{
-    const uint32_t *w = (const uint32_t *)(const void *)p;
-    for (uint32_t i = 0; i < sizeof *p / 4u; i++)
-        h = hash_u(h, w[i]);
-    return h;
-}
+static uint32_t hash_pat(uint32_t h, const tpat_t *p) { return hash_mem(h, p, sizeof *p); }
 
 /* Arrange: eleven rows (the tracks), each its pattern and a playhead, mutes dimmed; the scene big at the right */
 #define AR_MH 7                                      /* Arrange's track meters: pixels tall */

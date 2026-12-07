@@ -196,7 +196,7 @@ int main(void)
         {FT_BP12, 70, 0, "BP12"},
         {FT_ACID, 64, 20, "ACID"},
     };
-    char what[96];
+    char what[160];
     for (int i = 0; i < (int)(sizeof C / sizeof C[0]); i++) {
         const double f0 = 440.0 * pow(2.0, (double)(C[i].note - 69) / 12.0);
         double d = 0.0, ref = 0.0, ih, ii, lh, lf;

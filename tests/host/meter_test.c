@@ -112,9 +112,10 @@ static void test_hold(void)
             pk_at_1500 = r.m.pk[0];
         if (t > 1100) {
             mono &= r.m.pk[0] <= prev;
-            if (r.m.pk[0] > r.m.lv[0])
-                smooth &= prev - r.m.pk[0] == met_fall(2u * RATE, 16) || prev - r.m.pk[0] == met_fall(2u * RATE, 16) + 1u ||
-                          prev - r.m.pk[0] == met_fall(2u * RATE, 16) - 1u;
+            if (r.m.pk[0] > r.m.lv[0]) {
+                const int step = prev - r.m.pk[0], fall = (int)met_fall(2u * RATE, 16);
+                smooth &= step >= fall - 1 && step <= fall + 1;
+            }
         }
         if (r.m.pk[0] == r.m.lv[0])
             caught = 1;

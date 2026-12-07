@@ -1,7 +1,9 @@
 # the WAV export's third fixture (tests/host/export_web.mjs): custom slices (Flora's sample source at mode custom).
 # Track 3 plays the sample's own points
 # ("cut": five uneven slices), track 4 points of its own on "plain" (from 4, slice 1 and slice 3 moved); two bars, saved
-# in slot 1 and backed up, then as the host plays them, for the page's render to be compared with
+# in slot 1 and backed up, then as the host plays them, for the page's render to be compared with. The tracks' colour inserts
+# are off (cmix 0): their wow and LFOs run free from boot, so a host that has played a while cannot match a render that
+# starts fresh, and the check is of the slices
 wait 300
 master 4096
 load 0
@@ -13,12 +15,14 @@ param 3 2 17
 param 3 3 64
 param 3 4 6
 param 3 brain 0
+param 3 cmix 0
 param 4 0 0
 param 4 1 5
 param 4 2 18
 param 4 3 64
 param 4 4 6
 param 4 brain 0
+param 4 cmix 0
 cuts 4 even 4
 cuts 4 move 1 3000
 cuts 4 move 3 5000

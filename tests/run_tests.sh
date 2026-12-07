@@ -84,7 +84,7 @@ if printf 'int main(void){return 0;}\n' | $CC -x c -fsanitize=address -o "$OUT/a
         $OUT/flora_asan >/dev/null
         $CC -O1 -g -fsanitize=address -ffp-contract=off -std=c99 -Wall -Wextra -Wdouble-promotion -Werror -DPLAT_HOST \
             -DMST_HEADROOM=1.0f -Iapp/dsp -Ibase/include -o $OUT/fx_asan \
-            tests/host/fx_test.c app/dsp/fx.c app/dsp/efx.c
+            tests/host/fx_test.c app/dsp/fx.c app/dsp/efx.c -lm
         $OUT/fx_asan >/dev/null
         $CC -O1 -g -fsanitize=address -Wall -Wextra -Werror -Wdouble-promotion -DPLAT_HOST \
             -Iapp -Iapp/seq -Iapp/dsp -Ibase/include -Ibuild/gen -o $OUT/chord_glitch_asan \

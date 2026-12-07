@@ -408,13 +408,10 @@ static uint32_t hash_pat_steps(uint32_t h, const tpat_t *tp)
     memset(own.pg, 0, sizeof own.pg);
     h = hash_pat(h, &own);
     for (int q = 0; q < NQUART; q++) {
-        const uint32_t *w;
         if (!tp->pg[q])
             continue;
-        w = (const uint32_t *)(const void *)&pats.page[tp->pg[q] - 1];
         h = hash_u(h, (uint32_t)q);
-        for (uint32_t i = 0; i < sizeof(page_t) / 4u; i++)
-            h = hash_u(h, w[i]);
+        h = hash_mem(h, &pats.page[tp->pg[q] - 1], sizeof(page_t));
     }
     return h;
 }
