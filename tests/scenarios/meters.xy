@@ -1,0 +1,127 @@
+# Meters and cursors: a mixer that makes no sound draws nothing; the level meters and the Master page's bars move while a
+# song plays and come to rest once it stops; a cursor glides to its target and rests there; MOTION still lands it at once
+wait 300
+expect theme 4
+tap GLO
+tap SEL
+row LOAD PROJECT
+wait 40
+turn ALGO 3
+rowdemo 1
+tap SEL
+wait 800
+expect demo 1
+# the autosave redraws the header when it runs, an unrelated change: off
+tap GLO
+turn SELECT 8
+expect page Setup
+tap SEL
+row AUTOSAVE
+turn ALGO -1
+tap HOME
+tap HOME
+tap HOME
+expect page Song
+tap HOME
+expect page Arrange
+settle
+changes 400 0 0
+tap SEQ
+expect page Steps
+tap GLO
+tap GLO
+expect page Mix
+settle
+changes 400 0 0
+turn SELECT 3
+expect page Master_EQ
+settle
+changes 400 0 0
+turn SELECT 2
+turn SELECT 1
+settle
+changes 400 0 0
+# a song plays: the strips' bars and peak marks, the Master page's bars move
+tap HOME
+tap HOME
+tap PLAY
+expect playing 1
+wait 1500
+tap GLO
+tap GLO
+expect page Mix
+changes 300 5 2000
+turn SELECT 3
+expect page Master_EQ
+changes 300 5 2000
+turn SELECT 2
+turn SELECT 1
+changes 300 5 2000
+tap HOME
+tap HOME
+expect page Song
+tap HOME
+expect page Arrange
+changes 300 5 2000
+# it stops: the bars let go and the peak marks come down (the screen still changes), then every meter is at rest
+tap PLAY
+expect playing 0
+wait 300
+changes 300 1 2000
+settle
+changes 400 0 0
+tap SEQ
+tap GLO
+tap GLO
+expect page Mix
+settle
+changes 400 0 0
+turn SELECT 3
+settle
+changes 400 0 0
+turn SELECT 2
+turn SELECT 1
+settle
+changes 400 0 0
+# the cursor: the picked strip's ring glides to its place, then the screen is quiet
+tap HOME
+tap HOME
+tap SEQ
+tap GLO
+tap GLO
+expect page Mix
+settle
+turn ALGO 2
+changes 100 1 100
+settle
+changes 400 0 0
+turn ALGO -2
+changes 100 1 100
+settle
+changes 400 0 0
+tap HOME
+tap HOME
+expect page Song
+tap HOME
+expect page Arrange
+settle
+turn ALGO 1
+changes 100 1 100
+settle
+changes 400 0 0
+# MOTION still: the ring lands at once
+tap GLO
+tap GLO
+turn SELECT 8
+expect page Setup
+tap SEL
+row MOTION
+turn ALGO 1
+expect still 1
+tap HOME
+tap HOME
+expect page Arrange
+settle
+turn ALGO -1
+changes 100 0 1
+changes 400 0 0

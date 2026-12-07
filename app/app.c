@@ -9,6 +9,8 @@
 #include "engine.c"
 #include "cuts.c"
 #include "project.c"
+#include "vec.c"
+#include "meter.h"
 #include "pages.c"
 #include "garden.c"
 #include "ui.c"
@@ -29,6 +31,7 @@ static void work_begin(void);
 static int work_end(uint32_t n);
 #endif
 static int load_force = -1;             /* the script's "load N": the guard sees N %, -1 measured (host.c) */
+static uint32_t xrun_host;              /* the script's "xrun": blocks missed on top of plat_xruns, which the host leaves at 0 (host.c) */
 #endif
 
 _Static_assert(OBJ_NOBJ == 26 && OBJ_PROJ0 == 2, "the store map lists every object (APP_STORE_MAP)");
@@ -111,7 +114,7 @@ void app_init(void)
 
 void app_render(int32_t *lr, uint32_t n, uint32_t gain_q12)
 {
-    uint32_t t0 = render_t0(), pct;
+    uint32_t t0 = render_t0(), pct, xr = plat_xruns();
 #if defined(PLAT_HOST) && !defined(PLAT_WEB)
     int wl;
     work_begin();                                   /* (the simulator's count of the block's work: host.c) */
@@ -131,8 +134,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t gain_q12)
 #else
     pct = load_force >= 0 ? (uint32_t)load_force : pct;
 #endif
+    xr += xrun_host;
 #endif
-    engine_load(pct);                               /* the overload guard's input */
+    engine_load(pct, xr);                           /* the overload guard's input */
 }
 
 void app_panic(void)

@@ -14,6 +14,7 @@
 #include "dsp/drumline.h"
 #include "dsp/d909.h"                 /* d909_res_get, d909_res_ok: the 909 cymbals' samples (the resource region) */
 #include "dsp/fx.h"
+#include "out.h"                     /* SCOPE_N, SCOPE_DECIM, out_t */
 
 extern seq_t seq;
 void engine_sound_new(int trk);                  /* a preset loaded: the track's next notes start afresh (synth.h) */
@@ -21,6 +22,8 @@ void engine_sound_new(int trk);                  /* a preset loaded: the track's
 void engine_lookahead(int on);                   /* the look-ahead on (the default) or off: SOUNDPLANT_LOOKAHEAD=0 */
 uint32_t engine_lookahead_most(void);            /* the most calls a block queued */
 uint32_t engine_lookahead_lost(void);            /* calls that found the queue full */
+void engine_master_hold_stats(uint32_t *held, uint32_t *last, uint32_t *full);   /* calls held for the master on the second core, those in a block's last stretch, the hold full */
+int engine_job_is_master(void (*fn)(uint32_t));  /* the second core's job is the master's stretch (host.c: SOUNDPLANT_CORE2=late) */
 #endif                      /* the sequencer (its pattern pointer is the project's) */
 /* the profiler's stages (samples.c SB_PROF, tools/perf_read.py), in plat_cycles() units: the sequencer and the queue,
  * the synth's voices on the first core and the second core's job (timed where it ran), the drum tracks, FX I, FX II
@@ -44,10 +47,10 @@ extern volatile uint32_t eng_prof_drum[NTRK];          /* each drum track's time
  * output, and what no stage times, running totals as eng_prof's. In PR_MIX: the second core's pair and sends added in,
  * synth_bus_join (the split buses: the second core's share in, the bus's two slots, its gains and sends), the melodic
  * group's filter with the kits' sends joining after it, the synth's meters. PD_DGRPF: the drums' group filter (the DJ
- * filter on the kits, in PR_DRUM). Untimed by the stages: PD_MSTWAIT, the first core waiting for the last stretch's master
- * on the second (mst_finish); PD_GAPS, render_sub's set-up past PR_PREP, the split pairs' clearing and the sends'
+ * filter on the kits, in PR_DRUM). Untimed by the stages: PD_MSTWAIT, the first core waiting for a stretch's master on the
+ * second (mst_finish: before the next stretch, and on the block's last before the output); PD_GAPS, render_sub's set-up past PR_PREP, the split pairs' clearing and the sends'
  * gathering for the next block. PD_M*: master_process's parts (fx.h MP_*, in this order; on either core), PD_MC2 the
- * master's time on the second core (in PR_MST). In PR_OUT: the NaN check, the conversion (the rest: the meters).
+ * master's time on the second core (in PR_MST). In PR_OUT: the peak and NaN scan, the conversion with its gain and scope (the rest: the meters).
  * eng_pd_worst: each part in the slowest block, eng_pd_max: each part's largest block, both permille of the block's
  * budget, since eng_prof_reset */
 enum { PD_C2SUM, PD_JOIN, PD_MELF, PD_MMETER, PD_DGRPF, PD_MSTWAIT, PD_GAPS, PD_MGROUPS, PD_MEQ, PD_MSLOT, PD_MTAIL,
@@ -58,7 +61,8 @@ extern volatile uint16_t eng_pd_worst[ENG_PD_N], eng_pd_max[ENG_PD_N];
 void engine_init(patterns_t *P, uint8_t (*par)[NTP]);    /* par: NALLTRK arrays (the project's) */
 void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12);   /* ISR: n stereo frames, 24-bit in int32 */
 int engine_live(int trk, int param);                     /* a lock's value now on a parameter, -1 none */
-void engine_load(uint32_t pct);                          /* ISR, after a block: the overload guard's input */
+void engine_load(uint32_t pct, uint32_t xruns);          /* ISR, after a block: the overload guard's input (the block's load, %;
+                                                          * the blocks missed since boot) */
 void engine_set_core2(int (*run)(void (*)(uint32_t), uint32_t), int (*wait)(void));   /* 0, 0 = one core */
 
 /* main loop -> interrupt (queued) */
@@ -141,8 +145,6 @@ extern volatile uint32_t eng_punch_drum, eng_punch_mel;  /* the FX in effect */
 extern volatile float eng_pump_db;                       /* the master's pump: its duck now, dB (the Master out page) */
 extern volatile float eng_clip;                          /* the master's CLIP: how deep into its knee now, 0..1 (Master EQ) */
 extern volatile uint8_t eng_scene_now, eng_scene_cue;
-#define SCOPE_N 256u
-#define SCOPE_DECIM 8u
 extern int16_t eng_scope[SCOPE_N];                       /* the output's mono sum for the screen: each sample the mean of
                                                           * SCOPE_DECIM frames (a 5.5 kHz scope, 46 ms in all), Q14 per
                                                           * channel at full scale */

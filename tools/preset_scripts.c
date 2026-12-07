@@ -140,7 +140,7 @@ static void dry(int k, double *pk, double *rms, double *ld)
     synth_t *s = (synth_t *)mem;
     int t, j, o = is_bass(k) ? -12 : 0;
     for (t = 0; t < NTRK; t++)
-        sound_default(par[t], EG_KNIT);
+        sound_default(par[t], EG_FLORA);
     preset_sound(par[1], &PRESETS[k]);
     synth_init(s, par);
     synth_tempo(s, 120.0f);
@@ -201,7 +201,7 @@ int main(int argc, char **argv)
     int roles = argc > 2 && !strcmp(argv[2], "--roles");
     char path[256];
     FILE *lv;
-    int k, p;
+    int k, p, i;
     wt_host_init();
     snprintf(path, sizeof path, "%s/dry.txt", dir);
     lv = fopen(path, "w");
@@ -211,10 +211,12 @@ int main(int argc, char **argv)
     mkdir(path, 0755);
     for (k = 0; k < NPRESETS; k++) {
         const preset_t *pr = &PRESETS[k];
+        uint8_t pp[NTP];
         char base[96], *c;
         double pk, rms, ld;
         FILE *f;
-        snprintf(base, sizeof base, "%02d-%s-%s", k + 1, EG_NAME[pr->par[TP_ENGINE]], pr->name);
+        preset_sound(pp, pr);
+        snprintf(base, sizeof base, "%02d-%s-%s", k + 1, EG_NAME[pr->engine], pr->name);
         for (c = base; *c; c++)
             if (*c == ' ')
                 *c = '_';
@@ -223,11 +225,13 @@ int main(int argc, char **argv)
         if (!f)
             return 1;
         fprintf(f, "# preset %d: %s\nwait 200\nspin ALGO 1\nexpect trk 2\ntap EDIT\n", k + 1, pr->name);
-        fprintf(f, "param 2 %d %d\n", TP_ENGINE, pr->par[TP_ENGINE]);
-        fprintf(f, "param 2 %d %d\n", TP_LTYPE, pr->par[TP_LTYPE]);
-        for (p = 0; p < NTP_SOUND; p++)
+        fprintf(f, "param 2 %d %d\n", TP_ENGINE, pp[TP_ENGINE]);
+        fprintf(f, "param 2 %d %d\n", TP_LTYPE, pp[TP_LTYPE]);
+        for (i = 0; i < PS_N; i++) {
+            p = i < NTP_SOUND ? i : PS_X[i - NTP_SOUND];
             if (p != TP_ENGINE && p != TP_LTYPE)
-                fprintf(f, "param 2 %d %d\n", p, pr->par[p]);
+                fprintf(f, "param 2 %d %d\n", p, pp[p]);
+        }
         fprintf(f, "wait 100\nwav %s.wav\n", base);
         if (roles)
             phrase(f, pr->role);

@@ -25,6 +25,8 @@
 #define SY_CHUNK 64                   /* control rate: envelopes, LFO, glides, locks */
 #define NVOICE 16                     /* synth voices, all tracks */
 #define NVOICE_TRK 6                  /* the most one track takes */
+#define SY_VOICE_UNITS 7              /* synth_voice_cost units of a typical rich voice (the demo songs' mean: 7.0 to 8.6) */
+#define SY_NO_LIMIT 0xFFFF            /* synth_limit's units: no budget */
 #define TT_VOICES 2                   /* chord source voices a track (each note 4 oscillators) */
 
 /* the three engines (PROJ_FORMAT 37 migrated legacy 14-engine slots -> EG_FLORA / EG_DRUMLINE / EG_MIDI) */
@@ -332,8 +334,9 @@ extern const uint8_t *synth_cuts[NTRK + 1];           /* each track's own slice 
                                                     * none (the last always: no track's). Changed, and what they point at, only
                                                     * while no render runs on either core (cuts.c); a voice reads them as it
                                                     * starts a slice */
-void synth_limit(synth_t *s, int max_voices);         /* new notes take the first max_voices voices; a held note above
-                                                    * that (the cap came down) is released at once */
+void synth_limit(synth_t *s, int units);              /* new notes keep the sounding voices' cost (synth_voice_cost) within units
+                                                    * (SY_NO_LIMIT: none; a lone voice always plays); held notes that no longer
+                                                    * fit (the budget came down) are released at once, the newest first */
 int synth_lock_value(const synth_t *s, int trk, int param);
 
 typedef struct {

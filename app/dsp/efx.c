@@ -570,14 +570,14 @@ const char FX_DL_MARK[FX_DL_N] = {0, 'T', 'D', 0, 'T', 'D', 0, 'T', 'D', 0, 'D'}
  * delay, an allpass, a delay */
 enum { LU_PRE, LU_IN1, LU_IN2, LU_IN3, LU_IN4, LU_MAPL, LU_DL1, LU_APL, LU_DL2, LU_MAPR, LU_DR1, LU_APR, LU_DR2, NLU };
 _Static_assert(NLU == EFX_LU_N, "efx.h EFX_LU_N: lush's lines");
-static const int32_t LU_OFF[NLU + 1] = {0, 1152, 1349, 1507, 1968, 2315, 3101, 8089, 10129, 14303, 15352, 20078,
-                                        23069, 26624};
+static const uint16_t LU_OFF[NLU + 1] = {0, 1152, 1349, 1507, 1968, 2315, 3101, 8089, 10129, 14303, 15352, 20078,
+                                         23069, 26624};
 static const float LU_LEN[NLU] = {0.0f, 142.0f, 107.0f, 379.0f, 277.0f, 672.0f, 4453.0f, 1800.0f, 3720.0f, 908.0f,
                                   4217.0f, 2656.0f, 3163.0f};   /* Dattorro's, at 29761 Hz */
 /* lush S (lush small): the same tank in room for x0.6 of Dattorro's lengths (the size x0.25 .. x0.6: Clouds' reverb's
  * scale, Mutable Instruments', the same Griesinger topology), each line its longest plus the wander's 40, the
  * pre-delay 300 (12 ms at most): 10,786 samples, 11 blocks (the plate's 12) */
-static const int32_t LU_OFF_S[NLU + 1] = {0, 300, 404, 492, 701, 865, 1204, 3224, 4065, 5759, 6203, 8118, 9339, 10786};
+static const uint16_t LU_OFF_S[NLU + 1] = {0, 300, 404, 492, 701, 865, 1204, 3224, 4065, 5759, 6203, 8118, 9339, 10786};
 _Static_assert(26624 <= FX_RV_LEN, "lush's lines do not fit FX_RV_LEN");
 #define SH_OFF 26624                          /* shimmer: the plate's output, a line of SH_W after lush's (its two heads) */
 #define SH_W 2048
@@ -959,14 +959,11 @@ __attribute__((noinline)) void efx_chorus(efx_chorus_t *c, int16_t *cho, int32_t
     c->w = w;
 }
 
-static inline float tap16(const int16_t *b, float rp, int32_t len)
+/* a read of a line of len slots between slot i0 and the next, fr of the way */
+static inline float tap16(const int16_t *b, int32_t i0, float fr, int32_t len)
 {
-    int32_t i0 = (int32_t)rp, i1;
-    float fr = rp - (float)i0, a, c;
-    if (i0 >= len) i0 -= len;
-    i1 = i0 + 1 >= len ? 0 : i0 + 1;
-    a = s16f(b[i0]);
-    c = s16f(b[i1]);
+    const int32_t i1 = i0 + 1 >= len ? 0 : i0 + 1;
+    const float a = s16f(b[i0]), c = s16f(b[i1]);
     return a + (c - a) * fr;
 }
 
@@ -1006,8 +1003,8 @@ static void do_delay(efx_delay_t *f, int16_t *cho, const float *pt, const float 
     const int full = wa == 1.0f && wb == 0.0f && dwa == 0.0f && dwb == 0.0f;   /* (1 x tl + 0 x tr: tl) */
     const float hk = 0.0057f;                 /* (40 Hz) */
     float dcur = f->cur, lpl = f->lpl, lpr = f->lpr, al = f->al, ar = f->ar, hl = f->hl, hr = f->hr;
-    float wsl = f->wsl, wsr = f->wsr, wtl = 0.0f, wtr = 0.0f;
-    int32_t w = f->w, quiet = f->quiet, ph = f->ph;
+    float wsl = f->wsl, wsr = f->wsr, wtl = 0.0f, wtr = 0.0f, xs = 0.0f, rf, rs;
+    int32_t w = f->w, quiet = f->quiet, ph = f->ph, ri;
     int i;
     if (!any && quiet >= 2 * L) {    /* silent in, an empty line: time moves on, nothing to read */
         w += (ph + m) >> 1;
@@ -1035,8 +1032,22 @@ static void do_delay(efx_delay_t *f, int16_t *cho, const float *pt, const float 
         wtl = wob * 0.6f * (fm_sin_turns(f->wph) + 0.6f * f->wdl);
         wtr = wob * 0.6f * (fm_sin_turns(f->wph + 0.25f) + 0.6f * f->wdr);
     }
+    {   /* the time slews a call at a time (a sample's pole, 1 - (1 - 0.0008)^m to the second order, and its bound) and
+         * the read's place steps by it: its slot and the fraction of the way to the next, a sample before the first
+         * (a half slot a sample on, less the time's half step) */
+        const float mf = (float)m, kf = 0.0008f * mf * (1.0f - 0.0004f * (mf - 1.0f));
+        const float dn = dcur + fm_clampf((target - dcur) * kf, -DL_WARP * mf, DL_WARP * mf);
+        float rp0 = (float)w + 0.5f * (float)ph - 0.5f * dcur - 0.5f;
+        if (rp0 < 0.0f)
+            rp0 += (float)L;
+        ri = (int32_t)rp0;
+        rf = rp0 - (float)ri;
+        rs = 0.5f - 0.5f * (dn - dcur) / mf;
+        dcur = dn;
+    }
     for (i = 0; i < m; i++) {
-        float rp, rq, tl, tr, a, b, fl, fr, xi = x[i];
+        float tl, tr, a, b, fl, fr, gr, xi = x[i];
+        int32_t i0, j0, c;
         if (smear > 0.0f) {                   /* (smear: the send waits as long as the allpasses take) */
             int16_t *q = cho + SAP_IN + f->sap[4];
             float v = s16f(*q);
@@ -1046,12 +1057,16 @@ static void do_delay(efx_delay_t *f, int16_t *cho, const float *pt, const float 
             if (x[i] != 0.0f)                 /* (a send still waiting: the line not quiet till it is in) */
                 quiet = -2 * (int32_t)SAP_COMP;
         }
-        dcur += fm_clampf((target - dcur) * 0.0008f, -DL_WARP, DL_WARP);
-        rp = (float)w + 0.5f * (float)ph - 0.5f * dcur;
-        if (rp < 0.0f)
-            rp += (float)L;
-        rq = rp;
+        rf += rs;
+        c = (int32_t)rf;                      /* (a step is under one slot: the slot on or not) */
+        rf -= (float)c;
+        ri += c;
+        if (ri >= L)
+            ri -= L;
+        i0 = j0 = ri;
+        fr = gr = rf;
         if (wtl != 0.0f || wsl != 0.0f || wsr != 0.0f) {   /* (wobble: each side's read moved, gliding) */
+            float rp = (float)ri + rf, rq;
             wsl += 0.002f * (wtl - wsl);
             wsr += 0.002f * (wtr - wsr);
             rq = rp - 0.5f * wsr;
@@ -1060,9 +1075,13 @@ static void do_delay(efx_delay_t *f, int16_t *cho, const float *pt, const float 
             if (rq < 0.0f) rq += (float)L;
             if (rp >= (float)L) rp -= (float)L;
             if (rq >= (float)L) rq -= (float)L;
+            i0 = (int32_t)rp;
+            fr = rp - (float)i0;
+            j0 = (int32_t)rq;
+            gr = rq - (float)j0;
         }
-        tl = tap16(f->l, rp, L);
-        tr = tap16(f->r, rq, L);
+        tl = tap16(f->l, i0, fr, L);
+        tr = tap16(f->r, j0, gr, L);
         lpl += tc * (tl - lpl);               /* tone: the repeats darken */
         lpr += tc * (tr - lpr);
         hl += hk * (lpl - hl);                /* the loop's high-pass */
@@ -1079,14 +1098,21 @@ static void do_delay(efx_delay_t *f, int16_t *cho, const float *pt, const float 
         if (b > 1.0f || b < -1.0f) b = fm_tanhf(b);
         al += a;
         ar += b;
-        if (lag) {                            /* the send into the line's past (not read yet: the time is longer) */
-            int32_t p = w - ((lag + 1) >> 1);
-            float v;
-            if (p < 0)
-                p += L;
-            v = s16f(f->l[p]) + 0.5f * xi;
-            if (v > 1.0f || v < -1.0f) v = fm_tanhf(v);
-            f->l[p] = f16(v);
+        if (lag) {                            /* the send into the line's past (not read yet: the time is longer): a
+                                               * slot a pair, its two frames' halves summed (a call's end: the half there) */
+            xs += 0.5f * xi;
+            if (ph || i == m - 1) {
+                if (xs != 0.0f) {
+                    int32_t p = w - ((lag + 1) >> 1);
+                    float v;
+                    if (p < 0)
+                        p += L;
+                    v = s16f(f->l[p]) + xs;
+                    if (v > 1.0f || v < -1.0f) v = fm_tanhf(v);
+                    f->l[p] = f16(v);
+                }
+                xs = 0.0f;
+            }
         }
         if (ph) {                             /* the pair's second frame: its mean into the slot */
             int16_t ka = f16(0.5f * al), kb = f16(0.5f * ar);
@@ -1349,16 +1375,17 @@ static void do_reverb(efx_reverb_t *f, const float *pc, const float *x, float *o
     f->quiet = quiet;
 }
 
-/* a read between samples (lush's lines, the SPU's while its size glides) */
-static inline float lu_rdf(const int16_t *w, uint32_t n, uint32_t b, int32_t off, float p)
+/* a ring and its base, for the reads between samples (lush's lines, the SPU's while its size glides) */
+typedef struct { const int16_t *w; uint32_t n, b; } ring_t;
+static inline float lu_rdf(const ring_t *r, int32_t off, float p)
 {
     int32_t i = (int32_t)p;
-    float fr = p - (float)i, a0 = spu_rd(w, n, b, off + i), a1 = spu_rd(w, n, b, off + i + 1);
+    float fr = p - (float)i, a0 = spu_rd(r->w, r->n, r->b, off + i), a1 = spu_rd(r->w, r->n, r->b, off + i + 1);
     return a0 + fr * (a1 - a0);
 }
-static __attribute__((noinline)) float lu_rdm(const int16_t *w, uint32_t n, uint32_t b, int32_t off, float p)
+static __attribute__((noinline)) float lu_rdm(const ring_t *r, float p)
 {
-    return lu_rdf(w, n, b, off, p);              /* (a size gliding: out of line, the still reads stay whole) */
+    return lu_rdf(r, 0, p < 0.0f ? p + (float)r->n : p);   /* (a size gliding: out of line, the still reads stay whole) */
 }
 /* spu_tick with its size gliding (sz, the last tick's szp): its addresses between samples, the reads interpolated,
  * the writes at the nearest (a write a sample further on than the last tick's fills the sample it would skip with the
@@ -1370,10 +1397,11 @@ static __attribute__((noinline)) int32_t spu_tick_m(spu_t *s, int16_t *w, uint32
     const uint32_t b = s->base;
     const float vw = s->vwall, vi = s->viir;
     float iir, l, r, d, a[NREG];
+    const ring_t rg = {w, n, b};
     int32_t any = 0;
     for (int i = 0; i < NREG; i++)
         a[i] = (float)R[i] * sz;
-#define RDF(p) lu_rdm(w, n, b, 0, (p) < 0.0f ? (p) + (float)n : (p))
+#define RDF(p) lu_rdm(&rg, (p))
 #define WRF(i, v) (any |= spu_wr(w, n, b, (int32_t)(a[i] + 0.5f), (v)))
     uint32_t fill = 0;
     for (int i = R_MLSAME; i < NREG; i++) {      /* (a write a sample further on: the slot it skips, the last one's
@@ -1454,6 +1482,9 @@ static void do_spu(efx_reverb_t *f, const float *pc, const float *x, float *ol, 
         ds = SPU_DS * 4.0f / (float)spu_top(f->mode);
     {   /* (the ring positions, the phase and the tick's outputs in locals: written back after the loop) */
     uint32_t ip = s->ip, up_w = s->up_w, phase = s->phase;
+    int16_t *pt[SPU_NP];
+    int32_t o[SPU_ND];
+    int t = 0, run = 0;                       /* (the tick in the run of the ring, and the run's length) */
     float o00 = s->out[0][0], o01 = s->out[0][1], o10 = s->out[1][0], o11 = s->out[1][1];
     for (i = 0; i < m; i++) {
         float yl, yr;
@@ -1467,8 +1498,16 @@ static void do_spu(efx_reverb_t *f, const float *pc, const float *x, float *ol, 
                 const float szp = f->hp;
                 f->hp += fm_clampf(pc[0] - f->hp, -ds, ds);
                 wr = spu_tick_m(s, w, n, -spu_decimate(s), f->hp, szp, &lo, &ro);
-            } else
-                wr = spu_tick(s, w, n, -spu_decimate(s), &lo, &ro);   /* vLIN = 8000h: -1 */
+            } else {
+                if (t == run) {               /* (a run's end: the base on, the addresses from it) */
+                    s->base = spu_at(n, s->base, t);
+                    spu_derived(s->a, n, o);
+                    run = spu_run(w, n, s->base, 1, s->a + R_MLSAME, pt, SPU_PA, (m - i + 1) >> 1);
+                    run = spu_run(w, n, s->base, 1, o, pt + SPU_PA, SPU_ND, run);
+                    t = 0;
+                }
+                wr = spu_tick(s, pt, t++, -spu_decimate(s), &lo, &ro);   /* vLIN = 8000h: -1 */
+            }
             s->quiet = (wr == 0 && !any) ? s->quiet + 2 : 0;
             s->up[0][up_w] = s->up[0][up_w + 32u] = lo;
             s->up[1][up_w] = s->up[1][up_w + 32u] = ro;
@@ -1489,6 +1528,7 @@ static void do_spu(efx_reverb_t *f, const float *pc, const float *x, float *ol, 
         ol[i] += tl - th;
         orr[i] += tr - thr;
     }
+    s->base = spu_at(n, s->base, t);
     s->ip = (uint8_t)ip;
     s->up_w = (uint8_t)up_w;
     s->phase = (uint8_t)phase;
@@ -1504,11 +1544,41 @@ static void do_spu(efx_reverb_t *f, const float *pc, const float *x, float *ol, 
  * tank, its seven taps a side, then back to 44.1 kHz linearly (half a tick late) and the plate's tone. A lag is more
  * pre-delay (as the SPU's). The lengths follow the gliding size a block (whole samples); the two tank allpasses wander
  * +-12 samples (x size) on a 0.7 Hz sine, a quarter turn apart */
-#define LU_RD(l, k) spu_rd(w, n, b, off[l] + (k))
-#define LU_WR(l, v) (wz |= spu_wr(w, n, b, off[l], (v)))
-/* a line read at its length, a tap at Dattorro's count k: whole samples, or (its size gliding: mv) between them */
-#define LU_RL(l) (mv ? lu_rdm(w, n, b, off[l], lf[l]) : LU_RD(l, u->len[l]))
-#define LU_TAP(l, k) (mv ? lu_rdm(w, n, b, off[l], (float)(k) * sc) : LU_RD(l, (int32_t)((float)(k) * sc)))
+/* the ring in runs (spu_run), the base moving down: the lines' places (LU_PW), their reads' (LU_PR: the place and the
+ * length on) and the taps' (LU_PT), tick t of a run at the address less t. A tap: Dattorro's count k on a line */
+#define LU_PW 0
+#define LU_PR NLU
+#define LU_PT (2 * NLU)
+#define LU_NP (LU_PT + 14)
+#define LT(l, k) ((uint16_t)((l) << 12 | (k)))          /* (a line's number, 4 bits, and the count, 12) */
+static const uint16_t LU_TAPS[14] = {
+    LT(LU_DR1, 266), LT(LU_DR1, 2974), LT(LU_APR, 1913), LT(LU_DR2, 1996), LT(LU_DL1, 1990), LT(LU_APL, 187),
+    LT(LU_DL2, 1066), LT(LU_DL1, 353), LT(LU_DL1, 3627), LT(LU_APL, 1228), LT(LU_DL2, 2673), LT(LU_DR1, 2111),
+    LT(LU_APR, 335), LT(LU_DR2, 121)};
+_Static_assert(NLU <= 16, "a tap's line is 4 bits");
+#define LT_L(j) (LU_TAPS[j] >> 12)
+#define LT_K(j) ((float)(LU_TAPS[j] & 4095u))
+/* a line's reads between samples (its size gliding): the ring, the lines' places and their lengths now */
+typedef struct { ring_t r; const uint16_t *off; const float *len; } lu_rd_t;
+static __attribute__((noinline)) float lu_rl(const lu_rd_t *q, int l)
+{
+    return lu_rdf(&q->r, q->off[l], q->len[l]);
+}
+/* a side's seven taps between samples, Dattorro's signs (+ + - + - - -) */
+static __attribute__((noinline)) float lu_sum_m(const lu_rd_t *q, int j0, float sc)
+{
+    float y = 0.0f;
+    int k;
+    for (k = 0; k < 7; k++) {
+        const float v = lu_rdf(&q->r, q->off[LT_L(j0 + k)], LT_K(j0 + k) * sc);
+        y = k == 0 ? v : (0x74u >> k & 1u) ? y - v : y + v;
+    }
+    return y;
+}
+#define LU_WR(l, v) (wz |= spu_st(pp[LU_PW + (l)] - t, (v)))
+/* a line read at its length: whole samples, or (its size gliding: mv) between them */
+#define LU_RL(l) (mv ? lu_rl(&rd, (l)) : spu_ld(pp[LU_PR + (l)] - t))
+#define LU_TAP(j) spu_ld(pp[LU_PT + (j)] - t)
 #define LU_AP(l, g, x)                                                                        \
     do {                                                                                       \
         float d_ = LU_RL(l), v_ = (x) - (g) * d_;                                             \
@@ -1522,12 +1592,15 @@ static void do_lush(efx_reverb_t *f, const float *pc, const float *x, float *ol,
     lush_t *u = &f->lu;
     int16_t *w = f->line;
     const uint32_t n = f->n;
-    const int32_t *off = f->mode == RV_LUSH_S ? LU_OFF_S : LU_OFF;   /* (its lines' places: lush S's room smaller) */
+    const uint16_t *off = f->mode == RV_LUSH_S ? LU_OFF_S : LU_OFF;   /* (its lines' places: lush S's room smaller) */
     const float sct = pc[0] * (22050.0f / 29761.0f), dec = pc[1], damp = pc[3], tlk = pc[2], thk = pc[5];
     const float lpk = 0.55f, exc = 12.0f * pc[0];          /* (lpk: the send's low-pass, ~5.6 kHz before decimation) */
     const float shm = f->shm;                              /* (shimmer's feedback; 0: lush) */
     float tl = u->tl, th = u->th, tr = u->tr, thr = u->thr, sc = u->scale, lf[NLU] = {0};
-    int i, l, mv;
+    int16_t *pp[LU_NP];
+    lu_rd_t rd = {{w, n, 0}, off, lf};
+    float lfl = 0.0f, lfr = 0.0f, dlfl = 0.0f, dlfr = 0.0f;
+    int i, l, mv, t = 0, run = 0;             /* (the tick in the run of the ring, and the run's length) */
     if (u->clear > 0) {                       /* a new mode: the line emptied first, silent meanwhile */
         rv_clear(w, n, &u->clear);
         return;
@@ -1546,6 +1619,18 @@ static void do_lush(efx_reverb_t *f, const float *pc, const float *x, float *ol,
     }
     u->scale = sc;
     u->len[LU_PRE] = (int32_t)pc[4];
+    {   /* the allpasses' wander, a sine a quarter turn apart each side: its value at the call's ends, a line between (the
+         * ticks' steps of it) */
+        const int nt = (m + (int)u->phase) >> 1;
+        const float ph1 = u->lfo + (float)nt * (0.7f / 22050.0f);
+        if (nt > 0) {
+            lfl = exc * fm_sin_turns(u->lfo);
+            lfr = exc * fm_sin_turns(u->lfo + 0.25f);
+            dlfl = (exc * fm_sin_turns(ph1) - lfl) / (float)nt;
+            dlfr = (exc * fm_sin_turns(ph1 + 0.25f) - lfr) / (float)nt;
+        }
+        u->lfo = ph1 >= 1.0f ? ph1 - 1.0f : ph1;
+    }
     for (i = 0; i < m; i++) {
         float yl, yr;
         u->lp += lpk * (x[i] - u->lp);
@@ -1555,6 +1640,18 @@ static void do_lush(efx_reverb_t *f, const float *pc, const float *x, float *ol,
             const uint32_t b = u->base;
             int32_t wz = 0;
             float s = 0.5f * (u->hold + u->lp), a, c, mo, l0, r0;
+            if (t == run) {                   /* (a run's end: the addresses from the base on) */
+                int32_t o[LU_NP];
+                for (l = 0; l < NLU; l++) {
+                    o[LU_PW + l] = off[l];
+                    o[LU_PR + l] = off[l] + u->len[l];
+                }
+                for (l = 0; l < 14; l++)
+                    o[LU_PT + l] = off[LT_L(l)] + (int32_t)(LT_K(l) * sc);
+                run = spu_run(w, n, b, -1, o, pp, LU_NP, (m - i + 1) >> 1);
+                t = 0;
+            }
+            rd.r.b = b;
             if (mv) {                         /* (gliding: a tick's step, the lengths between samples) */
                 const float ds = off == LU_OFF_S ? LU_DS * 2.0f * sc : LU_DS;   /* (lush S: its step its size's
                                                   * share, so its short lines bend no faster than lush's shortest,
@@ -1585,9 +1682,6 @@ static void do_lush(efx_reverb_t *f, const float *pc, const float *x, float *ol,
                 u->sh_x1 = u->sh_lp;
                 s += shm * u->sh_hp;
             }
-            u->lfo += 0.7f / 22050.0f;
-            if (u->lfo >= 1.0f)
-                u->lfo -= 1.0f;
             LU_WR(LU_PRE, s);
             s = LU_RL(LU_PRE);
             LU_AP(LU_IN1, 0.75f, s);
@@ -1596,9 +1690,9 @@ static void do_lush(efx_reverb_t *f, const float *pc, const float *x, float *ol,
             LU_AP(LU_IN4, 0.625f, s);
             /* the left half: the right's end in */
             a = s + dec * u->fb[1];
-            mo = exc * fm_sin_turns(u->lfo);
+            mo = (lfl += dlfl);
             {
-                float d = lu_rdf(w, n, b, off[LU_MAPL], (mv ? lf[LU_MAPL] : (float)u->len[LU_MAPL]) + mo), v = a + 0.7f * d;
+                float d = lu_rdf(&rd.r, off[LU_MAPL], (mv ? lf[LU_MAPL] : (float)u->len[LU_MAPL]) + mo), v = a + 0.7f * d;
                 LU_WR(LU_MAPL, v);
                 a = d - 0.7f * v;
             }
@@ -1610,9 +1704,9 @@ static void do_lush(efx_reverb_t *f, const float *pc, const float *x, float *ol,
             LU_WR(LU_DL2, a);
             /* the right half: the left's end in */
             c = s + dec * u->fb[0];
-            mo = exc * fm_sin_turns(u->lfo + 0.25f);
+            mo = (lfr += dlfr);
             {
-                float d = lu_rdf(w, n, b, off[LU_MAPR], (mv ? lf[LU_MAPR] : (float)u->len[LU_MAPR]) + mo), v = c + 0.7f * d;
+                float d = lu_rdf(&rd.r, off[LU_MAPR], (mv ? lf[LU_MAPR] : (float)u->len[LU_MAPR]) + mo), v = c + 0.7f * d;
                 LU_WR(LU_MAPR, v);
                 c = d - 0.7f * v;
             }
@@ -1625,10 +1719,10 @@ static void do_lush(efx_reverb_t *f, const float *pc, const float *x, float *ol,
             u->fb[0] = LU_RL(LU_DL2);
             u->fb[1] = LU_RL(LU_DR2);
             /* Dattorro's taps (his sample counts, scaled) */
-            l0 = LU_TAP(LU_DR1, 266) + LU_TAP(LU_DR1, 2974) - LU_TAP(LU_APR, 1913) + LU_TAP(LU_DR2, 1996)
-                 - LU_TAP(LU_DL1, 1990) - LU_TAP(LU_APL, 187) - LU_TAP(LU_DL2, 1066);
-            r0 = LU_TAP(LU_DL1, 353) + LU_TAP(LU_DL1, 3627) - LU_TAP(LU_APL, 1228) + LU_TAP(LU_DL2, 2673)
-                 - LU_TAP(LU_DR1, 2111) - LU_TAP(LU_APR, 335) - LU_TAP(LU_DR2, 121);
+            l0 = mv ? lu_sum_m(&rd, 0, sc)
+                    : LU_TAP(0) + LU_TAP(1) - LU_TAP(2) + LU_TAP(3) - LU_TAP(4) - LU_TAP(5) - LU_TAP(6);
+            r0 = mv ? lu_sum_m(&rd, 7, sc)
+                    : LU_TAP(7) + LU_TAP(8) - LU_TAP(9) + LU_TAP(10) - LU_TAP(11) - LU_TAP(12) - LU_TAP(13);
             u->prev[0] = u->cur[0];
             u->prev[1] = u->cur[1];
             u->cur[0] = l0 * 0.45f;                 /* (0.6 was a little loud beside the dry: Charles) */
@@ -1637,6 +1731,7 @@ static void do_lush(efx_reverb_t *f, const float *pc, const float *x, float *ol,
                 wz |= spu_wr(w, n, b, SH_OFF, (u->cur[0] + u->cur[1]) * 0.5f);
             u->base = b ? b - 1u : n - 1u;
             u->quiet = (wz == 0 && !any) ? u->quiet + 2 : 0;
+            t++;
         }
         yl = u->phase ? 0.5f * (u->prev[0] + u->cur[0]) : u->cur[0];
         yr = u->phase ? 0.5f * (u->prev[1] + u->cur[1]) : u->cur[1];
@@ -1662,11 +1757,14 @@ static void do_lush(efx_reverb_t *f, const float *pc, const float *x, float *ol,
     u->tr = fm_flush(tr);
     u->thr = fm_flush(thr);
 }
-#undef LU_RD
 #undef LU_WR
 #undef LU_AP
 #undef LU_RL
 #undef LU_TAP
+#undef LU_PW
+#undef LU_PR
+#undef LU_PT
+#undef LU_NP
 
 void efx_send_run(efx_send_t *e, int ef, const float *x, float *ol, float *orr, int m, int any, int lag)
 {
@@ -1850,6 +1948,108 @@ int efx_big_awake(const int16_t *mem, int ef)
          : rv_lush(r->mode) ? r->lu.clear > 0 || r->lu.quiet < FX_RV_LEN * 2
          : r->spu.clear > 0 || r->spu.quiet < FX_RV_LEN * 2;
 }
+static inline uint32_t bits_diff(float a, float b)
+{
+    fm_bits_t p, q;
+    p.f = a, q.f = b;
+    return p.u ^ q.u;
+}
+/* the pair's two sides are the same signal (bit for bit): looked at 4 frames at a time, the first to differ ends it */
+static __attribute__((noinline)) int pair_same(const float *a, const float *b, uint32_t n)
+{
+    uint32_t i = 0, acc = 0;
+    for (; i + 4 <= n; i += 4) {
+        acc = bits_diff(a[i], b[i]) | bits_diff(a[i + 1], b[i + 1]) | bits_diff(a[i + 2], b[i + 2]) |
+              bits_diff(a[i + 3], b[i + 3]);
+        if (acc)
+            return 0;
+    }
+    for (; i < n; i++)
+        acc |= bits_diff(a[i], b[i]);
+    return acc == 0;
+}
+/* u / (1 + u^4)^(1/4), the root from the exponent bits of 1 + u^4 alone (a quarter of them, taken from a constant: the
+ * curve is good to 3.1%, under 0.3 dB, its knee and its plateau ripple that much) */
+static inline float rat_clip(float u)
+{
+    fm_bits_t q;
+    q.f = 1.0f + (u * u) * (u * u);
+    q.u = 0x4F586000u - (q.u >> 2);
+    return u * q.f;
+}
+/* one side through rat's op-amp, clip (at 2x: the clip at the midpoint to the last input and at this one, averaged) and
+ * filter: its states zs, the input's and the output's powers summed */
+static __attribute__((noinline)) void rat_side(float *x, float *zs, uint32_t n, float chp, float cg, float g, float ct, float *ei,
+                                               float *eo)
+{
+    float lo = zs[0], op = zs[1], pv = zs[2], tn = zs[3], pi = *ei, po = *eo;
+    for (uint32_t i = 0; i < n; i++) {
+        pi += x[i] * x[i];
+        lo += chp * (x[i] - lo);
+        op += cg * (x[i] + g * (x[i] - lo) - op);
+        tn += ct * (0.5f * (rat_clip(0.5f * (pv + op)) + rat_clip(op)) - tn);
+        pv = op;
+        po += tn * tn;
+        x[i] = tn;
+    }
+    zs[0] = fm_flush(lo), zs[1] = fm_flush(op), zs[2] = fm_flush(pv), zs[3] = fm_flush(tn);
+    *ei = pi, *eo = po;
+}
+/* juno's chorus over the pair (ins_one's z: where it writes, the line's darkening, the reads' delays); the LFO's phase ph in,
+ * the next back. The darkening (the bucket brigade's) sits on the line's input, one pole for both reads */
+static __attribute__((noinline)) float juno_run(int16_t *ln, float *z, float ph, int jm, float k1, float mx, float *bl, float *br,
+                                                uint32_t n)
+{
+    static const float JM[3][3] = {{0.513f, 3.505f, 1.845f}, {0.863f, 3.505f, 1.845f}, {9.75f, 3.5f, 0.2f}};   /* (Hz, ms, ms) */
+    const float dph = JM[jm][0] * INV_SR;
+    const float d0 = JM[jm][1] * 0.001f * EFX_SR, dm = JM[jm][2] * 0.001f * EFX_SR;
+    const float kt = efx_op_coef(3000.0f + 9000.0f * k1), mu = mix_up(mx);
+    const float ml = mu * (1.0f - mx), mw = mu * mx * (1.0f / 8192.0f);
+    float t = z[1];
+    int w = (int)z[0];
+    for (uint32_t j = 0; j < n; j += 16) {
+        uint32_t m = n - j < 16u ? n - j : 16u, i = j;
+        float tri = 4.0f * fm_fabsf(ph - fm_floorf(ph + 0.5f)) - 1.0f;   /* (a triangle, -1..1, as the Juno's) */
+        float dl = d0 + dm * tri, dr = d0 - dm * tri, sl_ = 0.0f, sr_ = 0.0f;
+        uint32_t step = m;
+        if (z[3] != 0.0f && (fm_fabsf(dl - z[3]) > 1.0f || fm_fabsf(dr - z[4]) > 1.0f)) {
+            const float el = ramp_to(z[3], dl, (int)m), er = ramp_to(z[4], dr, (int)m);   /* (its mode changed: its reads
+                                                  * glide there, z[3..4], not jump) */
+            sl_ = (el - z[3]) / (float)m, sr_ = (er - z[4]) / (float)m;
+            dl = z[3], dr = z[4];
+            step = 1;
+        }
+        while (i < j + m) {                      /* (the reads sit still in the line: one position and fraction a chunk,
+                                                  * a sample at a time while they glide) */
+            const uint32_t e = i + step;
+            float pl, pr, fl, fr;
+            int il, ir, al, ar;
+            dl += sl_, dr += sr_;
+            pl = (float)w - dl, pr = (float)w - dr;
+            pl += pl < 0.0f ? (float)EFX_INS_N : 0.0f;
+            pr += pr < 0.0f ? (float)EFX_INS_N : 0.0f;
+            il = (int)pl, ir = (int)pr;
+            fl = pl - (float)il, fr = pr - (float)ir;
+            al = ln[il], ar = ln[ir];
+            for (; i < e; i++) {
+                int bl_, br_;
+                t += kt * ((bl[i] + br[i]) * 4096.0f - t);
+                ln[w] = (int16_t)fm_clampf(t, -32767.0f, 32767.0f);
+                il = (il + 1) & (EFX_INS_N - 1), ir = (ir + 1) & (EFX_INS_N - 1);
+                bl_ = ln[il], br_ = ln[ir];
+                bl[i] = ml * bl[i] + mw * ((float)al + (float)(bl_ - al) * fl);
+                br[i] = ml * br[i] + mw * ((float)ar + (float)(br_ - ar) * fr);
+                al = bl_, ar = br_;
+                w = (w + 1) & (EFX_INS_N - 1);
+            }
+        }
+        z[3] = dl, z[4] = dr;
+        ph += dph * (float)m;
+        ph -= fm_floorf(ph);
+    }
+    z[0] = (float)w, z[1] = fm_flush(t);
+    return ph;
+}
 static __attribute__((noinline)) void ins_one(int ef, efx_ins_t *st, float *php, int16_t *mem, int nb, const float *kn,
                                               const uint8_t *xt, int mix, float rate, float bpm, const float *in,
                                               float *bl, float *br, uint32_t n)
@@ -1936,26 +2136,13 @@ static __attribute__((noinline)) void ins_one(int ef, efx_ins_t *st, float *php,
         const float g = 1.0f + 2000.0f * k0 * k0 * k0, chp = efx_op_coef(300.0f), cg = efx_op_coef(fm_minf(1.0e6f / g, 18000.0f));
         const float ct = efx_op_coef(20000.0f * in_exp2(-5.3f * k1)), lv = kn[2] * kn[2] * (1.0f / (RAT_LV0 * RAT_LV0));
         float ei = 0.0f, eo = 0.0f, g0, g1, gs;
-        for (int c = 0; c < 2; c++) {
-            float *x = c ? br : bl, *zs = z + 4 * c, lo = zs[0], op = zs[1], pv = zs[2], tn = zs[3];
-            for (uint32_t i = 0; i < n; i++) {
-                float u0, u1, y;
-                ei += x[i] * x[i];
-                lo += chp * (x[i] - lo);
-                op += cg * (x[i] + g * (x[i] - lo) - op);
-                u0 = 0.5f * (pv + op);           /* (twice the rate: the step between, then the sample) */
-                u1 = op;
-                pv = op;
-                {
-                    float a2 = u0 * u0, s0 = fm_rsqrtf(1.0f + a2 * a2), b2 = u1 * u1, s1 = fm_rsqrtf(1.0f + b2 * b2);
-                    y = 0.5f * (u0 * s0 * fm_rsqrtf(s0) + u1 * s1 * fm_rsqrtf(s1));
-                }
-                tn += ct * (y - tn);
-                eo += tn * tn;
-                x[i] = tn;
-            }
-            zs[0] = fm_flush(lo), zs[1] = fm_flush(op), zs[2] = fm_flush(pv), zs[3] = fm_flush(tn);
-        }
+        const int mono = pair_same(bl, br, n) && z[0] == z[4] && z[1] == z[5] && z[2] == z[6] && z[3] == z[7];
+        rat_side(bl, z, n, chp, cg, g, ct, &ei, &eo);
+        if (mono) {
+            ei += ei, eo += eo;
+            z[4] = z[0], z[5] = z[1], z[6] = z[2], z[7] = z[3];
+        } else
+            rat_side(br, z + 4, n, chp, cg, g, ct, &ei, &eo);
         {                                        /* its make-up: the input's power over the clipped output's (each
                                                   * smoothed, RAT_SMOOTH), so at level 80 it sounds as loud as the track
                                                   * dry, at any distortion and any level in; ramped across the call */
@@ -1965,11 +2152,16 @@ static __attribute__((noinline)) void ins_one(int ef, efx_ins_t *st, float *php,
             g1 = lv * fm_minf(fm_sqrtf((z[8] + 1e-12f) / (z[9] + 1e-12f)), RAT_MAX);
             g0 = z[10] > 0.0f ? z[10] : g1;
             gs = (g1 - g0) / (float)n;
-            for (uint32_t i = 0; i < n; i++) {
-                g0 += gs;
-                bl[i] *= g0;
-                br[i] *= g0;
-            }
+            if (mono) {
+                for (uint32_t i = 0; i < n; i++)
+                    bl[i] *= g0 += gs;
+                __builtin_memcpy(br, bl, n * sizeof(float));
+            } else
+                for (uint32_t i = 0; i < n; i++) {
+                    g0 += gs;
+                    bl[i] *= g0;
+                    br[i] *= g0;
+                }
             z[10] = g1 > 0.0f ? g1 : 1e-9f;
         }
         break;
@@ -2027,53 +2219,9 @@ static __attribute__((noinline)) void ins_one(int ef, efx_ins_t *st, float *php,
     }
     case EF_JUNO: {                              /* z[0] where it writes; the line: its 2 KB, the pair's middle at 1/8192;
                                                   * the Juno-60's modes (I 0.513 Hz, II 0.863 Hz: 1.66 .. 5.35 ms; I+II
-                                                  * 9.75 Hz: 3.3 .. 3.7 ms), its wet darkened (z[1], z[2]) */
-        static const float JR[3] = {0.513f, 0.863f, 9.75f}, JD0[3] = {3.505f, 3.505f, 3.5f}, JDM[3] = {1.845f, 1.845f, 0.2f};
-        const int jm = (int)kn[0] % 3;
-        int16_t *ln = mem;
-        const float dph = JR[jm] * INV_SR;
-        const float d0 = JD0[jm] * 0.001f * EFX_SR, dm = JDM[jm] * 0.001f * EFX_SR;
-        const float wet = mx, kt = efx_op_coef(3000.0f + 9000.0f * k1), mu = mix_up(mx);
-        float tl = z[1], tr = z[2];
-        int w = (int)z[0];
-        if (!ln)
-            break;
-        for (uint32_t j = 0; j < n; j += 16) {
-            uint32_t m = n - j < 16u ? n - j : 16u;
-            float tri = 4.0f * fm_fabsf(ph - fm_floorf(ph + 0.5f)) - 1.0f;   /* (a triangle, -1..1, as the Juno's) */
-            float dl = d0 + dm * tri, dr = d0 - dm * tri, sl_ = 0.0f, sr_ = 0.0f;
-            if (z[3] != 0.0f && (fm_fabsf(dl - z[3]) > 1.0f || fm_fabsf(dr - z[4]) > 1.0f)) {
-                const float el = ramp_to(z[3], dl, (int)m), er = ramp_to(z[4], dr, (int)m);   /* (its mode changed: its
-                                                  * reads glide there, z[3..4], not jump) */
-                sl_ = (el - z[3]) / (float)m, sr_ = (er - z[4]) / (float)m;
-                dl = z[3], dr = z[4];
-            }
-            for (uint32_t i = j; i < j + m; i++) {
-                dl += sl_, dr += sr_;
-                float xs = 0.5f * (bl[i] + br[i]), yl, yr;
-                ln[w] = (int16_t)fm_clampf(xs * 8192.0f, -32767.0f, 32767.0f);
-                {
-                    float pl = (float)w - dl, pr = (float)w - dr;
-                    int il, ir;
-                    float fl, fr;
-                    pl += pl < 0.0f ? (float)EFX_INS_N : 0.0f;
-                    pr += pr < 0.0f ? (float)EFX_INS_N : 0.0f;
-                    il = (int)pl, ir = (int)pr;
-                    fl = pl - (float)il, fr = pr - (float)ir;
-                    yl = ((float)ln[il] + ((float)ln[(il + 1) & (EFX_INS_N - 1)] - (float)ln[il]) * fl) * (1.0f / 8192.0f);
-                    yr = ((float)ln[ir] + ((float)ln[(ir + 1) & (EFX_INS_N - 1)] - (float)ln[ir]) * fr) * (1.0f / 8192.0f);
-                }
-                tl += kt * (yl - tl);            /* (the bucket brigade's darkening) */
-                tr += kt * (yr - tr);
-                bl[i] = mu * (bl[i] + wet * (tl - bl[i]));
-                br[i] = mu * (br[i] + wet * (tr - br[i]));
-                w = (w + 1) & (EFX_INS_N - 1);
-            }
-            z[3] = dl, z[4] = dr;
-            ph += dph * (float)m;
-            ph -= fm_floorf(ph);
-        }
-        z[0] = (float)w, z[1] = fm_flush(tl), z[2] = fm_flush(tr);
+                                                  * 9.75 Hz: 3.3 .. 3.7 ms), its wet darkened (z[1]) */
+        if (mem)
+            ph = juno_run(mem, z, ph, (int)kn[0] % 3, k1, mx, bl, br, n);
         break;
     }
     case EF_RUMBLE: {                            /* the techno rumble, the track's reverb as a low instrument (the
@@ -2449,13 +2597,10 @@ void efx_slot_run(efx_slot_t *sl, int both, float bpm, const float *in, int16_t 
         if (ef == EF_TAPE && mem)                /* (its wow, where there is no pitch to bend: ~1 .. 6 cents at 0.55
                                                   * Hz by the amount, times the mix, not mixed: no comb with the dry) */
             wow_run((efx_wow_t *)(void *)mem, (4.0f + 28.0f * a) * x[7], bl, br, n, 1.0f, 0);
-        for (j = 0; !both && j < n && bl[j] == br[j]; j++)
-            ;
-        if (!both && j == n) {                   /* (a pair whose sides are the same: once, its right side's states
+        if (!both && pair_same(bl, br, n)) {                   /* (a pair whose sides are the same: once, its right side's states
                                                   * the left's) */
             efx_char_stage(x, z, ef, 0, bl, br, (int)n);
-            for (j = 0; j < n; j++)
-                br[j] = bl[j];
+            __builtin_memcpy(br, bl, n * sizeof(float));
             z[1] = z[0];
             z[3] = z[2];
             z[7] = z[6];

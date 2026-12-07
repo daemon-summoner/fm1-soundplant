@@ -16,7 +16,7 @@ sends after it) + meters; drum's grpf (the drums' group filter, the DJ filter on
 groups (the two groups summed, the pump) + eq + slot (Master FX: tape...) + tail (compressor, level, CLIP, limiter,
 ceiling: one loop) + mfilt (the mix's filter), on either core: on core 2 says how much of it ran on the second core
 beside the first (core 1's master = master - on core 2); out = chk (the NaN check) + conv (the conversion, the scope)
-+ the meters; untimed: mstwait (the first core waiting for the last stretch's master on the second), gaps
++ the meters; untimed: mstwait (the first core waiting for a stretch's master on the second), gaps
 (render_sub's set-up past prep, clearing the split pairs, gathering the sends) and rest (all less every stage on the
 first core, mstwait and gaps: interrupts, the loop's own work).
 

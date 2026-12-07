@@ -101,7 +101,13 @@ play 3 B3 off
 play 3 D4 off
 wait 3000
 # a cap that comes down releases the held notes above it: six held, all six while the cap is eight, four once it is
-# four (the two highest let go), and the four that are left keep sounding
+# four (the two highest let go), and the four that are left keep sounding. Voices of a typical cost (7 units, the
+# cap's unit: two saws, gen 2 and a sub, which the load's thinning of the unison leaves alone), so a cap in voices
+# is a count
+param 3 e4 2
+param 3 o2wave 1
+param 3 x2 64
+param 3 x3 64
 play 3 C3 on
 play 3 E3 on
 play 3 G3 on
@@ -127,6 +133,209 @@ play 3 G3 off
 play 3 B3 off
 play 3 D4 off
 play 3 F4 off
+load 0
+wait 8000
+expect guard 16
+# a block that missed (plat_xruns on the FM-1, "xrun" here: the loads above never miss one) while the average is over
+# 85 % steps the cap two voices down: once a second at most, and not within a second of any cut; no trip
+# no trip yet and the average calm (a flash write, USB, a screen loading): nothing
+stats reset
+load 60
+wait 2000
+xrun
+wait 200
+expect guard 16
+expect guardtrips 0
+# a sustained 90 % (between 85 and 92, where the average alone does not take it past eight) trips it once; the guard on
+# and the average in the band where it stays on (78 %) or calm (60 %, short of a second): a missed block changes nothing
+load 90
+wait 2000
+expect guard 8
+expect guardtrips 1
+load 78
+wait 1500
+xrun
+wait 200
+expect guard 8
+load 60
+wait 500
+xrun
+wait 200
+expect guard 8
+# back at 90 %: a miss takes it to six (not a trip), a count of three still one step; a second within the same second
+# does not; the one before it is not remembered; one a second after the first does
+load 90
+wait 2000
+xrun 3
+wait 200
+expect guard 6
+wait 300
+xrun
+wait 300
+expect guard 6
+wait 1500
+expect guard 6
+xrun
+wait 200
+expect guard 4
+expect guardtrips 1
+# at the floor it stays
+wait 1200
+xrun
+wait 500
+expect guard 4
+expect guardtrips 1
+# a calm average: the voices come back a step a second, as when no block was missed
+load 60
+wait 1200
+expect guard 6
+wait 1000
+expect guard 8
+load 0
+wait 5000
+expect guard 16
+# a miss in the second after a trip waits for the second to be out: not a cut of its own
+stats reset
+load 90
+wait 600
+expect guard 8
+expect guardtrips 1
+xrun
+wait 100
+expect guard 8
+wait 900
+xrun
+wait 200
+expect guard 6
+expect guardtrips 1
+load 0
+wait 8000
+expect guard 16
+# nor in the second after the average took it a step down
+load 98
+wait 1500
+expect guard 6
+xrun
+wait 100
+expect guard 6
+load 0
+wait 8000
+expect guard 16
+# the block that trips it, if it missed, is no cut of its own: eight, not six (85 % holds the average at the edge)
+stats reset
+load 85
+wait 1500
+expect guard 16
+load 86
+xrun
+wait 100
+expect guard 8
+expect guardtrips 1
+load 0
+wait 8000
+expect guard 16
+# the cap is a cost budget (synth.c synth_limit, SY_VOICE_UNITS = 7 a typical voice): eight voices are 56 units. Twelve
+# notes held on two tracks. Without the guard the pool's sixteen is the only limit, whatever the patch costs
+load 0
+preset 3 rage_saw flora
+knob 3 vmode poly
+preset 4 rage_saw flora
+knob 4 vmode poly
+wait 100
+play 3 C3 on
+play 3 E3 on
+play 3 G3 on
+play 3 B3 on
+play 3 D4 on
+play 3 F4 on
+play 4 C3 on
+play 4 E3 on
+play 4 G3 on
+play 4 B3 on
+play 4 D4 on
+play 4 F4 on
+wait 500
+expect voices 12
+play 3 C3 off
+play 3 E3 off
+play 3 G3 off
+play 3 B3 off
+play 3 D4 off
+play 3 F4 off
+play 4 C3 off
+play 4 E3 off
+play 4 G3 off
+play 4 B3 off
+play 4 D4 off
+play 4 F4 off
+wait 6000
+# the guard at eight, held at 78 % (the unison is not thinned): a heavy patch (rage saw, five saws and a sub: 10 units)
+# fits five voices, not eight
+load 98
+wait 200
+expect guard 8
+load 78
+wait 500
+play 3 C3 on
+play 3 E3 on
+play 3 G3 on
+play 3 B3 on
+play 3 D4 on
+play 3 F4 on
+play 4 C3 on
+play 4 E3 on
+play 4 G3 on
+play 4 B3 on
+play 4 D4 on
+play 4 F4 on
+wait 500
+expect voices 5
+play 3 C3 off
+play 3 E3 off
+play 3 G3 off
+play 3 B3 off
+play 3 D4 off
+play 3 F4 off
+play 4 C3 off
+play 4 E3 off
+play 4 G3 off
+play 4 B3 off
+play 4 D4 off
+play 4 F4 off
+wait 6000
+# a light patch (sub: one saw and a sub, 5 units) under the same cap keeps eleven
+preset 3 sub flora
+knob 3 vmode poly
+preset 4 sub flora
+knob 4 vmode poly
+wait 100
+play 3 C3 on
+play 3 E3 on
+play 3 G3 on
+play 3 B3 on
+play 3 D4 on
+play 3 F4 on
+play 4 C3 on
+play 4 E3 on
+play 4 G3 on
+play 4 B3 on
+play 4 D4 on
+play 4 F4 on
+wait 500
+expect voices 11
+play 3 C3 off
+play 3 E3 off
+play 3 G3 off
+play 3 B3 off
+play 3 D4 off
+play 3 F4 off
+play 4 C3 off
+play 4 E3 off
+play 4 G3 off
+play 4 B3 off
+play 4 D4 off
+play 4 F4 off
+wait 6000
 load 0
 wait 8000
 expect guard 16

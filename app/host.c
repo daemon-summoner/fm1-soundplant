@@ -9,6 +9,7 @@
  *                                sequencer plays
  *   rowtext TEXT                 the picked row of the open list shows TEXT as its value (a failure otherwise)
  *   load N                       every block costs N % (the overload guard's input); -1 = measured
+ *   xrun [N]                     N blocks (default 1) missed, as plat_xruns counts them on the FM-1 (the guard's other input)
  *   meter MS                     run MS ms; print the modelled load's mean and peak (the model: load_model below)
  *   cost MS                      run MS ms; print what the UI frames took in executed instructions (macOS), all and
  *                                those that drew
@@ -30,14 +31,15 @@
  *                                PROJECT's pick, whatever tools/make_demo_songs.py made)
  *   demo_name K TEXT             built-in song K's name in RAM (a name's row is drawn, and audited, as the song's)
  *   rowdemo K                    the picked row shows song K's "Demo: NAME" ("NAME" in large type)
- *   cores N                      the second core on (1) or off (0): its job then runs in place
+ *   cores N                      the second core on (1) or off (0): its job then runs in place; 2: on, the master's
+ *                                stretch held till the engine waits for it (SOUNDPLANT_CORE2=late: from the start)
  *   passkey N                    a Bluetooth pairing waits for code N (the header shows it; -1 none)
  *   samples FILE                 the user sample bank from FILE (an image from tools/soundplant_samples.py build), as an
  *                                upload would leave it (empty at boot)
  *   upload FILE                  an upload's SysEx frames (tools/soundplant_samples.py syx), each through samples.c as from
  *                                USB; a frame not answered, or answered with an error, fails the run
  *   expect WHAT VALUE            besides fm1-base's: playing, scene, mute (the tracks' bits), morph (the scene morph's percent), morphto (its target scene, from 1), songpos, chloop, used (the scenes' bits), voices, drumhits (the kit's hits),
- *                                guard, cores, dirty, ask, demo (the built-in song open, from 1; 0 none), projsame (1 if the
+ *                                guard, guardtrips (since the last stats reset), cores, dirty, ask, demo (the built-in song open, from 1; 0 none), projsame (1 if the
  *                                project's tracks, tempo and patterns are as at the last projsame, 0 the first time), storesame
  *                                (1 if the flash took no write since the last storesame, 0 the first time), mem (the last save's
  *                                share of a project slot, %), model_avg /
@@ -51,9 +53,11 @@
  *                                Filter curve's cutoff and the Envelope dot as last drawn: x, -1 none), modticks (the
  *                                knobs with MOD VIEW's tick, a bit each), roomT.Q / fxroomK / mstroom (track T's slot Q,
  *                                FX K, Master FX has its memory in the effects' pool), the Garden's state (garden.h):
- *                                gactN (plant N's activity,
- *                                0..255), gwiltN (0..255), gparts (petals in the air), gglitch (the glitch on now, GK_*), gsame
- *                                (1 if its state is as at the last gsame, which gives 0 the first time); and with more words:
+ *                                gactN (lantern N's activity, 0..255), gwiltN (0..255), gmodes / gseeds / grest / gbloom /
+ *                                gdying (waves sounding; seeds on the plate; seeds at rest on a nodal line; blooms grown;
+ *                                blooms withering), gjolt, gtrim, gwt, grip, ghaze, gwind, gglitch (the glitch on now, GK_*),
+ *                                gsame (1 if its state is as at the last gsame, which gives 0 the first time),
+ *                                gseedsame; and with more words:
  *                                step T VALUE, page NAME, comp T S VALUE (prints
  *                                both components; checks the first), note T PAT S VALUE, hits T PAT SOUND STRING (x where the
  *                                step has SOUND, a kit's, or any note for 0, . where not: a step each, from step 1)
@@ -85,7 +89,9 @@
  *   SOUNDPLANT_LOAD=N                  the overload guard sees N % (the host's own timing, which varies with what else
  *                                runs, out of the result: render.sh sets 0)
  *   SOUNDPLANT_HASH=1                  at exit, the FNV-1a of every output word the engine made: "hash <16 hex digits>"
- *                                (bit-exact proof for a change that must not move a sample; with SOUNDPLANT_LOAD=0)
+ *                                (bit-exact proof for a change that must not move a sample; with SOUNDPLANT_LOAD=0);
+ *                                and "meters <16 hex digits>": the same of the master's pump, GR and CLIP meters, a block each
+ *   SOUNDPLANT_CORE2=late              the master's stretch held till the engine waits for it (plat_cpu2_run)
  *   SOUNDPLANT_MSTSET=comp=0,pump=0    master knobs held at these values whatever the script sets (at each "mst" and at
  *                                "stats reset", which every song has before its "wav")
  * SOUNDPLANT_THEME=N: the screenshots in theme N (ui.c). The layout audit (gfx_soundplant.c): its findings fail the run. */
@@ -422,24 +428,49 @@ int plat_store_load_prev(uint32_t obj, void *dst, uint32_t max)
     return n;
 }
 
-/* the second core, simulated: a job runs at once, in order (the split path, the same sums) */
-static int cpu2_on = 1;
+/* the second core, simulated: a job runs at once, in order (the split path, the same sums). Late (cores 2, or
+ * SOUNDPLANT_CORE2=late): the master's stretch is held till plat_cpu2_wait, as on the FM-1 it runs beside the first core's
+ * next calls, so whatever those share with it shows in the output. The voices' job still runs at once: its sums keep
+ * their order */
+enum { CPU2_OFF, CPU2_NOW, CPU2_LATE };
+static int cpu2_on = CPU2_NOW;
+static void (*cpu2_held)(uint32_t);
+static uint32_t cpu2_held_arg;
 int plat_cpu2_set(int on) { cpu2_on = on; return 0; }
 int plat_cpu2_on(void) { return cpu2_on; }
-int plat_cpu2_run(void (*fn)(uint32_t), uint32_t arg)
+static void cpu2_exec(void (*fn)(uint32_t), uint32_t arg)
 {
-    uint64_t a;
-    if (!cpu2_on)
-        return 0;
-    a = work_enabled() ? host_instr() : 0;
+    uint64_t a = work_enabled() ? host_instr() : 0;
     fn(arg);
     if (work_on > 0)
         work_c2 += host_instr() - a;
+}
+int plat_cpu2_run(void (*fn)(uint32_t), uint32_t arg)
+{
+    if (!cpu2_on)
+        return 0;
+    if (cpu2_held) {                                   /* (the FM-1's second core takes one job at a time) */
+        printf("host: a second-core job started with the master's still outstanding\n");
+        exit(2);
+    }
+    if (cpu2_on == CPU2_LATE && engine_job_is_master(fn)) {
+        cpu2_held = fn;
+        cpu2_held_arg = arg;
+        return 1;
+    }
+    cpu2_exec(fn, arg);
     return 1;
 }
-int plat_cpu2_wait(void) { return 0; }
+int plat_cpu2_wait(void)
+{
+    void (*fn)(uint32_t) = cpu2_held;
+    cpu2_held = 0;
+    if (fn)
+        cpu2_exec(fn, cpu2_held_arg);
+    return 0;
+}
 void plat_cpu2_sync(void) {}
-int plat_cpu2_busy(void) { return 0; }   /* (a job ran at once) */
+int plat_cpu2_busy(void) { return cpu2_held != 0; }
 int plat_cpu2_gave_up(void) { return 0; }
 uint32_t plat_cpu2_bad(void) { return 0; }
 int plat_cpu2_barred(void) { return 0; }
@@ -499,6 +530,7 @@ static void steps_print(int t, int p)
     }
 }
 
+static uint32_t st_guard0;                          /* the guard's trips at the last "stats reset" */
 static int isnum(const char *s);
 static int ieq(const char *a, const char *b);
 static int param_of(const char *s);
@@ -730,6 +762,8 @@ int app_expect(const char *what, int *got)
         *got = eng_kit_silent;
     else if (!strcmp(what, "guard"))
         *got = eng_voices_max;
+    else if (!strcmp(what, "guardtrips"))           /* the guard's trips since the last "stats reset" (a missed block's step is not one) */
+        *got = (int)(eng_guard_count - st_guard0);
     else if (!strcmp(what, "model_avg"))            /* the last "meter": the model's mean and peak load, % */
         *got = (int)(meter_avg + 0.5f);
     else if (!strcmp(what, "model_peak"))
@@ -833,26 +867,42 @@ int app_expect(const char *what, int *got)
         *got = (int)(cc_out_last >> 8 & 0xFFu);
     else if (!strcmp(what, "ccd2"))
         *got = (int)(cc_out_last & 0xFFu);
-    else if (!strncmp(what, "gact", 4) || !strncmp(what, "gwilt", 5)) {   /* gactN, gwiltN: the garden's plant N */
+    else if (!strncmp(what, "gact", 4) || !strncmp(what, "gwilt", 5)) {   /* gactN, gwiltN: the garden's lantern N */
         int n = atoi(what + (what[1] == 'a' ? 4 : 5)) - 1;
         if (n < 0 || n >= GD_N)
             return 0;
-        *got = what[1] == 'a' ? (int)gd_act(&gdn, n) : gdn.pl[n].wilt;
+        *got = what[1] == 'a' ? (int)gd_act(&gdn, n) : gdn.wilt[n];
     }
-    else if (!strcmp(what, "gparts"))
-        *got = gd_particles(&gdn);
+    else if (!strcmp(what, "gmodes"))                /* standing waves sounding on the plate */
+        *got = gd_modes(&gdn);
+    else if (!strcmp(what, "gseeds"))                /* seeds on the plate */
+        *got = gd_seeds(&gdn);
+    else if (!strcmp(what, "grest"))                 /* seeds lying on a nodal line */
+        *got = gd_resting(&gdn);
+    else if (!strcmp(what, "gbloom"))                /* blooms grown past a seed's start */
+        *got = gd_blooms(&gdn);
+    else if (!strcmp(what, "gdying"))                /* blooms withering after a scene change */
+        *got = gd_dying(&gdn);
+    else if (!strcmp(what, "gjolt"))                 /* the harmony's unrest (0..255) */
+        *got = gdn.jolt;
+    else if (!strcmp(what, "gtrim"))                 /* tracks whose wave the voice guard trimmed (bits) */
+        *got = gdn.trim;
+    else if (!strcmp(what, "gwt"))                   /* a scene change's wither timer (255 .. 0) */
+        *got = gdn.wt;
+    else if (!strcmp(what, "grip")) {                /* delay ripples alive */
+        *got = 0;
+        for (int j = 0; j < GD_NR; j++)
+            *got += gdn.rp[j].amp != 0;
+    }
+    else if (!strcmp(what, "ghaze"))
+        *got = gdn.haze;
+    else if (!strcmp(what, "gwind"))
+        *got = gdn.wind;
     else if (!strcmp(what, "gglitch"))
         *got = gdn.g_kind;
-    else if (!strcmp(what, "gsame")) {
+    else if (!strcmp(what, "gsame")) {              /* 1: the state is what it was at the last look (less the clocks and cursors that move with every look) */
         static uint32_t mark;
-        gd_t c = gdn;                               /* (less the clock, the hit counters and the seed's running hash it keeps: they move with every look) */
-        const uint8_t *b = (const uint8_t *)&c;
-        uint32_t h = 2166136261u;
-        c.last = 0, c.step = 0, c.epoch = 0, c.acc = 0;
-        for (int i = 0; i < GD_N; i++)
-            c.pl[i].seen = 0;
-        for (size_t i = 0; i < sizeof c; i++)
-            h = (h ^ b[i]) * 16777619u;
+        uint32_t h = gd_hash_state(&gdn);
         *got = h == mark;
         mark = h;
     }
@@ -1495,7 +1545,7 @@ static step_t *step_or_die(tpat_t *tp, const char *s)
  * (synth_voice_cost: an ordinary voice 4, LOAD_UNIT % of a block a unit; a drum voice 2, a drum track sounding 1).
  * A block where notes start or drums hit costs more on the first core (their set-up, in the sequencer's stage:
  * LOAD_HIT a hit, LOAD_NOTE a note). With one core both halves are on the first. */
-static uint32_t st_ms, st_syn, st_drum, st_guard0, st_hi_ms;
+static uint32_t st_ms, st_syn, st_drum, st_hi_ms;
 static float st_load, st_load_sum;
 #define LOAD_IDLE 9.5f
 #define LOAD_PLAY 1.5f
@@ -1620,11 +1670,15 @@ void app_host_ms(void)
 }
 static void stats_print(void)
 {
+    uint32_t held, held_last, held_full;
     printf("stats: %.1f s playing, peak synth voices %u (of %d), peak drum voices %u, guard trips %u; "
            "model load peak %.0f %%, mean %.0f %%, over 85 %% for %u ms\n", st_ms / 1000.0, st_syn, NVOICE, st_drum,
            (unsigned)(eng_guard_count - st_guard0), st_load, st_ms ? st_load_sum / (float)st_ms : 0.0f, st_hi_ms);
     printf("look-ahead: at most %u calls a block, %u found the queue full\n", (unsigned)engine_lookahead_most(),
            (unsigned)engine_lookahead_lost());
+    engine_master_hold_stats(&held, &held_last, &held_full);
+    printf("master: %u calls held for the second core, %u in a block's last stretch, its hold full %u times\n", held,
+           held_last, held_full);
 }
 
 /* a master value as a script writes it: a number, or for pumpby kick / t1..t8 / metro, for accent on / off */
@@ -1647,12 +1701,13 @@ static int mst_value(int k, const char *v)
         host_die("not a master value", v);
     return clampi(atoi(v), 0, master_max(k));
 }
-extern uint64_t eng_host_hash;
+extern uint64_t eng_host_hash, eng_host_meter_hash;
 static void hash_print(void)
 {
     printf("hash %016llx\n", (unsigned long long)eng_host_hash);
+    printf("meters %016llx\n", (unsigned long long)eng_host_meter_hash);
 }
-static void host_env(void)                          /* SOUNDPLANT_SOLO, SOUNDPLANT_MST (once) */
+static void host_env(void)                          /* SOUNDPLANT_SOLO, SOUNDPLANT_CORE2, SOUNDPLANT_MST (once) */
 {
     static int done;
     const char *e;
@@ -1670,6 +1725,8 @@ static void host_env(void)                          /* SOUNDPLANT_SOLO, SOUNDPLA
     }
     if ((e = getenv("SOUNDPLANT_HASH")) && *e)
         atexit(hash_print);
+    if ((e = getenv("SOUNDPLANT_CORE2")) && !strcmp(e, "late"))   /* the master's stretch held till the wait (plat_cpu2_run) */
+        cpu2_on = CPU2_LATE;
     if ((e = getenv("SOUNDPLANT_LOOKAHEAD")) && *e)       /* the sequencer a block ahead (engine.c), or live as before */
         engine_lookahead(atoi(e) != 0);
     if ((e = getenv("SOUNDPLANT_LOAD")) && *e)            /* the guard's input fixed (a script's "load N" still wins) */
@@ -2633,6 +2690,8 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         frame_cost((uint32_t)atoi(a));
     else if (!strcmp(cmd, "load"))
         load_force = atoi(a);
+    else if (!strcmp(cmd, "xrun"))                  /* xrun [N]: N blocks (default 1) the platform reports as missed */
+        xrun_host += a[0] ? (uint32_t)atoi(a) : 1u;
     else if (!strcmp(cmd, "steps"))
         steps_print(atoi(a), atoi(b));
     else if (!strcmp(cmd, "weavesteps")) {          /* weavesteps PAT: the WEAVE track's pattern: each step's tracks, length */

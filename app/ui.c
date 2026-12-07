@@ -14,6 +14,10 @@
  *   SAVE   save (held + white key: a slot, or a user preset on the sound pages)
  *   SELECT the button's pages     ALGORITHM the track      PRESETS the page's item     K1-K4 the page's four */
 
+/* Kept out of line: inlined into input, action_run or the knob handlers their frames add up (input's was 1.1 KB),
+ * and a stack access past offset 252 takes the 4-byte encoding in place of the 2-byte one. Only marks that measured as
+ * a saving are here: most functions are smaller inline, and every other mark added flash. */
+#define UI_FN static __attribute__((noinline))
 static void speak(void);
 static void step_rec_start(void);
 static void sp_msg(const char *a, const char *b, uint32_t flags);
@@ -853,7 +857,7 @@ static int sl_reset(int k)                        /* HOME + a knob: 0 (why is sa
     return 1;
 }
 static void weave_apply(int t);
-static void do_undo(int redo)
+UI_FN void do_undo(int redo)
 {
     char t[24];
     if (!undo.valid || (redo && !undo.redo) || (!redo && undo.redo)) {
@@ -1082,7 +1086,7 @@ static void rec_up(void)
     ui.rec_held = 0;
 }
 /* REC held: the knobs are the record settings (turning one means the release does nothing else) */
-static void rec_knob(int k, int32_t e)
+UI_FN void rec_knob(int k, int32_t e)
 {
     int trk = sel_trk();
     ui.btn_used |= 1u << B_REC;
@@ -1251,7 +1255,7 @@ static void trick_knob(int k, int32_t e)
 /* KNOB 4 on a held kit step: the pitch of the sound shown (ui.dsound), semitones from its key's pitch (apart from the
  * key's own pitch and its locks). With other sounds on the step its own (a LANE_TUNE0 lane, only while it differs
  * from the step's), alone (or not on the step) the step's (LANE_TUNE), as KNOB 1's velocity (kit_vel) */
-static void kit_pitch(int trk, int s, int e)
+UI_FN void kit_pitch(int trk, int s, int e)
 {
     step_t *st = pat_stw(&pats, tpat(trk), s);
     int snd = ui.dsound % NDRUM, pt = cur_pat(trk), on = lane_find(pats.lane, trk, pt, (int)(LANE_TUNE0 + (unsigned)snd), s);
@@ -1945,7 +1949,7 @@ static int tk_take(int k, int trk, int note)
     return 1;
 }
 /* after key_down: a note the tick played that the press did not turn out to play, taken back */
-static void tk_settle(int k)
+UI_FN void tk_settle(int k)
 {
     uint16_t r = tk_on[k];
     if (!r || (tk_mine >> k & 1u))
@@ -2311,7 +2315,7 @@ static int key_plays(int k, int *tr, int *nt)
     return 1;
 }
 #define STEP_TAP_MS 700u                         /* a step's key let go sooner: a tap (toggles the step) */
-static void key_up(int k)
+UI_FN void key_up(int k)
 {
     int trk = sel_trk(), m = ui.kmode[k];
     ui.kmode[k] = KM_NONE;
@@ -2505,7 +2509,7 @@ static void button_down(int b)
     if (b == B_PLAY)
         play_press();
 }
-static void button_up(int b)
+UI_FN void button_up(int b)
 {
     if (lst.open && b == PAGE_BTN[page_group(ui.page)].btn && b != B_HOME) {
         ui.ask = 0;
@@ -2626,7 +2630,7 @@ static void morph_keep(void)
                (on < 100 && ui.page != P_ARRANGE && ui.page != P_SONG)))
         seq.morph = 0;
 }
-static void holds(void)
+UI_FN void holds(void)
 {
     uint32_t now = plat_ms();
     morph_keep();
@@ -3420,7 +3424,7 @@ static int knob_reset(int k)
     say(kk[k].name ? kk[k].name : "RESET", kk[k].val);
     return 1;
 }
-static void gen_knob(int k, int32_t e)
+UI_FN void gen_knob(int k, int32_t e)
 {
     int trk = sel_trk();
     if (is_aux(trk))
@@ -3835,7 +3839,7 @@ static void gen_hist_auto_tick(void)             /* silently capture live evolvi
     }
 }
 
-static void presets(int32_t e)
+UI_FN void presets(int32_t e)
 {
     int trk = sel_trk(), d = e > 0 ? 1 : -1;
     char t[24];
@@ -4947,7 +4951,7 @@ static void act_euclid(void)
     num_s((uint32_t)n, s_cat(num_s((uint32_t)k, t), " in "));
     say("EUCLID", t);
 }
-static void act_scramble(void)                   /* a random sound: the engine stays (a drum key keeps its model) */
+UI_FN void act_scramble(void)                   /* a random sound: the engine stays (a drum key keeps its model) */
 {
     int trk = sel_trk();
     uint8_t *par = proj.trk[trk].par;
@@ -5045,7 +5049,7 @@ static void kit_pack(const uint8_t *par, const char *name, uint8_t *img)
 }
 /* the factory kits, from the default kit (SoundPlant): the others tools/gen_kits.py's (kits.h GKIT: each key's model, knobs 1..8,
  * volume, pan, play mode, the key's decay) */
-static void kit_factory(int k, uint8_t *img)
+UI_FN void kit_factory(int k, uint8_t *img)
 {
     uint8_t par[NTP];
     sound_default(par, EG_DRUMLINE);
@@ -7098,7 +7102,7 @@ void ui_init(void)
  * nothing asked or typed, and the project has a slot; quietly ("unsaved" goes) */
 #define AUTOSAVE_MS 3000u
 #define AUTOSAVE_QUIET 90u                       /* blocks of quiet (256 samples: about 0.5 s) */
-static void autosave(void)
+UI_FN void autosave(void)
 {
     if (!ui.dirty || (proj.rsv[2] & AUTOSAVE_OFF) || proj_slot >= NPROJ || playing() || seq.rec || seq.rec_wait || ui.ask || lst.open ||
         ui.btn || ui.keys || plat_ms() - ui.act_t < AUTOSAVE_MS || eng_voices || eng_quiet < AUTOSAVE_QUIET)

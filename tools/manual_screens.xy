@@ -350,83 +350,85 @@ key w1 up
 tap PLAY
 spin ALGO -9
 expect trk 2
-# ---- the sample engine (on track 3)
+# ---- track 3's Engine page
 spin ALGO 1
 expect trk 3
 tap EDIT
-param 3 0 6
-turn PRESET 1
-wait 1600
-settle
-shot sample_engine.png
-# ---- the slice engine: the break, a slice playing (A3: slice 5 of 8)
-param 3 0 7
-turn PRESET 1
-wait 1600
-key w2 down
-wait 120
-settle
-shot slice_engine.png
-key w2 up
-# ---- each synth engine's Engine page (on track 3), with one of its presets, a note held
-preset 3 ribbon
+# ---- Flora's sources on T3 (the README gallery and the Engine section): each source's picture, a note held
+param 3 0 0
+preset 3 acid_303
 wait 800
 key w4 down
-wait 250
+wait 300
 settle
-shot engine_knit.png
+shot flora_303.png
 key w4 up
-wait 800
-preset 3 glass_bell
+param 3 1 1
+param 3 2 2
+param 3 3 48
+param 3 4 24
 wait 800
 key w4 down
-wait 250
+wait 300
 settle
-shot engine_rayon.png
+shot flora_wt.png
 key w4 up
-wait 800
-preset 3 spiral_pad
+param 3 1 2
+param 3 2 1
+param 3 3 56
+param 3 4 63
 wait 800
 key w4 down
-wait 250
+wait 300
 settle
-shot engine_jacquard.png
+shot flora_fm.png
 key w4 up
-wait 800
-preset 3 gospel
+param 3 1 3
+param 3 2 3
+param 3 3 63
+param 3 4 48
 wait 800
 key w4 down
-wait 250
+wait 300
 settle
-shot engine_bellows.png
+shot flora_chord.png
 key w4 up
-wait 800
-preset 3 koto
+param 3 1 4
+param 3 2 1
+param 3 3 67
+param 3 4 35
 wait 800
 key w4 down
-wait 250
+wait 300
 settle
-shot engine_cane.png
+shot flora_modal.png
 key w4 up
-wait 800
-preset 3 ooh_choir
-wait 800
-key w4 down
-wait 250
-settle
-shot engine_voile.png
-key w4 up
-wait 800
-# ---- the Garden: the three tracks' plants, the song playing
-tap HOME
+# ---- the Gen pages on T3: contour, its timbre page, euclid and seed, then off again
+tap ARP
 turn SELECT 2
-tap PLAY
-wait 2600
-shot garden.png
-tap PLAY
+expect page Gen
+turn K1 4
+wait 900
 settle
+shot gen_contour.png
+turn SELECT 1
+expect page Gen_timbre
+wait 900
+settle
+shot gen_timbre.png
+turn SELECT -1
+turn K1 -1
+wait 900
+settle
+shot gen_euclid.png
+turn K1 -2
+wait 900
+settle
+shot gen_seed.png
+turn K1 -1
+tap EDIT
 # ---- the MOD track: a lane on T2's cutoff, a glide from step 1 to step 9 a beat a step, playing
-preset 2 acid_line acid
+preset 2 acid_303
 pat 2 1 16 1 60 0
 notes 2 1 1 0.5 100 A1
 knob 2 cut 40
@@ -447,9 +449,18 @@ tap PLAY
 samples build/gen/manual_cuts.bin
 track 3
 tap EDIT
-param 3 0 7
-turn PRESET 1
-param 3 2 4
+param 3 0 0
+param 3 1 5
+param 3 2 12
+param 3 3 64
+param 3 4 5
+wait 1500
+key w2 down
+wait 250
+settle
+shot flora_grain.png
+key w2 up
+param 3 4 6
 wait 2500
 key w2 down
 wait 150

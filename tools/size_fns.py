@@ -220,8 +220,9 @@ def reachable(funcs, glob):
 
 
 # what only COLD functions call but runs once a sample, kept -O2 (cold_helpers would take it along): a moving slot's
-# ramp, the tape's wow
-HOT = {"char_ramp", "wow_run"}
+# ramp, the tape's wow, the console reverb's tick (and its loads and stores, inlined into it), the pair test of rat
+# and tape, rat's loop
+HOT = {"char_ramp", "wow_run", "spu_tick", "spu_ld", "spu_st", "pair_same", "rat_side"}
 
 
 def cold_helpers(funcs, glob, cold):

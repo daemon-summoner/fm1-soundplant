@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: MPL-2.0
-# The effects' cost on the host, a slot at a time (tests/host/efx_bench.c): host instructions a sample, full mix and 90.
+# The effects' cost on the host, a slot at a time (tests/host/efx_bench.c): host instructions a sample, full mix, 90 and mono.
 #   tests/host/efx_bench.sh
 set -eu
 cd "$(dirname "$0")/../.."

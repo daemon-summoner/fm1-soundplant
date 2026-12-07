@@ -1,0 +1,276 @@
+# The knob bars: a turned knob's bar glides to its value (no step back, no overshoot) and then holds; at rest nothing
+# moves; under MOTION still it lands at once. T3's Filter page, K2 (reso), in the tape deck theme (no glow), in normal
+# and large type. tests/knobbar_check.py reads the frames this writes (one every 16 ms).
+wait 300
+tap GLO
+turn SELECT 8
+expect page Setup
+tap SEL
+row THEME
+turn ALGO -4
+tap HOME
+expect theme 0
+spin ALGO 2
+expect trk 3
+tap ENV
+turn SELECT 1
+expect page Filter
+settle
+# at rest
+settle
+wait 16
+shot rest_n_00.png
+wait 16
+shot rest_n_01.png
+wait 16
+shot rest_n_02.png
+wait 16
+shot rest_n_03.png
+wait 16
+shot rest_n_04.png
+wait 16
+shot rest_n_05.png
+# turned up
+spin K2 24
+wait 16
+shot up_n_00.png
+wait 16
+shot up_n_01.png
+wait 16
+shot up_n_02.png
+wait 16
+shot up_n_03.png
+wait 16
+shot up_n_04.png
+wait 16
+shot up_n_05.png
+wait 16
+shot up_n_06.png
+wait 16
+shot up_n_07.png
+wait 16
+shot up_n_08.png
+wait 16
+shot up_n_09.png
+wait 16
+shot up_n_10.png
+wait 16
+shot up_n_11.png
+wait 16
+shot up_n_12.png
+wait 16
+shot up_n_13.png
+wait 16
+shot up_n_14.png
+wait 16
+shot up_n_15.png
+wait 16
+shot up_n_16.png
+wait 16
+shot up_n_17.png
+wait 16
+shot up_n_18.png
+wait 16
+shot up_n_19.png
+wait 16
+shot up_n_20.png
+wait 16
+shot up_n_21.png
+wait 16
+shot up_n_22.png
+wait 16
+shot up_n_23.png
+settle
+# turned down
+spin K2 -24
+wait 16
+shot down_n_00.png
+wait 16
+shot down_n_01.png
+wait 16
+shot down_n_02.png
+wait 16
+shot down_n_03.png
+wait 16
+shot down_n_04.png
+wait 16
+shot down_n_05.png
+wait 16
+shot down_n_06.png
+wait 16
+shot down_n_07.png
+wait 16
+shot down_n_08.png
+wait 16
+shot down_n_09.png
+wait 16
+shot down_n_10.png
+wait 16
+shot down_n_11.png
+wait 16
+shot down_n_12.png
+wait 16
+shot down_n_13.png
+wait 16
+shot down_n_14.png
+wait 16
+shot down_n_15.png
+wait 16
+shot down_n_16.png
+wait 16
+shot down_n_17.png
+wait 16
+shot down_n_18.png
+wait 16
+shot down_n_19.png
+wait 16
+shot down_n_20.png
+wait 16
+shot down_n_21.png
+wait 16
+shot down_n_22.png
+wait 16
+shot down_n_23.png
+settle
+large 1
+settle
+# at rest
+settle
+wait 16
+shot rest_l_00.png
+wait 16
+shot rest_l_01.png
+wait 16
+shot rest_l_02.png
+wait 16
+shot rest_l_03.png
+wait 16
+shot rest_l_04.png
+wait 16
+shot rest_l_05.png
+# turned up
+spin K2 24
+wait 16
+shot up_l_00.png
+wait 16
+shot up_l_01.png
+wait 16
+shot up_l_02.png
+wait 16
+shot up_l_03.png
+wait 16
+shot up_l_04.png
+wait 16
+shot up_l_05.png
+wait 16
+shot up_l_06.png
+wait 16
+shot up_l_07.png
+wait 16
+shot up_l_08.png
+wait 16
+shot up_l_09.png
+wait 16
+shot up_l_10.png
+wait 16
+shot up_l_11.png
+wait 16
+shot up_l_12.png
+wait 16
+shot up_l_13.png
+wait 16
+shot up_l_14.png
+wait 16
+shot up_l_15.png
+wait 16
+shot up_l_16.png
+wait 16
+shot up_l_17.png
+wait 16
+shot up_l_18.png
+wait 16
+shot up_l_19.png
+wait 16
+shot up_l_20.png
+wait 16
+shot up_l_21.png
+wait 16
+shot up_l_22.png
+wait 16
+shot up_l_23.png
+settle
+# turned down
+spin K2 -24
+wait 16
+shot down_l_00.png
+wait 16
+shot down_l_01.png
+wait 16
+shot down_l_02.png
+wait 16
+shot down_l_03.png
+wait 16
+shot down_l_04.png
+wait 16
+shot down_l_05.png
+wait 16
+shot down_l_06.png
+wait 16
+shot down_l_07.png
+wait 16
+shot down_l_08.png
+wait 16
+shot down_l_09.png
+wait 16
+shot down_l_10.png
+wait 16
+shot down_l_11.png
+wait 16
+shot down_l_12.png
+wait 16
+shot down_l_13.png
+wait 16
+shot down_l_14.png
+wait 16
+shot down_l_15.png
+wait 16
+shot down_l_16.png
+wait 16
+shot down_l_17.png
+wait 16
+shot down_l_18.png
+wait 16
+shot down_l_19.png
+wait 16
+shot down_l_20.png
+wait 16
+shot down_l_21.png
+wait 16
+shot down_l_22.png
+wait 16
+shot down_l_23.png
+settle
+large 0
+settle
+# MOTION still: the bar lands at once
+tap GLO
+tap GLO
+turn SELECT 8
+expect page Setup
+tap SEL
+row MOTION
+turn ALGO 1
+expect still 1
+tap HOME
+tap ENV
+turn SELECT 1
+expect page Filter
+settle
+spin K2 24
+wait 16
+shot still_n_00.png
+wait 16
+shot still_n_01.png
+wait 16
+shot still_n_02.png
+settle

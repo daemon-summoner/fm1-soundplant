@@ -183,7 +183,7 @@ LANDING = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SoundPlant — Generative Pocket Groovebox for the M-VAVE FM-1</title>
-<meta name="description" content="SoundPlant turns the M-VAVE FM-1 into an OP-XY-inspired generative pocket groovebox with the unified Flora synth, 4-mode generative suite, 8-slot history time machine, and bioluminescent Garden Perform Desk.">
+<meta name="description" content="SoundPlant turns the M-VAVE FM-1 into an OP-XY-inspired generative pocket groovebox with the unified Flora synth, 4-mode generative suite, 8-slot history time machine, and Garden Perform Desk.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
@@ -267,7 +267,7 @@ code { font-size: .9em; }
     <span class="eyebrow">M-VAVE FM-1 Firmware</span>
     <h1>SoundPlant</h1>
     <div class="threads" aria-hidden="true">__THREADS__</div>
-    <p class="lede">An <b>OP-XY-inspired generative pocket groovebox</b>. Every melodic track runs the unified <b>Flora</b> powerhouse synth, paired with a <b>4-mode Generative Suite</b>, <b>9-style Scene &amp; 4-Scene Song Generator</b>, <b>8-slot History Time Machine</b>, and a bioluminescent <b>Garden Perform Desk</b>.</p>
+    <p class="lede">An <b>OP-XY-inspired generative pocket groovebox</b>. Every melodic track runs the unified <b>Flora</b> powerhouse synth, paired with a <b>4-mode Generative Suite</b>, <b>9-style Scene &amp; 4-Scene Song Generator</b>, <b>8-slot History Time Machine</b>, and a <b>Garden Perform Desk</b>.</p>
     <div class="ctas">
       <a class="cta primary" href="emu/">Try Live in Browser</a>
       <a class="cta" href="install/">Install on FM-1</a>
@@ -275,7 +275,7 @@ code { font-size: .9em; }
     </div>
   </div>
   <div class="hero-demo">
-    <img src="img/readme-demo.png" width="320" height="320" alt="Real SoundPlant firmware running live: bioluminescent Garden Perform Desk, Flora synths (Acid 303, Wavetable, FM 2-OP, Chord), Gen Contour & Timbre lane, and Arrange">
+    <img src="img/readme-demo.png" width="320" height="320" alt="Real SoundPlant firmware running live: Garden Perform Desk, Flora synths (Acid 303, Wavetable, FM 2-OP, Chord), Gen Contour & Timbre lane, and Arrange">
     <small>Real 44.1 kHz firmware — captured straight from the FM-1 engine</small>
   </div>
 </section>
@@ -299,10 +299,10 @@ __STATUS__
     </div>
   </article>
   <article class="fcard">
-    <img src="img/screen-garden.png" width="240" height="240" alt="Bioluminescent Garden Perform Desk with mycelium roots">
+    <img src="img/screen-garden.png" width="240" height="240" alt="Garden Perform Desk: a vibrating plate with seeds on its still lines and a lantern for each track on the rim">
     <div>
-      <h3>Garden Perform Desk &amp; Mycelium</h3>
-      <p>Eight synth-matched bioluminescent plants linked by pulsing subterranean roots, plus 4 live performance macros: <b>ENERGY</b>, <b>EVOLVE</b>, <b>CHORDS</b> conductor, and <b>BLOOM</b>.</p>
+      <h3>Garden Perform Desk &amp; Vibrating Plate</h3>
+      <p>Seeds thrown from eight track lanterns roll to the still lines of a vibrating plate and bloom there, plus 4 live performance macros: <b>ENERGY</b>, <b>EVOLVE</b>, <b>CHORDS</b> conductor, and <b>BLOOM</b>.</p>
     </div>
   </article>
   <article class="fcard">
@@ -327,7 +327,7 @@ __STATUS__
     </div>
   </article>
   <article class="fcard">
-    <img src="img/screen-flora-wt.png" width="240" height="240" alt="Flora 3D isometric Wavetable mountain">
+    <img src="img/screen-flora-wt.png" width="240" height="240" alt="Flora Wavetable frames drawn as overlapping curves with the scanned one lit">
     <div>
       <h3>1-Tap Personality Switching</h3>
       <p>Switch any track between 9 synth personalities via <code>SYNTH TYPE</code> without wiping FX, sends, LFO, or Gen. Load Serum/Vital wavetables and import Juno-106 or Prophet-5 banks.</p>

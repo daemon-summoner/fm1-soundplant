@@ -153,6 +153,7 @@ typedef struct {
     uint8_t cin_type, ftype, stereo, mute;
     uint8_t src, ctype, g2_mode, env_dst;
     uint8_t sub_wave, drift;
+    uint8_t hok, half;                /* half-rate: the voice can render so (voice_chunk), and does (voice_subblock) */
 } cfg_t;
 
 typedef struct {
@@ -183,6 +184,7 @@ typedef struct {
     float pan_in, pan_l, pan_r;
     float kp_w;
     int8_t kp_n;
+    uint8_t un_cap;                   /* the analog unison ceiling its note started with (voice_pitch) */
     /* organic drift & Gen 2 / Sub state */
     float kan_p, kan_c, kan_e;
     float kan_w[2], kan_lp[2];
@@ -240,8 +242,8 @@ struct synth {
     uint8_t (*par)[NTP];
     float bpm;
     uint32_t counter;
-    uint16_t pos;
-    uint8_t nck, max_voices;
+    uint16_t pos, budget;             /* budget: the cost the sounding voices may add up to (SY_NO_LIMIT: none) */
+    uint8_t nck, tu[NTRK];            /* tu: what a note of each track costs (trk_units), as of the block's start */
     float load_pred;
     trk_t t[NTRK];
     voice_t v[NVOICE];
@@ -710,6 +712,8 @@ static void flora_prep(voice_t *v, float bpm, float load_pred)
 
     if (src == FL_ANALOG) {
         int n = (int)c->ek[3], M;
+        if (n > v->un_cap)
+            n = v->un_cap;
         if (n < 1)
             n = 1;
         else if (n > KNIT_MAX)
@@ -919,9 +923,10 @@ static __attribute__((noinline)) void fl_analog_run(voice_t *v, float *xl, float
         v->o[k] = p;
     }
     if (n > 1) {
-        knit_hp(xl, &v->o[12], &v->o[13], c->ex[11], m);
+        const float hk = c->ex[11] * (c->half ? 2.0f : 1.0f);
+        knit_hp(xl, &v->o[12], &v->o[13], hk, m);
         if (stereo)
-            knit_hp(xr, &v->o[14], &v->o[15], c->ex[11], m);
+            knit_hp(xr, &v->o[14], &v->o[15], hk, m);
     }
 }
 
@@ -1390,7 +1395,8 @@ static void flora_run(voice_t *v, float *xl, float *xr, int m)
 {
     const cfg_t *c = &v->c;
     const float em = c->env_mod * v->flt.level; /* bipolar env>mod (-1..+1) */
-    const float pmul = c->env_dst == FMD_PITCH && em != 0.0f ? fm_exp2f(em * 2.0f) : 1.0f; /* +-24 st */
+    const float pmul = (c->env_dst == FMD_PITCH && em != 0.0f ? fm_exp2f(em * 2.0f) : 1.0f) *   /* +-24 st */
+                       (c->half ? 2.0f : 1.0f);   /* (a half-rate voice's phases step twice as far) */
     const float mod_t = c->env_dst == FMD_TIMBRE ? em : 0.0f;
     const float mod_s = c->env_dst == FMD_SHAPE ? em : 0.0f;
     const float mod_g2 = c->env_dst == FMD_GEN2 ? em : 0.0f;
@@ -1598,7 +1604,8 @@ static void flora_run(voice_t *v, float *xl, float *xr, int m)
 
     /* Organic Drift edge warmth (TP_KANALOG) */
     if (c->drift) {
-        const float a = (float)c->drift * (1.0f / 127.0f), g = 1.0f - 0.2f * a, dv = 0.25f + 0.2f * a, og = 1.0f / dv;
+        const float a = (float)c->drift * (1.0f / 127.0f), g1 = 1.0f - 0.2f * a, g = c->half ? g1 * (2.0f - g1) : g1,
+                    dv = 0.25f + 0.2f * a, og = 1.0f / dv;
         for (int ch = 0; ch < (c->stereo ? 2 : 1); ch++) {
             float *x = ch ? xr : xl, y = v->kan_lp[ch];
             for (int i = 0; i < m; i++) {
@@ -1744,18 +1751,13 @@ static void voice_start(synth_t *s, voice_t *v, int note, int vel, int glide_ms,
     v->me[0].stage = v->me[1].stage = ENV_ATTACK;
     v->me[0].level = v->me[1].level = 0.0f;
     v->tsec = 0.0f;
-    if (!in_render)
+    if (!in_render) {
         t->last_pitch = v->pitch;
+        v->un_cap = KNIT_MAX;                         /* (synth_prepare's budget replaces it before the first chunk) */
+    }
     v->fresh = 1;
 }
 
-static int track_voices(const synth_t *s, int trk)
-{
-    int i, n = 0;
-    for (i = 0; i < s->max_voices; i++)
-        n += s->v[i].trk == trk && v_sounding(&s->v[i]);
-    return n;
-}
 static int analog_saws(const synth_t *s, int trk)
 {
     if (P(s, trk, TP_E1) != FL_ANALOG)
@@ -1770,12 +1772,12 @@ static int analog_find(const synth_t *s, int trk)
     int add = analog_saws(s, trk);
     if (add <= 2)
         return -1;
-    for (i = 0; i < s->max_voices; i++)
+    for (i = 0; i < NVOICE; i++)
         if (v_sounding(&s->v[i]) && s->v[i].trk < NTRK)
             saws += analog_saws(s, s->v[i].trk);
     if (saws + add <= KNIT_SAWS)
         return -1;
-    for (i = 0; i < s->max_voices; i++) {
+    for (i = 0; i < NVOICE; i++) {
         const voice_t *v = &s->v[i];
         if (!v_sounding(v) || v->steal_phase == 1 || v->amp.stage != ENV_RELEASE)
             continue;
@@ -1792,35 +1794,80 @@ static int analog_find(const synth_t *s, int trk)
 void synth_load_hint(synth_t *s, uint32_t pct) { s->load_pred = (float)pct; }
 static float load_add(const synth_t *s, int trk) { return s->t[trk].cost_m * (100.0f / 544.0f) * LOAD_SHARE; }
 
+#ifndef PLAT_HOST
+#define COST_TICKS_UNIT 5.98f
+static int cost_units(float ticks, int fresh)    /* a measured voice's clock ticks a sample, in synth_voice_cost's units */
+{
+    int u = (int)(ticks * (1.0f / COST_TICKS_UNIT) + 0.5f) + fresh;
+    return u < 1 ? 1 : u > 40 ? 40 : u;
+}
+#endif
+static int units_of(int src, int un, int g2, int sub)   /* a voice by its sound: the host's, a track not yet measured */
+{
+    un = un < 1 ? 1 : un > KNIT_MAX ? KNIT_MAX : un;
+    return (src == FL_ANALOG ? 3 + un : src == FL_CHORD ? 6 : 4) + (g2 != 0) + (sub != 0);
+}
+static int trk_units(const synth_t *s, int trk)  /* what a note of the track adds */
+{
+#ifndef PLAT_HOST
+    if (s->t[trk].cost_m > 0.0f)
+        return cost_units(s->t[trk].cost_m, 0);
+#endif
+    return units_of(P(s, trk, TP_E1) % NFL_SRC, P(s, trk, TP_E4),
+                    P2(s, trk, TP_O2WAVE) % NFG2 != FG2_OFF && P(s, trk, TP_X2) > 0, P(s, trk, TP_X3) > 0);
+}
+static void units_track(synth_t *s)
+{
+    for (int i = 0; i < NTRK; i++)
+        s->tu[i] = (uint8_t)trk_units(s, i);
+}
+
 static int find_voice(synth_t *s, int trk)
 {
-    int i, best = -1, over, free = -1;
+    int i, best = -1, over, free = -1, old = -1, any = -1, own = -1, mine = 0, room = (int)s->budget - s->tu[trk];
     float quiet = 1e9f, add;
-    uint32_t oldest = 0xFFFFFFFFu;
+    uint32_t oldest = 0xFFFFFFFFu, oldest_any = 0xFFFFFFFFu, oldest_own = 0xFFFFFFFFu;
     if (needs_mod_slot(s, trk) && (best = mod_find(s, trk)) >= 0)
         return best;
     if ((best = analog_find(s, trk)) >= 0)
         return best;
-    if (track_voices(s, trk) >= (P(s, trk, TP_E1) == FL_CHORD ? TT_VOICES : NVOICE_TRK)) {
-        for (i = 0; i < s->max_voices; i++)
-            if (s->v[i].trk == trk && s->v[i].steal_phase == 0 && s->v[i].age < oldest) {
-                oldest = s->v[i].age;
-                best = i;
-            }
-        if (best >= 0)
-            return best;
-    }
-    for (i = 0; i < s->max_voices; i++)
-        if (!v_sounding(&s->v[i])) {
+    /* one pass: the track's oldest voice (a dead one too: the cap has always taken it), a free voice, the quietest in
+     * release, the oldest held or sounding, the oldest in a steal; room is the budget less the sounding voices' cost
+     * and the note's (an empty pool never refuses: the last resort is voice 0) */
+    for (i = 0; i < NVOICE; i++) {
+        const voice_t *v = &s->v[i];
+        if (v->trk == trk && v->steal_phase == 0 && v->age < oldest_own) {
+            oldest_own = v->age;
+            own = i;
+        }
+        if (!v_sounding(v)) {
             if (free < 0)
                 free = i;
-        } else if (s->v[i].amp.stage == ENV_RELEASE && s->v[i].steal_phase == 0 && s->v[i].amp.level < quiet) {
-            quiet = s->v[i].amp.level;
+            continue;
+        }
+        mine += v->trk == trk;
+        room -= s->tu[v->trk];
+        if (v->steal_phase != 0) {
+            if (v->age < oldest_any) {
+                oldest_any = v->age;
+                any = i;
+            }
+            continue;
+        }
+        if (v->amp.stage == ENV_RELEASE && v->amp.level < quiet) {
+            quiet = v->amp.level;
             best = i;
         }
+        if (v->age < oldest) {
+            oldest = v->age;
+            old = i;
+        }
+    }
+    if (own >= 0 && mine >= (P(s, trk, TP_E1) == FL_CHORD ? TT_VOICES : NVOICE_TRK))
+        return own;
     add = load_add(s, trk);
     over = free >= 0 && best >= 0 && add > 0.0f && s->load_pred > 0.0f && s->load_pred + add > LOAD_ADMIT;
-    if (free >= 0 && !over) {
+    if (free >= 0 && !over && room >= 0) {
         s->load_pred += add;
         return free;
     }
@@ -1828,19 +1875,7 @@ static int find_voice(synth_t *s, int trk)
         synth_load_steals += (uint32_t)over;
         return best;
     }
-    for (i = 0; i < s->max_voices; i++)
-        if (s->v[i].steal_phase == 0 && s->v[i].age < oldest) {
-            oldest = s->v[i].age;
-            best = i;
-        }
-    if (best >= 0)
-        return best;
-    for (i = 0, oldest = 0xFFFFFFFFu; i < s->max_voices; i++)
-        if (s->v[i].age < oldest) {
-            oldest = s->v[i].age;
-            best = i;
-        }
-    return best >= 0 ? best : 0;
+    return old >= 0 ? old : any >= 0 ? any : 0;
 }
 
 static void voice_chunk(synth_t *s, voice_t *v);
@@ -2098,35 +2133,36 @@ int synth_lock_value(const synth_t *s, int trk, int param)
     return s->t[trk].lock[i];
 }
 void synth_tempo(synth_t *s, float bpm) { s->bpm = bpm < 20.0f ? 20.0f : bpm > 400.0f ? 400.0f : bpm; }
-void synth_limit(synth_t *s, int max_voices)
+static int holding(const voice_t *v) { return v->steal_phase == 0 && v->held && v_sounding(v); }
+void synth_limit(synth_t *s, int units)
 {
-    s->max_voices = (uint8_t)(max_voices < 1 ? 1 : max_voices > NVOICE ? NVOICE : max_voices);
-    for (int i = s->max_voices; i < NVOICE; i++)
-        if (s->v[i].steal_phase == 0 && s->v[i].held)
-            key_release(&s->v[i]);
+    int i, j, used = 0, held = 0;
+    s->budget = (uint16_t)(units < 1 ? 1 : units > SY_NO_LIMIT ? SY_NO_LIMIT : units);
+    units_track(s);
+    for (i = 0; i < NVOICE; i++)
+        if (holding(&s->v[i])) {
+            used += s->tu[s->v[i].trk];
+            held++;
+        }
+    for (; held > 1 && used > s->budget; held--) {   /* the newest note lets go first; the last one stays */
+        for (i = 0, j = -1; i < NVOICE; i++)
+            if (holding(&s->v[i]) && (j < 0 || s->v[i].age > s->v[j].age))
+                j = i;
+        used -= s->tu[s->v[j].trk];
+        key_release(&s->v[j]);
+    }
 }
 
-#define COST_TICKS_UNIT 5.98f
 int synth_voice_cost(const synth_t *s, int vi)
 {
     const voice_t *v = &s->v[vi];
     if (!v_sounding(v))
         return 0;
 #ifndef PLAT_HOST
-    if (v->cost_m > 0.0f) {
-        int u = (int)(v->cost_m * (1.0f / COST_TICKS_UNIT) + 0.5f) + (v->fresh & 2 ? 1 : 0);
-        return u < 1 ? 1 : u > 40 ? 40 : u;
-    }
+    if (v->cost_m > 0.0f)
+        return cost_units(v->cost_m, (v->fresh & 2) != 0);
 #endif
-    int un = (int)v->c.ex[2];
-    if (un < 1) un = 1;
-    else if (un > KNIT_MAX) un = KNIT_MAX;
-    int base = v->c.src == FL_ANALOG ? 3 + un : v->c.src == FL_CHORD ? 6 : 4;
-    if (v->c.g2_mode != FG2_OFF && v->c.g2_lvl > 0.0f)
-        base++;
-    if (v->c.sub_lvl > 0.0f)
-        base++;
-    return base;
+    return units_of(v->c.src, (int)v->c.ex[2], v->c.g2_mode != FG2_OFF && v->c.g2_lvl > 0.0f, v->c.sub_lvl > 0.0f);
 }
 
 void synth_duck_trigger(synth_t *s, int src)
@@ -2152,7 +2188,7 @@ void synth_init(synth_t *s, uint8_t (*par)[NTP])
         z[i] = 0;
     s->par = par;
     s->bpm = 120.0f;
-    s->max_voices = NVOICE;
+    s->budget = SY_NO_LIMIT;
     for (int i = 0; i < NTRK; i++) {
         s->t[i].mono_voice = -1;
         s->t[i].rng = 0x12345678u + (uint32_t)i * 0x9E3779B9u;
@@ -2341,6 +2377,20 @@ static void me_prepare(synth_t *s, int i)
         t->me_loop[k] = (uint8_t)(mi[1 + ME_LOOP] != 0);
     }
 }
+/* The analog unison ceiling of a note about to sound: the track's held notes (its own included) share a saw budget, one or
+ * two notes keep the knob's count. Taken once, in the stretch the note first sounds in, when a whole chord is down and
+ * each of its notes counts it alike (a count that followed the chord as it grew or thinned would zipper). Read here,
+ * before either core renders: another core's envelope step is not a thing to read from a voice's own chunk. */
+static const uint8_t UN_BUDGET[NVOICE_TRK] = {KNIT_MAX, KNIT_MAX, 5, 5, 5, 3};
+static uint8_t un_cap_for(const synth_t *s, const voice_t *v)
+{
+    int i, k = 1;
+    for (i = 0; i < NVOICE; i++) {
+        const voice_t *o = &s->v[i];
+        k += o != v && o->trk == v->trk && (o->steal_phase == 1 || (v_sounding(o) && o->held));
+    }
+    return UN_BUDGET[(k > NVOICE_TRK ? NVOICE_TRK : k) - 1];
+}
 void synth_prepare(synth_t *s, uint32_t n)
 {
     int i, k, nck = (int)((s->pos + n + SY_CHUNK - 1) / SY_CHUNK) + 1;
@@ -2350,6 +2400,7 @@ void synth_prepare(synth_t *s, uint32_t n)
     if (nck > NCK)
         nck = NCK;
     s->nck = (uint8_t)nck;
+    units_track(s);
     glfo_prepare(s, nck);
     for (i = 0; i < NTRK; i++)
         tpk[i] = 0.0f;
@@ -2359,6 +2410,8 @@ void synth_prepare(synth_t *s, uint32_t n)
             tpk[v->trk] = v->peak;
         if (v->trk == mt && v_sounding(v) && (!mv || v->age > mv->age))
             mv = v;
+        if ((v->fresh & 1) || v->steal_phase == 1)       /* (a steal's thief: its note starts inside the render) */
+            v->un_cap = un_cap_for(s, v);
         v->peak = 0.0f;
         v->ck = 0;
     }
@@ -2634,6 +2687,102 @@ static void voice_pitch(synth_t *s, voice_t *v)
     flora_prep(v, s->bpm, s->load_pred);
 }
 
+/* -------------------------------------------------------- half-rate voices --- */
+/* A dark voice (its cutoff, envelope and all, under a few kHz) renders its oscillators and its filter at 22.05 kHz: 8
+ * samples a SUB. Two first-order allpasses on the two phases of that stream (a half-band polyphase interpolator: flat to
+ * 9 kHz, 66 dB down from 17 kHz, a constant 1.54 samples late) give the 16, and the character stage and the mix run at
+ * the full rate as ever. The rate changes only at a SUB's start, where the filter's states carry over (they are
+ * voltages: only the coefficients change) and the interpolator starts from the filter's output. */
+#define HB_A0 0.131831f
+#define HB_A1 0.574556f
+#define HB_RAMP 16                                /* samples that take the output from the interpolator's trail to the filter's */
+/* per channel: the two allpasses' states; the odd sample of a pair a piece left; the last two samples sent (after the
+ * leave: the ramp's offset and its step); the ramp's samples to go and whether it has yet to start */
+typedef struct { float s[4], p[2], y[4]; uint8_t br, arm; } hb_t;
+#ifdef PLAT_HOST
+static hb_t hb_st[NVOICE];
+#else
+static hb_t hb_st[NVOICE] __attribute__((section(".spare")));
+#endif
+/* the cutoffs under which a filter type's voice goes to half rate: the filter must leave the oscillators' fold (what
+ * their band-limiting lets past 11 kHz) well down. 0: never (the 6 dB skirts of the band-pass; the acid filter, whose
+ * feedback loop is a sample late too and has not been measured) */
+static const uint16_t HALF_HZ[NFT] = {3000, 1500, 1800, 0, 0, 0, 0, 0};
+#define HALF_RES 1.4f                             /* the ladder's feedback (0..4) it keeps: its loop's delay, doubled at half rate,
+                                                   * moves the resonance peak (about 1 dB off here, more with the feedback) */
+#define HALF_GAP 1.3333f                          /* leaves at this times the cutoff it enters at */
+#define HALF_STEP 0.045f                          /* the dearest oscillator's step at half rate it keeps: ~660 Hz played */
+
+/* whether the voice's make-up can render at half rate: band-limited oscillators (no wavetable, FM, sample or noise, which
+ * the filter would not clean after the fold), a filter type with a limit, a shaper that is not the folder, and the
+ * oscillators' steps (pitch envelope too) low enough that the fold stays under -60 dB */
+static uint8_t half_ok(const cfg_t *c)
+{
+    float d;
+    if (!HALF_HZ[c->ftype] || (c->ftype == FT_LADDER && c->kres > (c->half ? HALF_RES * 1.15f : HALF_RES)))
+        return 0;
+    if (c->src == FL_ANALOG)
+        d = c->ex[0] * 1.5f;
+    else if (c->src == FL_CHORD)
+        d = fm_maxf(fm_maxf(c->ex[0], c->ex[1]), fm_maxf(c->ex[2], c->ex[3]));
+    else
+        return 0;
+    if (c->g2_mode == FG2_ANALOG || c->g2_mode == FG2_SUB)
+        d = fm_maxf(d, c->ex[16]);
+    else if (c->g2_mode != FG2_OFF && (c->g2_lvl > 0.002f || c->env_dst == FMD_GEN2))
+        return 0;
+    if (c->shaper + (c->env_dst == FMD_SHAPE ? 0.5f : 0.0f) > 0.5f)
+        return 0;
+    return d * (c->env_dst == FMD_PITCH ? 8.0f : 2.0f) <= HALF_STEP;
+}
+
+static void half_reset(voice_t *v)
+{
+    hb_t *h = &hb_st[v->vi];
+    for (int i = 0; i < 4; i++)
+        h->s[i] = h->y[i] = 0.0f;
+    h->p[0] = h->p[1] = 0.0f;
+    h->br = h->arm = 0;
+    v->c.half = 0;
+}
+
+/* the interpolator's states as for a steady input of the filter's present output (read off its states) */
+static void half_prime(voice_t *v)
+{
+    hb_t *h = &hb_st[v->vi];
+    const cfg_t *c = &v->c;
+    for (int ch = 0; ch < (c->stereo ? 2 : 1); ch++) {
+        const float *f = v->f + 4 * ch;
+        const float y = c->ftype == FT_LP24 ? f[3] : c->ftype == FT_LP12 ? f[1] : f[3] * (1.0f + c->kres * 0.25f);
+        h->s[2 * ch] = y * (1.0f - HB_A0);
+        h->s[2 * ch + 1] = y * (1.0f - HB_A1);
+    }
+    h->p[0] = h->p[1] = 0.0f;
+    h->br = h->arm = 0;
+}
+
+static void half_pick(voice_t *v, float hz, int aligned)
+{
+    cfg_t *c = &v->c;
+    int want = 0;
+    if (!aligned)
+        return;
+    if (c->hok) {
+        const float lim = (float)HALF_HZ[c->ftype];
+        want = hz < (c->half ? lim * HALF_GAP : lim);
+    }
+    if (want == c->half)
+        return;
+    if (want) {
+        half_prime(v);
+    } else {
+        hb_st[v->vi].br = HB_RAMP;
+        hb_st[v->vi].arm = 1;
+    }
+    c->half = (uint8_t)want;
+    v->fhz = 0.0f;                               /* (the coefficients are for the other rate) */
+}
+
 #define P(s, trk, p) PL(lk, s, trk, p, p)        /* (voice_chunk reads its locks through lk) */
 #define P2(s, trk, p) PL(lk, s, trk, NTP_LOCK + (p) - TP_O2FINE, p)
 #define pf(s, trk, p, dest, off) pfl(lk, s, trk, p, dest, off)
@@ -2819,6 +2968,7 @@ static void voice_chunk(synth_t *s, voice_t *v)
     voice_pitch(s, v);
     flora_chunk(v);
     char_prep(s, v, dest, off, gd == GD_CHAR ? g : 0.0f);
+    c->hok = half_ok(c);
 }
 
 #undef P
@@ -2846,7 +2996,7 @@ static void voice_steal(synth_t *s, voice_t *v)
 static void voice_subblock(synth_t *s, voice_t *v, int aligned)
 {
     cfg_t *c;
-    float hz, g, gl, gr;
+    float hz, g, gl, gr, isr;
     const float hk = 1.41421356f;
     if (v->steal_phase == 1 && v->steal_gain <= 0.0f) {
         voice_steal(s, v);
@@ -2856,6 +3006,8 @@ static void voice_subblock(synth_t *s, voice_t *v, int aligned)
             v->hp[i] = 0.0f;
     }
     c = &v->c;
+    if (v->fresh)
+        half_reset(v);
     v->fresh = 0;
     if (aligned) {
         env_step(&v->amp, c->amp_ar, c->amp_dc, c->amp_sl, c->amp_rc);
@@ -2870,10 +3022,12 @@ static void voice_subblock(synth_t *s, voice_t *v, int aligned)
         v->flv = v->flt.level;
         v->ffe = c->fenv_oct;
     }
+    half_pick(v, hz, aligned);
+    isr = c->half ? 2.0f * INV_SR : INV_SR;
     if (hz == v->fhz && c->kq == v->fkq && c->kres == v->fkres && c->ftype == v->fty) {
         /* unchanged */
     } else if (c->ftype == FT_LADDER || c->ftype == FT_ACID) {
-        v->b1 = fm_minf(1.0f - fm_expf(-FM_TWO_PI * hz * INV_SR), 0.9f);
+        v->b1 = fm_minf(1.0f - fm_expf(-FM_TWO_PI * hz * isr), 0.9f);
         v->b2 = c->ftype == FT_ACID ? c->kres * 1.15f : c->kres;
     } else if (c->ftype == FT_FORMANT) {
         /* 5-vowel A-E-I-O-U dual formant SVF (F1 in a1..a3, F2 in b1..b3) */
@@ -2895,7 +3049,7 @@ static void voice_subblock(synth_t *s, voice_t *v, int aligned)
         v->b2 = g2 * v->b1;
         v->b3 = g2 * v->b2;
     } else {
-        g = fm_tanf(FM_PI * fm_minf(hz, 0.45f * SY_SR) * INV_SR);
+        g = fm_tanf(FM_PI * fm_minf(hz, 0.45f * SY_SR) * isr);
         v->a1 = 1.0f / (1.0f + g * (g + c->kq));
         v->a2 = g * v->a1;
         v->a3 = g * v->a2;
@@ -3162,9 +3316,50 @@ static int v_quiet(voice_t *v, const float *xl, const float *xr, int k)
     return 1;
 }
 
+/* k full-rate samples from nh half-rate ones: a pair's even sample, then its odd. A piece that starts on an odd sample
+ * (`lead`) takes it from *p, where the last piece left it; one that ends on an even one leaves the pair's odd in *p.
+ * y has room for k + 1; the last two samples sent go to q */
+static void hb_up(float *s, float *p, float *q, const float *x, float *y, int lead, int nh, int k)
+{
+    float s0 = s[0], s1 = s[1];
+    int j = lead;
+    if (lead)
+        y[0] = *p;
+    for (int n = 0; n < nh; n++) {
+        const float u = x[n], e = HB_A0 * u + s0, o = HB_A1 * u + s1;
+        s0 = u - HB_A0 * e;
+        s1 = u - HB_A1 * o;
+        y[j] = e;
+        y[j + 1] = o;
+        j += 2;
+    }
+    if (j > k)
+        *p = y[k];
+    s[0] = fm_flush(s0);
+    s[1] = fm_flush(s1);
+    q[1] = k > 1 ? y[k - 2] : q[0];
+    q[0] = y[k - 1];
+}
+
+/* the leave's ramp (what follows a half-rate SUB): an offset that starts where the interpolator's trail would have gone
+ * on and runs down to the filter's own samples, which are ahead of it, over HB_RAMP samples */
+static void hb_ramp(hb_t *h, int ch, float *x, int n)
+{
+    float *q = h->y + 2 * ch;
+    if (h->arm) {
+        q[0] = 2.0f * q[0] - q[1] - x[0];
+        q[1] = q[0] * (1.0f / HB_RAMP);
+    }
+    for (int j = 0; j < n; j++) {
+        x[j] += q[0];
+        q[0] -= q[1];
+    }
+}
+
 static void voice_samples(synth_t *s, voice_t *v, float *l, float *r, float *s1, float *s2, int m)
 {
-    float bl[SUB], br[SUB];
+    float bl[SUB + 1], br[SUB + 1], hl[SUB / 2], hr[SUB / 2];
+    hb_t *h = &hb_st[v->vi];
     int i = 0;
     while (i < m) {
         int k = SUB - (v->pos & (SUB - 1));
@@ -3172,20 +3367,28 @@ static void voice_samples(synth_t *s, voice_t *v, float *l, float *r, float *s1,
             k = m - i;
         if ((v->pos & (SUB - 1)) == 0 || v->fresh)
             voice_subblock(s, v, (v->pos & (SUB - 1)) == 0);
-        flora_run(v, bl, br, k);
-        if (v->c.ctype == EF_OFF && v_quiet(v, bl, br, k)) {
+        /* a half-rate voice runs the oscillators and the filter on every other sample (a piece that starts on an odd one
+         * has the pair's second sample to come from the last piece); the SUB after one has the leave's ramp */
+        const int half = v->c.half, ramp = !half && h->br, lead = v->pos & 1, n = half ? (k - lead + 1) >> 1 : k;
+        float *xl = half ? hl : bl, *xr = half ? hr : br;
+        if (n > 0)
+            flora_run(v, xl, xr, n);
+        if (!half && !ramp && v->c.ctype == EF_OFF && v_quiet(v, bl, br, k)) {
             i += k;
             v->pos = (uint16_t)(v->pos + k);
             continue;
         }
-        if (v->c.hpk > 0.0f) {
-            low_cut(v->c.hpk, v->hp, bl, k);
+        if (v->c.hpk > 0.0f && n > 0) {
+            const float hk = half ? v->c.hpk * (2.0f - v->c.hpk) : v->c.hpk;
+            low_cut(hk, v->hp, xl, n);
             if (v->c.stereo)
-                low_cut(v->c.hpk, v->hp + 2, br, k);
+                low_cut(hk, v->hp + 2, xr, n);
         }
 #define SL(ft, svf) sample_loop(v, bl, br, l + i, r + i, s1 + i, s2 + i, k, ft, svf, 0)
         int fused = 1;
-        if (v->c.stereo && v->c.ctype == EF_OFF && v->c.ftype == FT_LP24) {
+        if (half || ramp) {
+            fused = 0;
+        } else if (v->c.stereo && v->c.ctype == EF_OFF && v->c.ftype == FT_LP24) {
             sample_loop(v, bl, br, l + i, r + i, s1 + i, s2 + i, k, FT_LP24, FT_LP12, 1);
         } else if (!v->c.stereo && v->c.ctype == EF_OFF) {
             switch (v->c.ftype) {
@@ -3201,9 +3404,23 @@ static void voice_samples(synth_t *s, voice_t *v, float *l, float *r, float *s1,
             fused = 0;
         }
         if (!fused) {                            /* (one call a chunk each: their loops stay inlined in them) */
-            flt_channel(v, bl, k, 0);
-            if (v->c.stereo)
-                flt_channel(v, br, k, 1);
+            if (n > 0) {
+                flt_channel(v, xl, n, 0);
+                if (v->c.stereo)
+                    flt_channel(v, xr, n, 1);
+            }
+            if (half) {
+                hb_up(h->s, &h->p[0], h->y, hl, bl, lead, n, k);
+                if (v->c.stereo)
+                    hb_up(h->s + 2, &h->p[1], h->y + 2, hr, br, lead, n, k);
+            } else if (ramp) {
+                const int nr = k < h->br ? k : h->br;
+                hb_ramp(h, 0, bl, nr);
+                if (v->c.stereo)
+                    hb_ramp(h, 1, br, nr);
+                h->arm = 0;
+                h->br = (uint8_t)(h->br - nr);
+            }
             if (v->c.ctype != EF_OFF)
                 efx_char_stage(v->c.cx, v->cz, v->c.ctype, v->c.stereo, bl, br, k);
             if (v->c.stereo)

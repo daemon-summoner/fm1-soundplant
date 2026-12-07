@@ -9,9 +9,12 @@
  * for any chunking and is exactly unity below the ceiling, its compressor pulls loud input down, its
  * EQ moves the bands; its polish cuts a peak in the 2 .. 5 kHz band and leaves tilts, roll-offs and balanced
  * material alone; its PUMP ducks by its depth on its source's hits and swells back with the release (at 0
- * it changes nothing, sample for sample; accented hits deeper); and the cost of each in instructions a sample (macOS: proc_pid_rusage). Each effect's
+ * it changes nothing, sample for sample; accented hits deeper); rat, juno and tape in a track's slot (rat's clip against the
+ * exact one, its level and folded harmonics, a pair of equal sides run once, juno's delays, level and mode glide, a mix
+ * moving without a step); and the cost of each in instructions a sample (macOS: proc_pid_rusage). Each effect's
  * burst at its defaults is written to build/host/fx_<name>.wav for inspection (nothing here plays audio).
  *   tests/host/fx_test.sh */
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
@@ -499,6 +502,307 @@ static void level_match(void)
     check("every effect at its defaults as loud as the dry (within 1.5 dB)", ok);
 }
 
+
+/* ---- rat, juno and tape in a track's slot: the contracts of their cut-down loops. rat's clip against the exact
+ * curve, its level and aliasing (steady sines of whole cycles in a power-of-two window: every harmonic on a bin, so
+ * what is off a bin is folded), a pair of equal sides run once, juno's delays, level and mode glide, a mix moving
+ * without a step ---- */
+#define TN 32768                               /* the analysis window (the FFT's size) */
+#define TW 16384                               /* the warm-up before it */
+#define TLEN (TW + TN)
+static float ti_l[TLEN], ti_r[TLEN], to_l[TLEN], to_r[TLEN], ti_keep[TLEN];
+static efx_slot_t ti_sl;
+static int16_t *ti_mem;
+
+static void ti_start(int ef, int k0, int k1, int k2, int mix)
+{
+    memset(&ti_sl, 0, sizeof ti_sl);
+    memset(efx_pool, 0, sizeof efx_pool);
+    ti_sl.ef = (uint8_t)ef;
+    ti_sl.mix = (uint8_t)mix;
+    ti_sl.k[0] = (float)k0, ti_sl.k[1] = (float)k1, ti_sl.k[2] = (float)k2;
+    for (int j = 0; j < 4; j++)
+        ti_sl.xt[j] = EFX[ef].xdef[j];
+    ti_mem = efx_need(ef, ti_sl.xt[0], 0) ? efx_pool[0] : 0;
+}
+static void ti_blocks(int from, int to)        /* ti_l, ti_r from..to through the slot (256 frames a call) into to_l, to_r */
+{
+    for (int i = from; i < to; i += 256) {
+        const int n = to - i < 256 ? to - i : 256;
+        memcpy(to_l + i, ti_l + i, (size_t)n * sizeof(float));
+        memcpy(to_r + i, ti_r + i, (size_t)n * sizeof(float));
+        efx_slot_run(&ti_sl, 0, 120.0f, 0, ti_mem, to_l + i, to_r + i, (uint32_t)n);
+    }
+}
+static void ti_sine(int m, double amp)         /* m whole cycles in TN frames, both sides */
+{
+    for (int i = 0; i < TLEN; i++)
+        ti_l[i] = ti_r[i] = (float)(amp * sin(6.283185307179586 * (double)m * (double)(i % TN) / (double)TN));
+}
+static double ti_rms(const float *y, int a, int n)
+{
+    double e = 0.0;
+    for (int i = a; i < a + n; i++)
+        e += (double)y[i] * (double)y[i];
+    return sqrt(e / (double)n);
+}
+static float ti_step(const float *y, int a, int b)   /* the largest step between neighbours in a..b */
+{
+    float m = 0.0f;
+    for (int i = a; i + 1 < b; i++)
+        m = fm_maxf(m, fm_fabsf(y[i + 1] - y[i]));
+    return m;
+}
+static void ti_fft(double *re, double *im)
+{
+    for (int i = 1, j = 0; i < TN; i++) {
+        int bit = TN >> 1;
+        for (; j & bit; bit >>= 1)
+            j ^= bit;
+        j ^= bit;
+        if (i < j) {
+            const double a = re[i], b = im[i];
+            re[i] = re[j], im[i] = im[j], re[j] = a, im[j] = b;
+        }
+    }
+    for (int len = 2; len <= TN; len <<= 1)
+        for (int k = 0; k < len / 2; k++) {
+            const double wr = cos(-6.283185307179586 * (double)k / (double)len), wi = sin(-6.283185307179586 * (double)k / (double)len);
+            for (int i = k; i < TN; i += len) {
+                const int j = i + len / 2;
+                const double tr = re[j] * wr - im[j] * wi, ti = re[j] * wi + im[j] * wr;
+                re[j] = re[i] - tr, im[j] = im[i] - ti;
+                re[i] += tr, im[i] += ti;
+            }
+        }
+}
+/* the window's energy off the harmonics' bins (the folded ones) against the fundamental's (bin m), dB */
+static double ti_alias_db(const float *y, int m)
+{
+    static double re[TN], im[TN];
+    double fund = 0.0, off = 0.0;
+    for (int i = 0; i < TN; i++)
+        re[i] = (double)y[TW + i], im[i] = 0.0;
+    ti_fft(re, im);
+    for (int b = 1; b < TN / 2; b++) {
+        const double p = re[b] * re[b] + im[b] * im[b];
+        if (b == m)
+            fund = p;
+        else if (b % m)
+            off += p;
+    }
+    return 10.0 * log10(off / fund + 1e-30);
+}
+static double ti_rclip(double u) { return u / sqrt(sqrt(1.0 + u * u * u * u)); }
+/* rat's chain on ti_l in doubles, the exact clip: the dB between its output and the slot's, each at unit RMS (the
+ * make-up gain is the slot's own) over the window */
+static double ti_rat_err_db(int drive, int tone)
+{
+    static double y[TLEN];
+    const double k0 = drive / 127.0, g = 1.0 + 2000.0 * k0 * k0 * k0, wc = 6.283185307179586 / (double)SR;
+    const double chp = 1.0 - exp(-wc * 300.0), cg = 1.0 - exp(-wc * fmin(1.0e6 / g, 18000.0)),
+                 ct = 1.0 - exp(-wc * 20000.0 * pow(2.0, -5.3 * tone / 127.0));
+    double lo = 0.0, op = 0.0, pv = 0.0, tn = 0.0, a = 0.0, b = 0.0, d = 0.0;
+    for (int i = 0; i < TLEN; i++) {
+        const double x = (double)ti_l[i];
+        lo += chp * (x - lo);
+        op += cg * (x + g * (x - lo) - op);
+        tn += ct * (0.5 * (ti_rclip(0.5 * (pv + op)) + ti_rclip(op)) - tn);
+        pv = op;
+        y[i] = tn;
+    }
+    for (int i = TW; i < TLEN; i++)
+        a += y[i] * y[i], b += (double)to_l[i] * (double)to_l[i];
+    for (int i = TW; i < TLEN; i++) {
+        const double e = y[i] / sqrt(a) - (double)to_l[i] / sqrt(b);
+        d += e * e;
+    }
+    return 10.0 * log10(d + 1e-30);
+}
+/* the slot's pair of sides, n frames: the sine in both, side idx of the right moved by dx */
+static float ti_bl[256], ti_br[256];
+static int ti_pair(int ef, int k0, int k1, int n, int idx, float dx)
+{
+    ti_start(ef, k0, k1, 80, 127);
+    for (int i = 0; i < n; i++)
+        ti_bl[i] = ti_br[i] = 0.3f * fm_sinf(0.14f * (float)i);
+    ti_br[idx] += dx;
+    efx_slot_run(&ti_sl, 0, 120.0f, 0, ti_mem, ti_bl, ti_br, (uint32_t)n);
+    return fm_fabsf(ti_br[idx] - ti_bl[idx]) > 1e-4f;
+}
+
+static int ti_peak(const float *y, int n, double *sum)   /* where the impulse response peaks; its area in *sum */
+{
+    int at = 0;
+    *sum = 0.0;
+    for (int i = 0; i < n; i++) {
+        *sum += (double)y[i];
+        if (fm_fabsf(y[i]) > fm_fabsf(y[at]))
+            at = i;
+    }
+    return at;
+}
+static void ti_impulse(int mode, int tone, int mix)
+{
+    memset(ti_l, 0, sizeof ti_l);
+    memset(ti_r, 0, sizeof ti_r);
+    ti_l[0] = ti_r[0] = 1.0f;
+    ti_start(EF_JUNO, mode, tone, 0, mix);
+    ti_blocks(0, 1024);
+}
+/* a slot's mix halved at a block's end: the largest step across it against the steady ones either side */
+static void ti_mix_step(int ef, int k0, int k1, int k2, float *across, float *steady)
+{
+    ti_sine(743, 0.4);
+    ti_start(ef, k0, k1, k2, 127);
+    ti_blocks(0, 8192);
+    ti_sl.mix = 64;
+    ti_blocks(8192, 16384);
+    *across = ti_step(to_l, 8191, 8192 + 2048);
+    *steady = fm_maxf(ti_step(to_l, 2048, 8192), ti_step(to_l, 12288, 16384));
+}
+static void track_inserts(void)
+{
+    static const int RATS[4][3] = {{14, 50, -35}, {22, 90, -40}, {70, 50, -37}, {127, 0, -31}};   /* (drive, tone, the dB that
+                                                  * the 3% clip may stand from the exact one's) */
+    int ok;
+
+    printf("-- rat, juno, tape in a track's slot: curve, level, aliasing, pairs, delays, glide, mix steps\n");
+    ok = 1;
+    for (int c = 0; c < 4; c++) {
+        double e;
+        ti_sine(743, 0.3);
+        ti_start(EF_RAT, RATS[c][0], RATS[c][1], 80, 127);
+        ti_blocks(0, TLEN);
+        e = ti_rat_err_db(RATS[c][0], RATS[c][1]);
+        printf("  rat drive %3d tone %3d: output against the exact clip %+6.1f dB, level %+5.2f dB\n", RATS[c][0],
+               RATS[c][1], e, 20.0 * log10(ti_rms(to_l, TW, TN) / ti_rms(ti_l, TW, TN)));
+        ok &= e < (double)RATS[c][2] && fabs(20.0 * log10(ti_rms(to_l, TW, TN) / ti_rms(ti_l, TW, TN))) < 0.5;
+    }
+    check("rat: its output close to the exact clip's (-31 .. -40 dB by the drive), at level 80 as loud as the dry (0.5 dB)", ok);
+
+    ok = 1;
+    for (int c = 0; c < 2; c++) {
+        const int m = c ? 3713 : 743;
+        double a;
+        ti_sine(m, 0.5);
+        ti_start(EF_RAT, 127, 0, 80, 127);
+        ti_blocks(0, TLEN);
+        a = ti_alias_db(to_l, m);
+        printf("  rat drive 127 tone 0, %4d Hz: folded harmonics %6.1f dB under the fundamental\n",
+               (int)((double)m * SR / TN + 0.5), a);
+        ok &= a < (c ? -12.0 : -20.0);
+    }
+    check("rat: folded harmonics at full drive no worse than the 2x clip's (-20 dB at 1 kHz, -12 at 5 kHz)", ok);
+
+    ok = 1;
+    ti_sine(743, 0.4);
+    ti_start(EF_RAT, 70, 50, 80, 127);
+    ti_blocks(0, TLEN);
+    ok &= !memcmp(to_l, to_r, sizeof to_l);
+    memcpy(ti_keep, to_l, sizeof to_l);
+    for (int i = 0; i < TLEN; i++)
+        ti_r[i] = -ti_l[i];
+    ti_start(EF_RAT, 70, 50, 80, 127);
+    ti_blocks(0, TLEN);
+    {
+        double d = 0.0, e = ti_rms(ti_keep, TW, TN);
+        for (int i = TW; i < TLEN; i++)
+            d += ((double)to_l[i] - (double)ti_keep[i]) * ((double)to_l[i] - (double)ti_keep[i]);
+        d = 10.0 * log10(d / (e * e * TN) + 1e-30);
+        printf("  rat equal sides run once: left against the left of the same run with the right inverted: %+6.1f dB\n", d);
+        ok &= d < -90.0;
+    }
+    check("rat: equal sides: one pass, the right a copy, the left as when the sides differ", ok);
+
+    ok = 1;
+    ti_sine(743, 0.4);
+    ti_start(EF_RAT, 70, 50, 80, 127);
+    ti_blocks(0, 40 * 256);
+    for (int i = 40 * 256; i < 41 * 256; i++)
+        ti_r[i] *= 0.5f;
+    ti_blocks(40 * 256, 42 * 256);
+    for (int i = 41 * 256, n = 0; i < 41 * 256 + 64; i++) {
+        n += to_l[i] != to_r[i];
+        ok &= i < 41 * 256 + 63 || n > 0;
+    }
+    check("rat: the sides equal again after a block they differed: the right keeps its own states", ok);
+
+    ok = 1;
+    for (int c = 0; c < 2; c++) {
+        static const int IDX[5] = {0, 3, 4, 248, 249};
+        const int ef = c ? EF_TAPE : EF_RAT;
+        for (int j = 0; j < 5; j++)
+            ok &= ti_pair(ef, c ? 90 : 5, c ? 60 : 50, 250, IDX[j], 0.2f);
+    }
+    check("rat and tape: a pair differing at one frame (any, tail of 250 too) is run as two sides", ok);
+
+    ok = 1;
+    ti_sine(743, 0.4);
+    ti_start(EF_TAPE, 90, 60, 0, 127);
+    ti_blocks(0, 8192);
+    ok &= !memcmp(to_l, to_r, 8192 * sizeof(float));
+    memcpy(ti_keep, to_l, 8192 * sizeof(float));
+    for (int i = 0; i < 8192; i++)
+        ti_r[i] = -ti_l[i];
+    ti_start(EF_TAPE, 90, 60, 0, 127);
+    ti_blocks(0, 8192);
+    ok &= !memcmp(to_l, ti_keep, 8192 * sizeof(float));
+    check("tape: equal sides: right = left bit for bit, left as when the sides differ", ok);
+
+    ok = 1;
+    for (int mode = 0; mode < 3; mode++) {
+        static const int AT[3][2] = {{74, 235}, {74, 235}, {147, 162}};     /* (frames: 1.66 / 5.35 ms, 1.66 / 5.35, 3.3 / 3.7) */
+        static const float PK[3][2] = {{0.424f, 0.619f}, {0.500f, 0.452f}, {0.519f, 0.642f}};
+        double sl, sr;
+        const int pl = (ti_impulse(mode, 70, 127), ti_peak(to_l, 1024, &sl)), pr = ti_peak(to_r, 1024, &sr);
+        ok &= pl == AT[mode][0] && pr == AT[mode][1] && fm_fabsf(to_l[pl] - PK[mode][0]) < 0.01f &&
+              fm_fabsf(to_r[pr] - PK[mode][1]) < 0.01f && fabs(sl - 1.0) < 0.02 && fabs(sr - 1.0) < 0.02;
+    }
+    check("juno: an impulse comes back at each side's delay, as tall as the tone's pole leaves it, of unit area", ok);
+
+    ok = 1;
+    for (int mode = 0; mode < 3; mode++)
+        for (int mix = 64; mix <= 127; mix += 63) {
+            double e = 0.0, d = 0.0;
+            rng = 7;
+            for (int i = 0; i < TLEN; i++)
+                ti_l[i] = 0.3f * noise(), ti_r[i] = 0.3f * noise();
+            ti_start(EF_JUNO, mode, 70, 0, mix);
+            ti_blocks(0, TLEN);
+            for (int i = TW; i < TLEN; i++)
+                e += (double)to_l[i] * (double)to_l[i] + (double)to_r[i] * (double)to_r[i],
+                d += (double)ti_l[i] * (double)ti_l[i] + (double)ti_r[i] * (double)ti_r[i];
+            ok &= fabs(10.0 * log10(e / d) - (mix == 64 ? -3.65 : -7.0)) < 0.3;
+        }
+    check("juno: noise through each mode at mix 64 / 127 at -3.65 / -7.0 dB of the dry (0.3 dB)", ok);
+
+    {
+        float lo, hi;
+        ti_sine(149, 0.3);
+        ti_start(EF_JUNO, 0, 70, 0, 64);
+        ti_blocks(0, 8192);
+        lo = ti_step(to_l, 4096, 8192);
+        ti_sl.k[0] = 2.0f;
+        ti_blocks(8192, 16384);
+        hi = ti_step(to_l, 8191, 8192 + 1024);
+        printf("  juno mode 0 -> 2 on a 200 Hz sine: largest step across %.4f, steady %.4f\n", (double)hi, (double)lo);
+        check("juno: the mode changed under a sine: the reads glide, no step (under 0.02, a jump is 0.2)", hi < 0.02f);
+    }
+    {
+        static const int MK[2][3] = {{70, 127, 80}, {0, 70, 0}};
+        static const int MEF[2] = {EF_RAT, EF_JUNO};
+        ok = 1;
+        for (int c = 0; c < 2; c++) {
+            float across, steady;
+            ti_mix_step(MEF[c], MK[c][0], MK[c][1], MK[c][2], &across, &steady);
+            printf("  %s mix 127 -> 64 under a sine: largest step across %.4f, steady %.4f\n", EFX[MEF[c]].name, (double)across,
+                   (double)steady);
+            ok &= across < 1.35f * steady;
+        }
+        check("rat, juno: the mix halved at a block's end: no step beyond the signal's own (1.35x)", ok);
+    }
+}
 int main(void)
 {
     static float in[BLK], ol[BLK], orr[BLK];
@@ -1995,6 +2299,7 @@ int main(void)
         check("hot flavor & A/B toggling mid-stream stays finite and <= 1.05", hot_ok);
     }
     level_match();
+    track_inserts();
     printf("%s\n", bad ? "FX TESTS FAILED" : "fx tests passed");
     return bad != 0;
 }

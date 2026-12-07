@@ -14,9 +14,10 @@
  * at 22.05 kHz on an int16 work area written with saturation, every address relative to a base that moves
  * one sample a tick. The changes for SoundPlant:
  *   - the send is mono: one decimator (Lin = Rin), two interpolators;
- *   - the resampling is the SPU's own 39-tap half-band FIR (psx-spx, "Reverb Buffer Resampling"):
- *     psxverb's table has every side tap negative and its interpolator's second phase all zeros, which
- *     leaves every other output sample silent;
+ *   - the resampling is the SPU's own half-band FIR (psx-spx, "Reverb Buffer Resampling"), cut to its centre
+ *     and first five taps either side (11 of its 39: the transition band stays, the stopband is 45 dB down
+ *     instead of 90): psxverb's table has every side tap negative and its interpolator's second phase all zeros,
+ *     which leaves every other output sample silent;
  *   - the addresses scale by "size": x1 is psxverb's (a register = one sample), x4 the console's (the
  *     registers count 8-byte units: 4 samples; psx-spx, DuckStation); the IIR's "-1" stays one sample;
  *   - "decay" is psxverb's: the wall feedback 0.5x .. x1 (the knob's middle) .. 0.99 / |vWALL| (at most
@@ -80,10 +81,10 @@ static int32_t spu_top(int mode)              /* the mode's largest address at x
 static const float SPU_GAIN[NSPU] = {1.6f, 0.65f, 1.0f, 1.03f, 1.0f, 0.39f, 0.93f, 0.54f, 1.36f};
 #define SPU_CLEAR 2048                /* samples of the work area cleared a block after a mode change */
 
-/* the SPU's 39-tap half-band FIR (psx-spx), Q15: the centre 4000h and the odd taps either side of it */
-static const float SPU_HB[10] = {0x2806 / 32768.0f, -0x0B90 / 32768.0f, 0x0534 / 32768.0f, -0x0268 / 32768.0f,
-                                 0x010A / 32768.0f, -0x0067 / 32768.0f, 0x0023 / 32768.0f, -0x000A / 32768.0f,
-                                 0x0002 / 32768.0f, -0x0001 / 32768.0f};
+/* the SPU's half-band FIR (psx-spx), Q15: the centre 4000h and the first of the odd taps either side of it */
+#define SPU_K 5
+static const float SPU_HB[SPU_K] = {0x2806 / 32768.0f, -0x0B90 / 32768.0f, 0x0534 / 32768.0f, -0x0268 / 32768.0f,
+                                    0x010A / 32768.0f};
 
 typedef efx_spu_t spu_t;                      /* (efx.h: its states) */
 _Static_assert(NREG == EFX_SPU_NREG, "efx.h EFX_SPU_NREG: the SPU's registers");
@@ -130,80 +131,121 @@ static inline uint32_t spu_at(uint32_t n, uint32_t base, int32_t off)
     return i >= n ? i - n : i;
 }
 static inline int32_t spu_m1(int32_t a, uint32_t n) { return a > 0 ? a - 1 : (int32_t)n - 1; }   /* (a - 1 on the ring) */
-static inline float spu_rd(const int16_t *w, uint32_t n, uint32_t base, int32_t off)
-{
-    return (float)w[spu_at(n, base, off)] * (1.0f / 32768.0f);
-}
-static inline int32_t spu_wr(int16_t *w, uint32_t n, uint32_t base, int32_t off, float v)
+static inline float spu_ld(const int16_t *q) { return (float)*q * (1.0f / 32768.0f); }
+static inline int32_t spu_st(int16_t *q, float v)
 {
     int32_t k = (int32_t)(v * 32768.0f);
     k = k > 32767 ? 32767 : k < -32768 ? -32768 : k;
-    w[spu_at(n, base, off)] = (int16_t)k;
+    *q = (int16_t)k;
     return k;
 }
-
-/* one 22.05 kHz tick: x the decimated send (vLIN applied); the two outputs, before the interpolators.
- * Returns the bits of everything written (0: the tick wrote only zeros) */
-static inline int32_t spu_tick(spu_t *s, int16_t *w, uint32_t n, float x, float *lo, float *ro)
+static inline float spu_rd(const int16_t *w, uint32_t n, uint32_t base, int32_t off)
 {
-    const int32_t *a = s->a;
-    const uint32_t b = s->base;
+    return spu_ld(w + spu_at(n, base, off));
+}
+static inline int32_t spu_wr(int16_t *w, uint32_t n, uint32_t base, int32_t off, float v)
+{
+    return spu_st(w + spu_at(n, base, off), v);
+}
+/* the ring in runs, for the ticks whose addresses are all fixed offsets from the base (which moves dir, +1 or -1, a
+ * tick): o[0 .. cnt) the offsets (each 0 .. n - 1); p[k] set to the address at the first tick; the ticks it returns
+ * (at least 1, at most want) have tick t at p[k][dir * t] for every k, none wrapping, so a read or a write is the one
+ * load or store */
+static int spu_run(int16_t *w, uint32_t n, uint32_t base, int dir, const int32_t *o, int16_t **p, int cnt, int want)
+{
+    int k;
+    for (k = 0; k < cnt; k++) {
+        const uint32_t j = spu_at(n, base, o[k]);
+        const int left = dir > 0 ? (int)(n - j) : (int)j + 1;
+        p[k] = w + j;
+        want = left < want ? left : want;
+    }
+    return want;
+}
+
+/* a tick's reads and writes, by run (spu_run): the register r's address at SP(r) (MLSAME .. MRAPF2: the registers' own
+ * addresses), then the four allpass reads (a register less its dAPF), then the four IIR reads (the register's address
+ * less one): the last eight from spu_derived */
+#define SP(r) ((r) - R_MLSAME)
+#define SPU_PA (NREG - R_MLSAME)
+#define SPU_PI (SPU_PA + 4)
+#define SPU_NP (SPU_PI + 4)
+#define SPU_ND (SPU_NP - SPU_PA)
+_Static_assert(R_MRSAME == R_MLSAME + 1 && R_MLDIFF == R_MLSAME + 8 && R_MRDIFF == R_MLSAME + 9 &&
+                  R_MRAPF1 == R_MLAPF1 + 1 && R_MLAPF2 == R_MLAPF1 + 2 && R_MRAPF2 == R_MLAPF1 + 3 &&
+                  R_DAPF2 == R_DAPF1 + 1, "spu_derived: the registers' order");
+static void spu_derived(const int32_t *a, uint32_t n, int32_t *o)
+{
+    int k;
+    for (k = 0; k < 4; k++) {
+        o[k] = a[R_MLAPF1 + k] - a[R_DAPF1 + (k >> 1)];
+        o[4 + k] = spu_m1(a[R_MLSAME + (k & 1) + (k >> 1) * 8], n);   /* (MLSAME, MRSAME, MLDIFF, MRDIFF) */
+    }
+}
+
+/* one 22.05 kHz tick, the t-th of a run: x the decimated send (vLIN applied); the two outputs, before the
+ * interpolators. Returns the bits of everything written (0: the tick wrote only zeros) */
+static inline int32_t spu_tick(const spu_t *s, int16_t *const *p, int t, float x, float *lo, float *ro)
+{
+#define LD(k) spu_ld(p[k] + t)
+#define ST(k, v) (any |= spu_st(p[k] + t, (v)))
     const float vw = s->vwall, vi = s->viir;
     float iir, l, r, d;
     int32_t any = 0;
-    iir = spu_rd(w, n, b, spu_m1(a[R_MLSAME], n));
-    any |= spu_wr(w, n, b, a[R_MLSAME], (x + spu_rd(w, n, b, a[R_DLSAME]) * vw - iir) * vi + iir);
-    iir = spu_rd(w, n, b, spu_m1(a[R_MRSAME], n));
-    any |= spu_wr(w, n, b, a[R_MRSAME], (x + spu_rd(w, n, b, a[R_DRSAME]) * vw - iir) * vi + iir);
-    iir = spu_rd(w, n, b, spu_m1(a[R_MLDIFF], n));
-    any |= spu_wr(w, n, b, a[R_MLDIFF], (x + spu_rd(w, n, b, a[R_DRDIFF]) * vw - iir) * vi + iir);
-    iir = spu_rd(w, n, b, spu_m1(a[R_MRDIFF], n));
-    any |= spu_wr(w, n, b, a[R_MRDIFF], (x + spu_rd(w, n, b, a[R_DLDIFF]) * vw - iir) * vi + iir);
-    l = s->vcomb[0] * spu_rd(w, n, b, a[R_MLCOMB1]) + s->vcomb[1] * spu_rd(w, n, b, a[R_MLCOMB2]) +
-        s->vcomb[2] * spu_rd(w, n, b, a[R_MLCOMB3]) + s->vcomb[3] * spu_rd(w, n, b, a[R_MLCOMB4]);
-    r = s->vcomb[0] * spu_rd(w, n, b, a[R_MRCOMB1]) + s->vcomb[1] * spu_rd(w, n, b, a[R_MRCOMB2]) +
-        s->vcomb[2] * spu_rd(w, n, b, a[R_MRCOMB3]) + s->vcomb[3] * spu_rd(w, n, b, a[R_MRCOMB4]);
-    d = spu_rd(w, n, b, a[R_MLAPF1] - a[R_DAPF1]);
+    iir = LD(SPU_PI);
+    ST(SP(R_MLSAME), (x + LD(SP(R_DLSAME)) * vw - iir) * vi + iir);
+    iir = LD(SPU_PI + 1);
+    ST(SP(R_MRSAME), (x + LD(SP(R_DRSAME)) * vw - iir) * vi + iir);
+    iir = LD(SPU_PI + 2);
+    ST(SP(R_MLDIFF), (x + LD(SP(R_DRDIFF)) * vw - iir) * vi + iir);
+    iir = LD(SPU_PI + 3);
+    ST(SP(R_MRDIFF), (x + LD(SP(R_DLDIFF)) * vw - iir) * vi + iir);
+    l = s->vcomb[0] * LD(SP(R_MLCOMB1)) + s->vcomb[1] * LD(SP(R_MLCOMB2)) + s->vcomb[2] * LD(SP(R_MLCOMB3)) +
+        s->vcomb[3] * LD(SP(R_MLCOMB4));
+    r = s->vcomb[0] * LD(SP(R_MRCOMB1)) + s->vcomb[1] * LD(SP(R_MRCOMB2)) + s->vcomb[2] * LD(SP(R_MRCOMB3)) +
+        s->vcomb[3] * LD(SP(R_MRCOMB4));
+    d = LD(SPU_PA);
     l -= s->vapf1 * d;
-    any |= spu_wr(w, n, b, a[R_MLAPF1], l);
+    ST(SP(R_MLAPF1), l);
     l = l * s->vapf1 + d;
-    d = spu_rd(w, n, b, a[R_MRAPF1] - a[R_DAPF1]);
+    d = LD(SPU_PA + 1);
     r -= s->vapf1 * d;
-    any |= spu_wr(w, n, b, a[R_MRAPF1], r);
+    ST(SP(R_MRAPF1), r);
     r = r * s->vapf1 + d;
-    d = spu_rd(w, n, b, a[R_MLAPF2] - a[R_DAPF2]);
+    d = LD(SPU_PA + 2);
     l -= s->vapf2 * d;
-    any |= spu_wr(w, n, b, a[R_MLAPF2], l);
+    ST(SP(R_MLAPF2), l);
     l = l * s->vapf2 + d;
-    d = spu_rd(w, n, b, a[R_MRAPF2] - a[R_DAPF2]);
+    d = LD(SPU_PA + 3);
     r -= s->vapf2 * d;
-    any |= spu_wr(w, n, b, a[R_MRAPF2], r);
+    ST(SP(R_MRAPF2), r);
     r = r * s->vapf2 + d;
-    s->base = b + 1u < n ? b + 1u : 0u;
+#undef LD
+#undef ST
     *lo = l;
     *ro = r;
     return any;
 }
 
-/* the decimator: the 39 taps over the last 39 inputs (the newest at ip - 1) */
+/* the decimator: the taps over the last 4 SPU_K - 1 inputs (the newest at ip - 1) */
 static inline float spu_decimate(const spu_t *s)
 {
-    const float *z = s->in + s->ip + 64u - 20u;                      /* the centre: 19 samples back (z[-19..19] lie
-                                                                      * in the doubled ring) */
+    const float *z = s->in + s->ip + 64u - 2u * SPU_K;               /* the centre: 2 SPU_K - 1 samples back (z[-9..9]
+                                                                      * lie in the doubled ring) */
     float y = 0.5f * z[0];
     int k;
-    for (k = 0; k < 10; k++)
+    for (k = 0; k < SPU_K; k++)
         y += SPU_HB[k] * (z[-1 - 2 * k] + z[1 + 2 * k]);
     return y;
 }
 /* an interpolator: the zero-stuffed 22.05 kHz side through the same FIR, x2: one output is the side taps'
- * sum (between two inputs), the next the input 10 ticks back (the centre tap, 0.5 x 2) */
+ * sum (between two inputs), the next the input SPU_K ticks back (the centre tap, 0.5 x 2) */
 static inline void spu_interp(const float *u, uint32_t w, float *o0, float *o1)
 {
-    const float *z = u + w + 31u - 9u;                               /* (z[-9..9]: in the doubled ring) */
+    const float *z = u + w + 32u - SPU_K;                            /* (z[-5..4]: in the doubled ring) */
     float y = 0.0f;
     int k;
-    for (k = 0; k < 10; k++)
+    for (k = 0; k < SPU_K; k++)
         y += SPU_HB[k] * (z[k] + z[-1 - k]);
     *o0 = 2.0f * y;
     *o1 = z[0];

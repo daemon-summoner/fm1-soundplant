@@ -1,12 +1,13 @@
 # The README's gallery of the Garden page (tools/gen_screens.sh). It runs on a freshly started FM-1, not after
-# manual_screens.xy, whose leftover state changes the plants. Each built-in song loads from LOAD PROJECT, plays from the
-# Song page and the Garden opens to show it. Shots are named garden_NAME.png and gen_screens.sh keeps only the picture.
-# The glitch (default soft) and seed knobs are session-only and are put back after their shots. The glitch shots come
-# first, because a glitch starts on a beat the song picks and earlier songs move which beats the shots land on; a muted
-# track makes the song unsaved (the next load would ask), so that shot is last.
+# manual_screens.xy, whose leftover state changes the plate. Each built-in song loads from LOAD PROJECT (under GLO), plays
+# from the Song page and the Garden opens to show it. Shots named garden_NAME.png keep only the Garden page's picture;
+# garden.png (the manual's and the README's), garden-history.png and large_garden*.png (large type) keep the whole screen.
+# The glitch (default soft) and seed rows are session-only and are put back after their shots. The glitch shots come
+# first: a glitch starts on a beat the song picks, so each shot waits for a beat the song is known to start one on. The
+# muted track and the planting make the song unsaved (the next load would ask), so those shots are last.
 wait 300
-# glitches first, wild, while the simulator is fresh: a tear then a blocky blur on the house song, a fold on the synthwave song
-tap HOME
+# glitches first, wild, while the simulator is fresh: a blocky blur then a tear on the house song, a fold on the synthwave song
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -16,21 +17,24 @@ tap SEL
 wait 800
 expect demo 1
 expect ask 0
-expect page Arrange
-turn SELECT 1
+tap HOME
+tap HOME
 expect page Song
 tap PLAY
 expect playing 1
 turn SELECT 1
 expect page Garden
-turn K1 3
-wait 63750
-shot garden_tear.png
-wait 1500
+tap SEL
+row GLITCH
+turn ALGO 3
+tap SEL
+wait 64500
 shot garden_blocky.png
+wait 4000
+shot garden_tear.png
 tap PLAY
 settle
-tap HOME
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -40,20 +44,23 @@ tap SEL
 wait 800
 expect demo 2
 expect ask 0
-expect page Arrange
-turn SELECT 1
+tap HOME
+tap HOME
 expect page Song
 tap PLAY
 expect playing 1
 turn SELECT 1
 expect page Garden
-wait 104500
+wait 93000
 shot garden_fold.png
 tap PLAY
 settle
-turn K1 -2
+tap SEL
+row GLITCH
+turn ALGO -2
+tap SEL
 # a song starts from the Song page, then the Garden opens while it plays
-tap HOME
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -63,18 +70,19 @@ tap SEL
 wait 800
 expect demo 1
 expect ask 0
-expect page Arrange
-turn SELECT 1
+tap HOME
+tap HOME
 expect page Song
 tap PLAY
 expect playing 1
 turn SELECT 1
 expect page Garden
-wait 60000
+wait 72000
 shot garden_house.png
+shot garden.png
 tap PLAY
 settle
-tap HOME
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -84,19 +92,19 @@ tap SEL
 wait 800
 expect demo 2
 expect ask 0
-expect page Arrange
-turn SELECT 1
+tap HOME
+tap HOME
 expect page Song
 tap PLAY
 expect playing 1
 turn SELECT 1
 expect page Garden
-wait 105000
+wait 102000
 shot garden_synth.png
 tap PLAY
 settle
-# the first bars of Afterglow, most of the garden asleep, then the whole song in
-tap HOME
+# the first bars of Afterglow, most of the plate quiet, then the whole song in
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -106,21 +114,21 @@ tap SEL
 wait 800
 expect demo 3
 expect ask 0
-expect page Arrange
-turn SELECT 1
+tap HOME
+tap HOME
 expect page Song
 tap PLAY
 expect playing 1
 turn SELECT 1
 expect page Garden
-wait 15000
+wait 18000
 shot garden_waking.png
-wait 105000
+wait 102000
 shot garden_after.png
 tap PLAY
 settle
-# the same song with the seed at 37: another garden
-tap HOME
+# the same song with the seed at 37: another plate
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -129,21 +137,28 @@ tap SEL
 wait 800
 expect demo 3
 expect ask 0
-expect page Arrange
-turn SELECT 1
+tap HOME
+tap HOME
 expect page Song
 tap PLAY
 expect playing 1
 turn SELECT 1
 expect page Garden
-turn K2 37
+tap SEL
+row SKY SEED
+turn ALGO 37
+tap SEL
 wait 120000
 shot garden_seed.png
 tap PLAY
 settle
-turn K2 -37
-# four of the eight tracks muted: their plants wilt, the others stand
-tap HOME
+tap SEL
+row SKY SEED
+turn ALGO -37
+tap SEL
+# large type: the whole screen, the plate's picture shorter and the page round it larger (shots without the garden_ prefix keep it all)
+large 1
+tap GLO
 tap SEL
 row LOAD PROJECT
 wait 40
@@ -153,19 +168,60 @@ tap SEL
 wait 800
 expect demo 1
 expect ask 0
-expect page Arrange
-turn SELECT 1
+tap HOME
+tap HOME
 expect page Song
 tap PLAY
 expect playing 1
 turn SELECT 1
 expect page Garden
-wait 75000
+wait 72000
+shot large_garden.png
+wait 30000
+shot large_garden_late.png
+tap PLAY
+settle
+large 0
+# four of the eight tracks muted: their lanterns go dark, the others stand
+tap GLO
+tap SEL
+row LOAD PROJECT
+wait 40
+rowdemo 1
+tap SEL
+wait 800
+expect demo 1
+expect ask 0
+tap HOME
+tap HOME
+expect page Song
+tap PLAY
+expect playing 1
+turn SELECT 1
+expect page Garden
+wait 93000
 midi B0 09 7F
 midi B2 09 7F
 midi B4 09 7F
 midi B6 09 7F
 wait 2500
 shot garden_muted.png
+tap PLAY
+settle
+# the History: PLANT ALL twice (four generations), PRESET back one (H3/4 in the header), the song playing from there
+tap SEL
+row STYLE
+turn ALGO 1
+row PLANT ALL
+tap SEL
+wait 100
+tap SEL
+row PLANT ALL
+tap SEL
+wait 100
+turn PRESET -1
+tap PLAY
+wait 4000
+shot garden-history.png
 tap PLAY
 settle

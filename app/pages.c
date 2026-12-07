@@ -1345,28 +1345,34 @@ static int tp_page_param(int p, int k, int trk)
     return M[p - P_ENGINE][k];
 }
 
-/* a pen for smooth curves: pen_to draws an anti-aliased line from the last point (pen_up lifts it) */
-typedef struct { float x, y, px, py; int down, steep; } pen_t;   /* (px, py: the last segment's start; steep: its axis,
-                                                                 * -1 none yet) */
+/* a pen for smooth curves: pen_to draws an anti-aliased stroke from the last point (pen_up lifts it) */
+typedef struct { int x, y, px, py, down, steep, bare; } pen_t;   /* (places in 1/16 px; px, py: the last segment's start;
+                                                                 * steep: its axis, -1 none yet; bare: no halo) */
 static void pen_up(pen_t *p) { p->down = 0; }
+static int pen_at(float v) { return (int)((fm_clampf(v, -2000.0f, 2000.0f) + 2048.0f) * 16.0f + 8.5f) - 32768; }   /* (a pixel's middle) */
 static void pen_to(pen_t *p, float x, float y, uint16_t c)
 {
+    int xi = pen_at(x), yi = pen_at(y);
     if (p->down) {
-        int st = f_abs(y - p->y) > f_abs(x - p->x);
-        int lit = theme->glow && c != K_FAINT && c != K_LINE && c != K_DIM;   /* (a halo of the ink, under the stroke: laid
+        int st = vec_max(yi - p->y, p->y - yi) > vec_max(xi - p->x, p->x - xi);
+        int lit = theme->glow && !p->bare && c != K_FAINT && c != K_LINE && c != K_DIM;   /* (a halo of the ink, under the stroke: laid
                                                                               * in the ink, so it adds to nothing it overlaps) */
-        if (p->steep >= 0 && st != p->steep) {   /* the curve turns to the other axis: the last segment's end column too */
-            if (lit)
-                cv_line_a(p->px, p->py, p->x, p->y, c, 5.0f, 1, 44u);
-            cv_line_ex(p->px, p->py, p->x, p->y, c, 1.7f, 1);
-        }
-        if (lit)
-            cv_line_a(p->x, p->y, x, y, c, 5.0f, 0, 44u);
-        p->steep = cv_line_ex(p->x, p->y, x, y, c, 1.7f, 0);
+        if (p->steep >= 0 && st != p->steep)     /* the curve turns to the other axis: the last segment's end column too */
+            vec_wire(p->px, p->py, p->x, p->y, c, 14, lit, 1);
+        p->steep = vec_wire(p->x, p->y, xi, yi, c, 14, lit, 0);
         p->px = p->x, p->py = p->y;
     } else
         p->steep = -1;
-    p->x = x, p->y = y, p->down = 1;
+    p->x = xi, p->y = yi, p->down = 1;
+}
+/* a dot on a curve: its middle (x, y) and radius r in pixels, an anti-aliased disc; lit, in a theme with glow, with a soft
+ * light round it */
+static void pen_dot(float x, float y, float r, uint16_t c, int lit)
+{
+    int cx = pen_at(x), cy = pen_at(y), rr = (int)(r * 16.0f + 0.5f);
+    if (lit && theme->glow)
+        vec_glow(cx, cy, rr * 2 + 32, c, 3);
+    vec_disc(cx, cy, rr, c, 32, 0);
 }
 /* a fill's column of h rows from y, under a curve at its top (at its foot when `foot`): the flat tint, and in a theme
  * with glow the ink fading from the curve to the ground */
@@ -1374,14 +1380,10 @@ static void under_col(int32_t x, int32_t y, int32_t h, int foot)
 {
     if (h <= 0)
         return;
-    if (!theme->glow) {
+    if (theme->glow)
+        vec_fade(x, y, h, foot, K_NOW);
+    else
         cv_rect(x, y, 1, h, K_TINT);
-        return;
-    }
-    for (int32_t i = 0; i < h; i++) {
-        uint32_t t = (uint32_t)(foot ? i + 1 : h - i) * 256u / (uint32_t)h;
-        cv_blend(x, y + i, K_NOW, ((t * t >> 8) + t) * 56u >> 8);
-    }
 }
 /* the fill under a curve of n points (px, py) down to base, a column a pixel, and under one y a pixel from x0 for w */
 static void under_pts(const float *px, const float *py, int n, int32_t base)
@@ -1443,9 +1445,9 @@ static void alert_box(int kind)
     uint16_t badge = kind == AL_ASK ? K_TEXT : kind == AL_NO ? K_TEXT : K_DIM;
     uint16_t mark = kind == AL_ASK ? K_REC : K_BG;
     int32_t bx = 6, by = (HDR_H - 16) / 2;
-    cv_round(1, 1, 238, HDR_H - 2, 7, edge);
-    cv_round(2, 2, 236, HDR_H - 4, 6, fill);
-    cv_round(bx, by, 16, 16, 8, badge);
+    vec_round(1, 1, 238, HDR_H - 2, 7, fill);
+    vec_ring(1, 1, 238, HDR_H - 2, 7, edge);
+    vec_round(bx, by, 16, 16, 8, badge);
     if (kind == AL_DONE) {
         for (int j = 0; j < 3; j++)
             cv_rect(bx + 4 + j, by + 7 + j, 2, 2, mark);
@@ -1471,6 +1473,13 @@ static void tempo_text(char *t)                      /* "120.0" */
  * the header's meter, the Mix page, the engine pictures */
 static uint16_t ui_peak[NALLTRK];
 static uint8_t ui_ghost[NTRK];                   /* (eng_ghost, taken with the meters) */
+/* Every level meter's ballistics (meter.h): a slot a track; Master's pump, CLIP and gain reduction use 8, 9 and 12, which
+ * no other page steps; 13 is the engine pictures'. A page steps the slots it shows, so what it does not show starts
+ * clean when it does. */
+#define MET_PIC 13
+#define MET_RATE 24u                             /* a level meter lets go 24 dB a second */
+#define MET_DUCK 48u                             /* the master's duck, clip and reduction bars: they follow their engine values closely */
+static met_t met;
 static void meters_take(void)
 {
     for (int t = 0; t < NALLTRK; t++) {
@@ -1481,19 +1490,71 @@ static void meters_take(void)
         ui_ghost[t] = eng_ghost[t];
         eng_ghost[t] = 0;
     }
+    met_frame(&met, an.now);
 }
 static float lin_db(float g);
+static uint16_t met_db(float db)                 /* dB (to 6) in the bank's units */
+{
+    return (uint16_t)((fm_clampf(db, (float)MET_FLOOR_DB, 6.0f) - (float)MET_FLOOR_DB) * (float)MET_ONE);
+}
+static uint16_t met_peak(int t) { return ui_peak[t] ? met_db(lin_db((float)ui_peak[t] * (1.0f / 16383.5f))) : 0u; }
+static uint16_t met_depth(float db, float top)   /* a duck or a reduction, 0 .. top dB, in the bank's units */
+{
+    return (uint16_t)(fm_clampf(db, 0.0f, top) * (float)MET_ONE);
+}
+/* met_step, but a meter that is silent and at rest is 0 without a step: its next step starts from its input, which is what
+ * the step would have made of it */
+static uint16_t met_run(int i, uint16_t in, uint32_t rate)
+{
+    return !in && !met.lv[i] && !met.pk[i] ? 0u : met_step(&met, i, in, rate);
+}
+static int32_t met_px16(uint32_t q, int lo_db, int hi_db, int32_t px)   /* a level's shown height, 1/16 px (whole pixels in Motion still) */
+{
+    int32_t v;
+    if (!q)
+        return 0;
+    v = met_h16(q, lo_db, hi_db, px);
+    return an.still ? (v + 8) & ~15 : v;
+}
+static int32_t met_depth16(uint32_t q, int top_db, int32_t px)          /* the same for a depth of 0 .. top_db */
+{
+    return met_px16(q, MET_FLOOR_DB, MET_FLOOR_DB + top_db, px);
+}
+static void glow_px(uint16_t *px, uint32_t cs, unsigned a)   /* vec_px's light, in line: the glows are the most pixels of a meter */
+{
+    uint32_t o = vec_sp(swap16(*px)), c, d;
+    o += (cs * a >> 5) & VEC_MASK;
+    c = o & ((1u << 16) | (1u << 5)), d = o & 0x08000000u;
+    o |= c - (c >> 5);
+    o |= d - (d >> 6);
+    *px = swap16(vec_un(o & VEC_MASK));
+}
+/* a head lit, in a theme with glow: a halo of light of radius r (1/16 px) round it (vec_disc, light, at 6 of 32) */
+static void met_glow(int32_t x16, int32_t y16, int32_t r, uint16_t c)
+{
+    const int ro = r + 8, ri = r > 8 ? r - 8 : 0, ro2 = ro * ro, ri2 = ri * ri, inv = 2097152 / (ro2 - ri2);
+    int xa = (x16 - ro) >> 4, xb = (x16 + ro) >> 4, ya = (y16 - ro) >> 4, yb = (y16 + ro) >> 4;
+    const uint32_t cs = vec_sp(c);
+    if (!theme->glow || !vec_box(&xa, &ya, &xb, &yb))
+        return;
+    for (int y = ya; y <= yb; y++) {
+        uint16_t *row = vec_row(y);
+        const int dy = y * 16 + 8 - y16, dy2 = dy * dy;
+        for (int x = xa; x <= xb; x++) {
+            const int dx = x * 16 + 8 - x16, d2 = dx * dx + dy2;
+            const unsigned a = d2 >= ro2 ? 0u : (unsigned)(d2 <= ri2 ? 32 : (ro2 - d2) * inv >> 16) * 6u >> 5;
+            if (a)
+                glow_px(&row[x], cs, a);
+        }
+    }
+}
 /* the header's meter, before the track's pill: what the track plays now (its level after the fader, falling 24 dB
  * a second, -45 to -9 dB: activity more than level; the aux tracks make no sound: what they do now lights it). 0 .. HM_H pixels, in 1/16 (a whole
  * pixel in Motion still) */
 #define HM_H 17
 static int hdr_meter(int trk)
 {
-    static float db = -60.0f;
-    static uint32_t last;
-    uint32_t now = plat_ms(), dt = now - last;
-    float v;
-    last = now;
+    uint32_t v;
     if (trk >= NTRK && !is_fx(trk)) {            /* COND, THROW: a step with something on it, playing; WEAVE: a
                                                   * track weaving */
         const step_t *st;
@@ -1504,43 +1565,39 @@ static int hdr_meter(int trk)
         st = pat_st(&pats, tpat(trk), eng_step[trk] % NSTEP);
         return step_empty(st) ? 0 : HM_H * 16;
     }
-    v = lin_db((float)ui_peak[trk] * (1.0f / 16383.5f));
-    db = fm_maxf(v, db - (float)(dt > 1000u ? 1000u : dt) * 0.024f);
-    if (db <= -45.0f)
-        return 0;
-    return mv16s(1.0f + (fm_minf(db, -9.0f) + 45.0f) * (float)(HM_H - 1) / 36.0f);
+    v = met_run(trk, met_peak(trk), MET_RATE);
+    return v <= met_db(-45.0f) ? 0 : 16 + met_px16(v, -45, -9, HM_H - 1);
+}
+static void hdr_meter_draw(int32_t x, int32_t py, int32_t ph, int mh, uint16_t ink)   /* the well and the level from its foot */
+{
+    const int32_t h16 = mh * ph / HM_H, top = (py + ph) * 16 - h16;
+    cv_round(x, py, 5, ph, 2, K_PANEL);
+    if (mh) {
+        cv_pillf((x + 1) * 16, top, 3 * 16, h16, 24, ink);
+        met_glow(x * 16 + 40, top + 24, 56, ink);
+    }
 }
 /* the battery, small and upright at the header's right (plat_battery): three bars from the foot, red at one or none;
  * a USB host powering the FM-1, a bolt instead. 7 wide; -1 (not read yet): nothing */
 #define BATT_W (LARGE ? 10 : 7)                 /* (large type: half as big again, rows 3..25) */
 static void draw_batt(int32_t x, int b)
 {
+    static const int16_t BOLT[2][4][2] = {{{77, 120}, {35, 200}, {77, 168}, {32, 264}},     /* 1/16 px from the body's left and the top */
+                                          {{106, 152}, {46, 272}, {106, 224}, {41, 376}}};
     uint16_t c = b >= 0 && b <= 1 ? K_REC : K_DIM;
-    if (LARGE) {                                     /* the nub, the body 20 px, three bars 4 px; charging: the bolt */
-        cv_round(x + 3, 3, 4, 3, 0, c);
-        cv_round(x, 6, BATT_W, 20, 2, c);
-        cv_round(x + 1, 7, BATT_W - 2, 18, 1, K_BG);
-        if (b == 4) {
-            cv_linef((float)x + 6.4f, 9.0f, (float)x + 2.6f, 16.5f, K_TEXT, 1.6f);
-            cv_linef((float)x + 2.6f, 16.5f, (float)x + 6.4f, 13.5f, K_TEXT, 1.6f);
-            cv_linef((float)x + 6.4f, 13.5f, (float)x + 2.3f, 23.0f, K_TEXT, 1.6f);
-            return;
-        }
-        for (int i = 0; i < b && i < 3; i++)
-            cv_rect(x + 2, 20 - i * 6, BATT_W - 4, 4, b <= 1 ? K_REC : K_TEXT);
-        return;
-    }
-    cv_round(x + 2, 3, 3, 2, 0, c);              /* the nub; all of it rows 3..17, by the tempo's digits (6..16) */
-    cv_round(x, 5, BATT_W, 13, 1, c);
-    cv_round(x + 1, 6, BATT_W - 2, 11, 0, K_BG);
+    int big = LARGE != 0;                            /* the nub, the body (20 px large), three bars (4 px large); charging: the bolt */
+    int32_t u = x * 16, ny = big ? 72 : 64, nr = big ? 24 : 16;
+    vec_pill(u + 3 * nr, ny, u + 3 * nr + 16, ny, nr, 0, c);   /* (the nub; small: rows 3..17 all of it, by the tempo's digits at 6..16) */
+    vec_ring(x, big ? 6 : 5, BATT_W, big ? 20 : 13, big ? 2 : 1, c);
     if (b == 4) {
-        cv_linef((float)x + 4.3f, 7.0f, (float)x + 1.7f, 12.0f, K_TEXT, 1.2f);   /* (about column x + 3, the middle) */
-        cv_linef((float)x + 1.7f, 12.0f, (float)x + 4.3f, 10.0f, K_TEXT, 1.2f);
-        cv_linef((float)x + 4.3f, 10.0f, (float)x + 1.5f, 16.0f, K_TEXT, 1.2f);
+        const int16_t(*p)[2] = BOLT[big];
+        for (int j = 0; j < 2; j++)                  /* (each stroke twice, a half pixel apart: the bolt's weight) */
+            for (int i = 0; i < 3; i++)
+                vec_stroke(u + p[i][0] + j * 8, p[i][1], u + p[i + 1][0] + j * 8, p[i + 1][1], K_TEXT, 32, 0);
         return;
     }
     for (int i = 0; i < b && i < 3; i++)
-        cv_rect(x + 2, 14 - i * 3, BATT_W - 4, 2, b <= 1 ? K_REC : K_TEXT);
+        cv_rect(x + 2, big ? 20 - i * 6 : 14 - i * 3, BATT_W - 4, big ? 4 : 2, b <= 1 ? K_REC : K_TEXT);
 }
 #ifdef PLAT_HOST
 static int msg_too_wide;                         /* hints and messages that did not fit (the host fails on them) */
@@ -1633,7 +1690,7 @@ DRAW_FN void draw_header(void)
         int32_t x = cv_text(8, 4, &FONT_B, "Count-in", K_TEXT);
         num_s((uint32_t)cnt, t);
         cv_text(x + 8, 4, &FONT_B, t, K_REC);
-        cv_round(222, 8, 9, 9, 4, K_REC);
+        vec_round(222, 8, 9, 9, 5, K_REC);
     } else if (msg) {
         int no = ui.msg_no;
 #if defined(PLAT_HOST) && !defined(PLAT_WEB)
@@ -1679,7 +1736,7 @@ DRAW_FN void draw_header(void)
         }
     } else if (seq.rec_wait && playing()) {      /* recording on the first note: waiting for it */
         cv_text(8, 4, &FONT_B, "Play a note", K_TEXT);
-        cv_round(222, 8, 9, 9, 4, K_REC);
+        vec_round(222, 8, 9, 9, 5, K_REC);
     } else {
         int32_t r = 232, x = 8, py = LARGE ? 3 : 4, ph = LARGE ? 24 : 17;   /* (large type: taller pills, 30 px) */
         const char *bn = BTN_LABEL[PAGE_BTN[page_group(ui.page)].btn];
@@ -1692,11 +1749,9 @@ DRAW_FN void draw_header(void)
             const char *tn = ui.page == P_MOD ? "MOD" : TRACK_NAME[pt];
             int32_t tw = text_w(&FONT_XS, tn) + 10;
             uint16_t ink = pt == sel_trk() ? K_NOW : trk_ink(pt);   /* (the selected track's ink as it fades in) */
-            cv_round(x, py, 5, ph, 2, K_PANEL);      /* the meter's well, then its level from the foot */
-            if (mh)
-                cv_pillf(x * 16, (py + ph) * 16 - mh * ph / HM_H, 5 * 16, mh * ph / HM_H, 2 * 16, ink);
+            hdr_meter_draw(x, py, ph, mh, ink);
             x += 9;
-            cv_round(x, py, tw, ph, ph / 2, ink);
+            vec_round(x, py, tw, ph, ph / 2, ink);
             cv_text(x + 5, cap_y(py, ph, &FONT_XS) - 1, &FONT_XS, tn, K_BG);
             x += tw + 5;
         }
@@ -1710,8 +1765,7 @@ DRAW_FN void draw_header(void)
             w += 4;
         /* large type: the button's pill gives way when the page's name would not fit even a size down */
         if (!LARGE || x + w + 6 + text_w(&LFONT_B, pn) <= end) {
-            cv_round(x, py, w, ph, 3, K_DIM);
-            cv_round(x + 1, py + 1, w - 2, ph - 2, 2, K_BG);
+            vec_ring(x, py, w, ph, 3, K_DIM);
             cv_text(x + (LARGE ? 5 : 3), cap_y(py, ph, &FONT_XS) - 1, &FONT_XS, bn, K_DIM);
             x += w + 6;
         }
@@ -1739,7 +1793,7 @@ DRAW_FN void draw_header(void)
         r -= 6;
         if (rec) {                                   /* (before the scene: the scene gives way) */
             r -= 10;
-            cv_round(r, HDR_H / 2 - 4, 9, 9, 4, K_REC);
+            vec_round(r, HDR_H / 2 - 4, 9, 9, 5, K_REC);
             r -= 6;
         }
         num_s((uint32_t)cur_scene() + 1u, s_cat(t, "S"));   /* the scene playing, on every page */
@@ -1749,7 +1803,7 @@ DRAW_FN void draw_header(void)
             r -= 6;
         }
         if (ui.dirty && LARGE && r - 8 >= x + 4)    /* large type: unsaved, a dot */
-            cv_round(r - 7, HDR_H / 2 - 3, 7, 7, 3, K_DIM);
+            vec_round(r - 7, HDR_H / 2 - 3, 7, 7, 4, K_DIM);
         else if (ui.dirty && r - text_w(&FONT_XS, "unsaved") >= x + 6)   /* (where it fits: a long name before it) */
             cv_text(r - text_w(&FONT_XS, "unsaved"), 5, &FONT_XS, "unsaved", K_DIM);
     }
@@ -3039,14 +3093,22 @@ static int knobs_shown(void)
  * 18), the bar at the foot */
 #define KL_LW 55                                     /* large type: a knob's label (with 2 px to spare), its value */
 #define KL_VW 50                                     /* (no separators: the knobs 58 px apart, the gaps between them) */
-static void knob_tick(const knob_t *k, int32_t x, int32_t w, int32_t y)   /* MOD VIEW's tick across a knob's bar (x, w
-                                                                         * wide): 2 px wide, 9 tall, where an LFO has it */
+static void knob_tick(const knob_t *k, int32_t x, int32_t w, int32_t y)   /* MOD VIEW's tick across a knob's bar (its top y, the
+                                                                         * track x and w wide): where an LFO has it */
 {
+    int32_t tx, ty = y * 16 + 48;
     if (!k->mod)
         return;
-    x += w * (k->mod - 1) / k->max;
-    cv_rect(x - 1, y, 4, 11, K_PANEL);
-    cv_rect(x, y + 1, 2, 9, K_TEXT);
+    tx = x * 16 + 16 + w * 16 * (k->mod - 1) / k->max;
+    vec_pill(tx, ty - 48, tx, ty + 48, 40, 0, K_PANEL);
+    vec_pill(tx, ty - 56, tx, ty + 56, 20, 0, K_TEXT);
+}
+/* a lock's or a motion's value now (live, of max) on a knob's bar (its top y, x and w wide): a dot over a gap in the bar */
+static void knob_live(int32_t x, int32_t y, int32_t w, int32_t live, int32_t max)
+{
+    int32_t lx = (x + 3) * 16 + (w - 6) * 16 * live / max, ly = y * 16 + 48;
+    vec_pill(lx, ly - 16, lx, ly + 16, 56, 0, K_BG);
+    vec_pill(lx, ly - 16, lx, ly + 16, 40, 0, K_REC);
 }
 static void knob_bar(int32_t x, int32_t y, int32_t w, float fill, uint16_t c, int ctr);
 static void knob_large(int32_t cx, const knob_t *k, uint32_t hs, uint16_t vc, float fill)
@@ -3112,38 +3174,40 @@ static void knob_large(int32_t cx, const knob_t *k, uint32_t hs, uint16_t vc, fl
     }
     if (k->max > 0) {
         knob_bar(cx - 24, 62, 48, fill, col_mix(K_NOW, K_SEL, hs), k->ctr);
-        if (k->live >= 0) {
-            int32_t lx = cx - 24 + 42 * k->live / k->max;
-            cv_round(lx - 1, 60, 8, 10, 4, K_BG);
-            cv_round(lx, 61, 6, 8, 3, K_REC);
-        }
-        knob_tick(k, cx - 24, 46, 59);
+        if (k->live >= 0)
+            knob_live(cx - 24, 62, 48, k->live, k->max);
+        knob_tick(k, cx - 24, 46, 62);
     }
 }
-/* a knob's bar: its track, the fill up to where the mover has got (a rounded end that lands between pixels) and, in a
- * theme with glow, a soft light at the fill's head. ctr: the fill runs from the centre to the value, a 6 px mark at the
+/* a knob's bar: its track and the fill up to where the mover has got (round-capped lines; the fill ends between pixels) and,
+ * in a theme with glow, a soft light at the fill's head. ctr: the fill runs from the centre to the value, a mark at the
  * centre itself */
+#define KB_T 20                                      /* the track's radius, the fill's: 1/16 px */
+#define KB_F 28
 static void knob_bar(int32_t x, int32_t y, int32_t w, float fill, uint16_t c, int ctr)
 {
-    int32_t f = mv16(fill), x0 = 0, n, head;
-    cv_round(x, y, w, 6, 3, K_LINE);
+    int32_t f = mv16(fill), x0 = x * 16, cy = y * 16 + 48, lo = 0, hi, head;
+    vec_pill(x0 + KB_T, cy, x0 + w * 16 - KB_T, cy, KB_T, 0, col_mix(K_LINE, K_FAINT, 6));
     if (ctr) {
         const int32_t m = w * 8;                     /* the centre, in 1/16 px */
-        if (f < m - 48)
-            x0 = f, n = m - f, head = f + 48;
-        else if (f > m + 48)
-            x0 = m, n = f - m, head = f - 48;
+        vec_pill(x0 + m, cy - 48, x0 + m, cy + 48, 8, 0, K_DIM);
+        if (f < m - 2 * KB_F)
+            lo = f, hi = m, head = f + KB_F;
+        else if (f > m + 2 * KB_F)
+            lo = m, hi = f, head = f - KB_F;
         else
-            x0 = m - 48, n = 96, head = m;
+            lo = m - KB_F, hi = m + KB_F, head = m;
     } else {
         if (f <= 0)
             return;
-        n = f < 96 ? 96 : f;
-        head = n - 48;
+        hi = f < 2 * KB_F ? 2 * KB_F : f;
+        head = hi - KB_F;
     }
-    cv_pillf(x * 16 + x0, y * 16, n, 96, 48, c);
+    vec_pill(x0 + lo + KB_F, cy, x0 + hi - KB_F, cy, KB_F, 0, c);
+    vec_disc(x0 + head, cy, 40, c, 32, 0);
     if (theme->glow)
-        cv_glow((float)x + (float)head * (1.0f / 16.0f), (float)y + 3.0f, 7.0f, c, 150u);
+        for (int i = 0; i < 2; i++)
+            vec_disc(x0 + head, cy, 104 - i * 48, c, 4u + 5u * (unsigned)i, 1);
 }
 #define TOUCH_FADE_MS 250u                            /* a knob last turned: lit for TOUCH_LIT_MS, the last of it a fade */
 /* The strings between the knobs: turning one plucks the dividers either side of it, in opposite ways. Each rings as its
@@ -3246,12 +3310,9 @@ DRAW_FN void draw_knobs(void)
                 text_fit(cx - 24, cap_y(12, 28, &FONT_XS), &FONT_XS, k[i].val, 48, vc);
             if (k[i].max > 0) {
                 knob_bar(cx - 22, 41, 44, fill[i], col_mix(K_NOW, K_SEL, hs[i]), k[i].ctr);
-                if (k[i].live >= 0) {                    /* a lock or a motion holds it now: where, a dot on the bar */
-                    int32_t lx = cx - 22 + 38 * k[i].live / k[i].max;
-                    cv_round(lx - 1, 39, 8, 10, 4, K_BG);
-                    cv_round(lx, 40, 6, 8, 3, K_REC);
-                }
-                knob_tick(&k[i], cx - 22, 42, 38);       /* an LFO moves it: where it is now, a tick across the bar */
+                if (k[i].live >= 0)                      /* a lock or a motion holds it now: where, a dot on the bar */
+                    knob_live(cx - 22, 41, 44, k[i].live, k[i].max);
+                knob_tick(&k[i], cx - 22, 42, 41);       /* an LFO moves it: where it is now, a tick across the bar */
             }
         }
     }
@@ -3406,8 +3467,8 @@ DRAW_FN void draw_tag(void)
         int32_t dy = big ? 9 : 3;
         r -= n * 9 - 3;
         for (int i = 0; i < n; i++)
-            cv_round(r + i * 9, dy, 6, 6, 3, K_LINE);
-        cv_pillf(r * 16 + dot16, dy * 16, 6 * 16, 6 * 16, 3 * 16, K_TEXT);
+            vec_round(r + i * 9, dy, 6, 6, 3, K_LINE);
+        vec_disc(r * 16 + dot16 + 48, dy * 16 + 48, 48, K_TEXT, 32, 0);
         r -= 8;
     }
     if (big && ui.page == P_ARRANGE) {
@@ -3479,13 +3540,13 @@ DRAW_FN void draw_tag(void)
     segs(x, big ? 1 : -2, &FONT_XS, v, K_TEXT);
     if (x - 16 >= 24) {
         int32_t rw = x - 16, ry = big ? 12 : 6;
-        cv_rect(8, ry, rw, 1, K_LINE);
+        vec_pill(136, ry * 16 + 8, (8 + rw) * 16 - 8, ry * 16 + 8, 8, 0, K_LINE);
         /* Track-colored accent tick on the rule: glides wide briefly on track switch */
         {
             int32_t aw = 10 + acc_w;
             if (aw > rw)
                 aw = rw;
-            cv_rect(8, ry, aw, 1, acc_w > 4 ? K_NOW : K_TINT);
+            vec_pill(136, ry * 16 + 8, (8 + aw) * 16 - 8, ry * 16 + 8, 8, 0, acc_w > 4 ? K_NOW : K_TINT);
         }
     }
     cv_blit(0, TAG_Y);
@@ -3802,8 +3863,7 @@ static int32_t bot_part(int32_t x, int32_t y, const char *s, uint32_t n, const f
             int32_t pad = enc ? BOT_PAD_E : BOT_PAD;
             w = text_w(&FONT_XS, b) + 2 * pad;
             if (draw) {
-                cv_round(x, y, w, BOT_PH, enc ? 7 : 2, K_TEXT);
-                cv_round(x + 1, y + 1, w - 2, BOT_PH - 2, enc ? 6 : 1, K_BG);
+                vec_ring(x, y, w, BOT_PH, enc ? 7 : 2, K_TEXT);
                 cv_text(x + pad, cap_y(y, BOT_PH, &FONT_XS) - (s_has_q(b) ? 1 : 0), &FONT_XS, b, K_TEXT);   /* (Q's tail) */
             }
             x += w;
@@ -4927,10 +4987,102 @@ static void list_scroll(int open)
         t++;
     lst.top = (uint8_t)t;
 }
-/* The list glides: the picked row's pill and the scroll each follow their row on a spring (one rate, so a pill that
- * holds its place while the list scrolls under it holds it exactly), the rows are drawn where they are in 1/16 px and
- * a row's text takes the pill's dark ink as the pill passes under it. A list in motion is cut to the rows that fit
- * when it rests; at rest (both on their rows) it is drawn as it always was. */
+/* The selection's ring: a rounded outline of a box at a sub-pixel place (1/16 px), drawn from each pixel's distance to its
+ * centre line (the box inset half a pixel): a core a pixel wide that stays a pixel wide as it moves and, in a theme with
+ * glow, a halo outside it. A straight side is a run of one coverage a row (or a column), a corner a quarter of a circle
+ * a pixel at a time, so a ring costs its perimeter and no more. */
+typedef struct { uint32_t cs; unsigned g; } ring_t;      /* the colour spread (vec_sp) and the halo's strength of 32 */
+static unsigned ring_cov(int d, unsigned g)              /* of 32 at d (1/16 px) outside the line (inside: below 0) */
+{
+    unsigned core = (unsigned)(d < 0 ? -d : d) < 16u ? 32u * (16u - (unsigned)(d < 0 ? -d : d)) >> 4 : 0u,
+             halo = d > 0 && d < 32 ? g * (unsigned)(32 - d) >> 5 : 0u;
+    return core + halo - (core * halo >> 5);
+}
+static void ring_px(uint16_t *px, uint32_t cs, unsigned a)
+{
+    uint32_t p = vec_sp(swap16(*px));
+    *px = swap16(vec_un(((p * (32u - a) + cs * a) >> 5) & VEC_MASK));
+}
+static void ring_hside(int xa, int xb, int yl, int up, const ring_t *k)   /* between the centres xa and xb; the outside up or down */
+{
+    const int i0 = vec_max((xa + 7) >> 4, 0), i1 = vec_min((xb - 8) >> 4, 239);
+    for (int j = vec_max((yl - 64) >> 4, vec_lo()); j <= vec_min((yl + 64) >> 4, vec_hi() - 1); j++) {
+        const int jc = j * 16 + 8;
+        const unsigned a = ring_cov(up ? yl - jc : jc - yl, k->g);
+        uint16_t *row = vec_row(j);
+        if (a && row)
+            for (int i = i0; i <= i1; i++)
+                ring_px(&row[i], k->cs, a);
+    }
+}
+static void ring_vside(int ya, int yb, int xl, int left, const ring_t *k)
+{
+    const int i0 = (xl - 64) >> 4, n = ((xl + 64) >> 4) - i0 + 1;
+    unsigned a[9];
+    for (int c = 0; c < n; c++)
+        a[c] = ring_cov(left ? xl - ((i0 + c) * 16 + 8) : (i0 + c) * 16 + 8 - xl, k->g);
+    for (int j = vec_max((ya + 7) >> 4, vec_lo()); j <= vec_min((yb - 8) >> 4, vec_hi() - 1); j++) {
+        uint16_t *row = vec_row(j);
+        if (row)
+            for (int c = 0; c < n; c++)
+                if (a[c] && i0 + c >= 0 && i0 + c < 240)
+                    ring_px(&row[i0 + c], k->cs, a[c]);
+    }
+}
+static void ring_corner(int cx, int cy, int sx, int sy, int q, const ring_t *k)   /* the quarter of the circle at (cx, cy) that lies towards (sx, sy) */
+{
+    const int far = q + 32, near = q > 16 ? q - 16 : 0, inv = 65536 / (2 * q);   /* (inv: 65536/2q, for the distance below) */
+    const int j0 = sy < 0 ? (cy - far) >> 4 : cy >> 4, j1 = sy < 0 ? cy >> 4 : (cy + far) >> 4;
+    const int i0 = sx < 0 ? (cx - far) >> 4 : cx >> 4, i1 = sx < 0 ? cx >> 4 : (cx + far) >> 4;
+    for (int j = vec_max(j0, vec_lo()); j <= vec_min(j1, vec_hi() - 1); j++) {
+        const int dy = j * 16 + 8 - cy;
+        uint16_t *row = vec_row(j);
+        if (!row || dy * sy <= 0)
+            continue;
+        for (int i = vec_max(i0, 0); i <= vec_min(i1, 239); i++) {
+            const int dx = i * 16 + 8 - cx, r2 = dx * dx + dy * dy;
+            int d;
+            unsigned a;
+            if (dx * sx <= 0 || r2 >= far * far || r2 <= near * near)
+                continue;
+            d = (r2 - q * q) * inv >> 16;                    /* the distance to the circle: its first two terms in r2 - q^2 (a sixteenth of a pixel to 1/4 pixel out) */
+            a = ring_cov(d - (d * d * inv >> 16), k->g);
+            if (a)
+                ring_px(&row[i], k->cs, a);
+        }
+    }
+}
+static void sel_ring(int32_t x, int32_t y, int32_t w, int32_t h, int32_t r, uint16_t c)
+{
+    const ring_t k = {vec_sp(c), theme->glow ? 16u : 0u};
+    const int l = x + 8, t = y + 8, rt = x + w - 8, b = y + h - 8, q = r - 8;
+    if (t - 64 >= vec_hi() * 16 || b + 64 < vec_lo() * 16)
+        return;
+    ring_hside(l + q, rt - q, t, 1, &k);
+    ring_hside(l + q, rt - q, b, 0, &k);
+    ring_vside(t + q, b - q, l, 1, &k);
+    ring_vside(t + q, b - q, rt, 0, &k);
+    ring_corner(l + q, t + q, -1, -1, q, &k);
+    ring_corner(rt - q, t + q, 1, -1, q, &k);
+    ring_corner(rt - q, b - q, 1, 1, q, &k);
+    ring_corner(l + q, b - q, -1, 1, q, &k);
+}
+/* The cursor glides: the strip, row, cell or bar tab that is selected is followed by a ring on a spring. The movers
+ * are shared by the pages that have one (never two of them are on the screen); a page's key puts them on their
+ * target at once when it is entered. The selection itself moves at once; the ring is only what is drawn. */
+static mover_t cur_mv[3];
+static int32_t cur16(int i, uint32_t key, int to)    /* where mover i is now, 1/16 px, on its way to the pixel `to` */
+{
+    mover_t *m = &cur_mv[i];
+    if (m->ms && m->key == key && m->s.x == (float)to && m->s.to == m->s.x && m->s.v == 0.0f) {   /* (at rest on it: nothing to step) */
+        m->ms = an.now;
+        return to * 16;
+    }
+    return mv16(mv_to(m, key, (float)to, W_SNAP));
+}
+/* The list glides: the picked row's ring and the scroll each follow their row on a spring (one rate, so a ring that
+ * holds its place while the list scrolls under it holds it exactly), the rows are drawn where they are in 1/16 px.
+ * A list in motion is cut to the rows that fit when it rests; at rest (both on their rows) it is drawn as it always was. */
 static mover_t lm_hl, lm_sc;
 static int32_t lm_hl16, lm_sc16;                     /* shown: the picked row's and the top row's place in the list, 1/16 px */
 static int lm_rest;
@@ -4956,7 +5108,7 @@ static void list_paint(void)
     for (int pass = 0; pass < 2; pass++) {
         int32_t cy = 0;
         for (int i = 0; i < lst.n; cy += list_rh(i), i++) {
-            int32_t rh = list_rh(i), y16 = 16 + 16 * cy - lm_sc16, fy = y16 & 15, ty16, ov;
+            int32_t rh = list_rh(i), y16 = 16 + 16 * cy - lm_sc16, fy = y16 & 15, ty16;
             int k = lst.row[i].kind;
             const char *v = lst.row[i].val;
             const int no = k == LK_ACTION && lst.row[i].id == A_EFFECT && v[0] == 'n';   /* (an effect with no memory
@@ -4965,7 +5117,7 @@ static void list_paint(void)
             if (y16 + 16 * (rh - 1) <= 0 || y16 >= 16 * wend)
                 continue;
             if (!pass) {                             /* the rows' panels, then the pill over them */
-                if (k != LK_HEAD && k != LK_NOTE && !(lm_rest && i == lst.sel))
+                if (k != LK_HEAD && k != LK_NOTE)
                     round_y(6, y16, 222, rh1, 5, K_PANEL);
                 continue;
             }
@@ -4981,8 +5133,7 @@ static void list_paint(void)
                 text_y(14, ty16, &FONT_S, lst.row[i].name, K_DIM);
                 continue;
             }
-            ov = 16 * rh1 - (y16 > hy16 ? y16 - hy16 : hy16 - y16);
-            fg = col_mix(no ? K_DIM : K_TEXT, K_BG, ov > 0 ? (uint32_t)((ov + rh1 / 2) / rh1) : 0u);
+            fg = no ? K_DIM : K_TEXT;
             {   /* every row alike: its name regular, in capitals; its value bold; at the right ↵ where SEL carries it out
                  * (an action, a choice), ▸ where ALGORITHM changes it at once and SEL only leaves (a setting, a knob) */
                 char nm[24];
@@ -5017,7 +5168,7 @@ static void list_paint(void)
             }
         }
         if (!pass && pill)
-            round_y(6, hy16, 222, rh1, 5, K_TEXT);
+            sel_ring(6 * 16, hy16, 222 * 16, rh1 * 16, 5 * 16, K_SEL);
     }
     cv_y0 = sy0, cv_y1 = sy1;
     {
@@ -5088,10 +5239,9 @@ static uint32_t hash_pat(uint32_t h, const tpat_t *p)
 static void ph_head(int32_t x16, int32_t y, int32_t h, uint16_t c)
 {
     cv_pillf(x16, y * 16, 48, h * 16, 16, c);
-    if (theme->glow)
-        cv_glow((float)x16 * (1.0f / 16.0f) + 1.5f, (float)y + (float)h * 0.5f, 6.0f, c, 110u);
+    met_glow(x16 + 24, y * 16 + h * 8, 56, c);
 }
-DRAW_FN void arrange_large(const int *mh, const int *amh, const float *ap)
+DRAW_FN void arrange_large(const int *mh, const int *amh, const float *ap, int32_t rx, int32_t ry)
 {
     for (int tr = 0; tr < NSEQT; tr++) {
         int32_t cw = 44, ch = 38, x = 2 + (tr % 5) * (cw + 4), y = 2 + (tr / 5) * (ch + 4);
@@ -5101,8 +5251,6 @@ DRAW_FN void arrange_large(const int *mh, const int *amh, const float *ap)
         char nm[8], t[12];
         const felucca_font_t *pf;
         cv_round(x, y, cw, ch, 4, K_PANEL);
-        if (tr == sel_trk())
-            cv_frame(x, y, cw, ch, 4, K_SEL, K_PANEL);
         nm[0] = 0;
         if (tr < NTRK)
             num_s((uint32_t)tr + 1u, nm);
@@ -5121,8 +5269,12 @@ DRAW_FN void arrange_large(const int *mh, const int *amh, const float *ap)
         } else if (tr < NTRK) {
             cv_text(x + 4, y + 20, &LFONT_XS, flora_short_tag(proj.trk[tr].par), tr == sel_trk() ? ink : K_DIM);
         }
-        if (m > 0)                                   /* its meter: a bar up the cell's right, under the pattern */
-            cv_rectf((x + cw - 6) * 16, (y + 32) * 16 - 10 * m / AR_MH, 3 * 16, 10 * m / AR_MH, ink);
+        if (m > 0) {                                 /* its meter: a bar up the cell's right, under the pattern */
+            const int32_t m16 = 10 * m / AR_MH;
+            cv_pillf((x + cw - 6) * 16, (y + 32) * 16 - m16, 3 * 16, m16, 24, ink);
+            if (m16 > 16)
+                met_glow((x + cw - 6) * 16 + 24, (y + 32) * 16 - m16 + 24, 56, ink);
+        }
         pat_loop(tpat(tr), &lf, &le);
         if (len > 0 && len <= NSTEP) {                /* the pattern's bar: its length of 64 steps, the loop bright */
             int32_t bw = (cw - 8) * len / NSTEP, bx = x + 4, by = y + ch - 5;
@@ -5133,25 +5285,29 @@ DRAW_FN void arrange_large(const int *mh, const int *amh, const float *ap)
                 ph_head((bx + 0) * 16 + mv16((float)(lf == 0 && le == len ? cw - 10 : bw - 3) * ap[tr]), by - 2, 6, trk_ink(tr));
         }
     }
+    if (rx >= 0)
+        sel_ring(rx, ry, 44 * 16, 38 * 16, 4 * 16, K_SEL);       /* (the selected cell's ring) */
 }
 static void draw_arrange(void)
 {
-    static float a_db[NTRK];
-    static uint32_t a_last;
     int sc = cur_scene(), cue = seq.cue, left = seq_cue_left(&seq), mh[NTRK];
-    uint32_t now = plat_ms(), dt = now - a_last;
+    const int selr = !LARGE && mod_sel() ? NSEQT : sel_trk() < NSEQT ? sel_trk() : -1;   /* the row picked (the MOD row after the tracks) */
+    int32_t rx = -1, ry = -1;                    /* its ring: a row's (normal type: ry), a cell's (large type), 1/16 px */
+    if (selr >= 0 && LARGE) {
+        rx = cur16(0, 0xA1, 2 + selr % 5 * 48);
+        ry = cur16(1, 0xA1, 2 + selr / 5 * 42);
+    } else if (selr >= 0)
+        ry = cur16(0, 0xA0, 2 + selr * 10 + (selr >= NTRK ? 4 : 0) - 1);
     uint32_t h = hash_u(hash_u(2166136261u, 0xA0u), (uint32_t)sc | (uint32_t)cue << 8 | (uint32_t)playing() << 16 |
                                           (uint32_t)sel_trk() << 20 | (uint32_t)seq.cue_end << 24 |
                                           (uint32_t)ui.scene_pg << 25);
     h = hash_u(h, (uint32_t)(left + 1));
+    h = hash_u(h, (uint32_t)ry | (uint32_t)rx << 16);
     for (int k = 0; k < NKITM; k++)
         h = hash_u(h, seq.kmute[k]);
-    a_last = now;
-    for (int t = 0; t < NTRK; t++) {             /* each track's meter: what it plays now (Mix's fall; the header's
-                                                  * range, -45 to -9 dB: activity more than level) */
-        float db = lin_db((float)ui_peak[t] * (1.0f / 16383.5f));
-        a_db[t] = dt > 250u ? db : fm_maxf(db, a_db[t] - (float)dt * 0.024f);
-        mh[t] = mv16s(fm_clampf((a_db[t] + 45.0f) * (AR_MH / 36.0f), 0.0f, (float)AR_MH));
+    for (int t = 0; t < NTRK; t++) {             /* each track's meter: what it plays now (the header's range, -45 to
+                                                  * -9 dB: activity more than level) */
+        mh[t] = met_px16(met_run(t, met_peak(t), MET_RATE), -45, -9, AR_MH);
         h = hash_u(h, (uint32_t)mh[t]);
     }
     int amh[2];                                   /* COND and THROW make no sound: a step of theirs playing lights it */
@@ -5180,7 +5336,7 @@ static void draw_arrange(void)
         return;
     MAIN_BANDS {
         if (LARGE) {                                     /* large type: the tracks as cells (the scenes: the tag) */
-            arrange_large(mh, amh, ap);
+            arrange_large(mh, amh, ap, rx, ry);
             continue;
         }
         for (int tr = 0; tr < NSEQT; tr++) {
@@ -5193,10 +5349,12 @@ static void draw_arrange(void)
             else
                 s_cat(nm, tr == AUX_BRAIN ? "CO" : tr == AUX_PUNCH ? "TH" : "TP");
             text_r(22, y - 3, &FONT_XS, nm, tr == sel_trk() && !mod_sel() ? K_TEXT : ink);
-            if (tr < NTRK && mh[tr] > 0)                 /* (its meter, at the left of its number) */
-                cv_rectf(4 * 16, (y + 5) * 16 - mh[tr], 3 * 16, mh[tr], muted ? K_FAINT : trk_ink(tr));
-            else if (tr >= NTRK && amh[tr - NTRK] > 0)
-                cv_rectf(4 * 16, (y + 5) * 16 - AR_MH * 16, 3 * 16, AR_MH * 16, muted ? K_FAINT : trk_ink(tr));
+            if (tr < NTRK ? mh[tr] > 0 : amh[tr - NTRK] > 0) {   /* (its meter, at the left of its number) */
+                const int32_t m16 = tr < NTRK ? mh[tr] : AR_MH * 16;
+                cv_pillf(4 * 16, (y + 5) * 16 - m16, 3 * 16, m16, 24, muted ? K_FAINT : trk_ink(tr));
+                if (m16 > 16 && !muted)
+                    met_glow(4 * 16 + 24, (y + 5) * 16 - m16 + 24, 56, trk_ink(tr));
+            }
             num_s((uint32_t)pt + 1u, s_cat(t, "P"));
             text_c(37, y - 3, &FONT_XS, t, muted ? K_FAINT : trk_ink(tr));
             cv_rect(52, y + 3, 84, 2, K_PANEL2);         /* (84 px: "mute" fits before the rule at 168) */
@@ -5239,6 +5397,8 @@ static void draw_arrange(void)
             if (muted)
                 cv_text(140, y - 5, &FONT_XS, "mute", K_DIM);   /* (centred on its row's line) */
         }
+        if (ry >= 0)
+            sel_ring(1 * 16, ry, 166 * 16, 11 * 16, 4 * 16, K_SEL);   /* (the picked row's ring) */
         cv_rect(168, 4, 1, 112, K_LINE);
         text_c(204, 8, &FONT_XS, cue == 0xFF || cue == sc ? "scene" : seq.cue_end ? "at the end" : "next bar", K_DIM);
         num_s((uint32_t)sc + 1u, t);
@@ -5566,6 +5726,15 @@ static void draw_steps_as(void)
     beam = playing() && !an.still && ph / 16 == ui.bar && ph < tp_len(tp);
     if (beam)
         h = hash_u(h, (uint32_t)mv16(pf * (float)(ST_CW - 4)));
+    const int ring = ui.held ? __builtin_ctz(ui.held) : ui.rec_armed && ui.cursor / 16 == ui.bar ? ui.cursor % 16 : -1;   /* the cell the glide ring is on: the first held, else the record cursor */
+    int32_t rx = -1, ry = -1, rt = -1;           /* the ring's place and the bar tab's, 1/16 px (the cursor glides) */
+    if (ring >= 0) {
+        rx = cur16(0, 0x57u | (uint32_t)LARGE << 8, ST_X + ring % 8 * ST_CW);
+        ry = cur16(1, 0x57u | (uint32_t)LARGE << 8, ST_Y + ring / 8 * (ST_CH + 4));
+    }
+    if (!LARGE)
+        rt = cur16(2, 0x57u | (uint32_t)(ui.bar / NBAR) << 8, TAB_X + ui.bar % NBAR * TAB_P);
+    h = hash_u(h, (uint32_t)rx ^ (uint32_t)ry << 12 ^ (uint32_t)rt << 24);
     if (!begin_main(h))
         return;
     GA_HOLD(hopping);
@@ -5589,8 +5758,6 @@ static void draw_steps_as(void)
             for (int b = g; b < g + NBAR; b++) {
                 int32_t x = TAB_X + (b - g) * TAB_P;
                 cv_round(x, 0, TAB_W, TAB_W, 3, K_PANEL);
-                if (b == ui.bar)
-                    cv_frame(x, 0, TAB_W, TAB_W, 3, K_SEL, K_PANEL);
                 if (playing() && b == ph / 16)
                     cv_rect(x, TAB_W + 1, TAB_W, 2, K_NOW);
                 for (int i = 0; i < 16; i++) {
@@ -5600,6 +5767,7 @@ static void draw_steps_as(void)
                                 playing() && s == ph ? K_NOW : !cell_on(tp, trk, s) ? K_LINE : s < lf || s >= le ? K_TINT : K_NOW_T);
                 }
             }
+            sel_ring(rt, 0, TAB_W * 16, TAB_W * 16, 3 * 16, K_SEL);
         }
         for (int i = 0; i < 16; i++) {
             int s = ui.bar * 16 + i, in = s < tp_len(tp), held = ui.held >> i & 1u, on, implicit, lit;
@@ -5618,10 +5786,10 @@ static void draw_steps_as(void)
             cv_round(x, y, ST_CW - 2, ST_CH, 4, bg);
             if (!in)
                 cv_frame(x, y, ST_CW - 2, ST_CH, 4, K_LINE, K_BG);
-            if (held)
-                cv_frame(x, y, ST_CW - 2, ST_CH, 4, K_SEL, bg), cv_frame(x + 1, y + 1, ST_CW - 4, ST_CH - 2, 3, K_SEL, bg);
-            if ((ui.rec_armed && s == ui.cursor) || (seq.rec_wait && s == 0 && (ui.frame / 8 & 1u)))
-                cv_frame(x, y, ST_CW - 2, ST_CH, 4, K_REC, bg);
+            if (held && i != ring)                       /* (more than one held: the rest, still) */
+                sel_ring(x * 16, y * 16, (ST_CW - 2) * 16, ST_CH * 16, 4 * 16, K_SEL);
+            else if (seq.rec_wait && s == 0 && (ui.frame / 8 & 1u))
+                sel_ring(x * 16, y * 16, (ST_CW - 2) * 16, ST_CH * 16, 4 * 16, K_REC);
             num_s((uint32_t)s + 1u, t);
             cv_text(x + 4, y + ST_NUM, &FONT_XS, t, lit ? K_BG : K_DIM);
             /* the cell, top down, every row in the small font (ink rows from the cell's top): the number and the lock's
@@ -5762,6 +5930,8 @@ static void draw_steps_as(void)
                 }
             }
         }
+        if (ring >= 0)
+            sel_ring(rx, ry + hop[ring] * 16, (ST_CW - 2) * 16, ST_CH * 16, 4 * 16, ui.held ? K_SEL : K_REC);
         if (beam) {                                      /* the playhead: a lit line crossing its step */
             int32_t y0 = ST_Y + (ph % 16 / 8) * (ST_CH + 4) + hop[ph % 16];
             cv_beam((float)(ST_X + (ph % 8) * ST_CW + 1) + pf * (float)(ST_CW - 4), y0 + 1, y0 + ST_CH - 1, K_SEL,
@@ -6115,13 +6285,13 @@ DRAW_FN void pic_flora(int32_t x0, int32_t y0, int32_t w, int32_t h, const uint8
                     uint32_t gh = (uint32_t)(g * 2654435761u) ^ (f * 131u);
                     int32_t gx = x0 + ga + 2 + (int32_t)((gh >> 8) % (uint32_t)(gb - ga - 4));
                     int32_t gy = wy + 4 + (int32_t)((gh >> 16) % (uint32_t)(wh - 8));
-                    cv_round(gx - 1, gy - 1, 3, 3, 1, (g & 1) ? K_TEXT : K_NOW);
+                    pen_dot((float)gx, (float)gy, 1.5f, (g & 1) ? K_TEXT : K_NOW, 0);
                 }
             }
         }
         for (int32_t x = 0; x < w && x < SLV_W; x++)
             smp_col(x0, x, scy, wh, x >= xa ? K_NOW : K_FAINT);
-        cv_round(x0 + xa - 3 < x0 ? x0 : x0 + xa - 3, wy, 6, 6, 3, K_TEXT);
+        pen_dot((float)(x0 + xa - 3 < x0 ? x0 : x0 + xa - 3) + 2.5f, (float)wy + 2.5f, 3.0f, K_TEXT, 0);
         return;
     }
     if (src == FL_CHORD) {
@@ -6370,14 +6540,14 @@ static void pic_clock(int trk)                       /* (the clock eases out: it
     static float ft, spd;
     static int shown = -1;
     float q = (float)ui_peak[trk] * (1.0f / 16383.5f);   /* (meters_take's) */
+    uint32_t lv;
     if (trk != shown) {                              /* another track: its own level and speed, not the last one's fade */
         shown = trk;
-        pic_lvl = 0.0f;
+        met_restart(&met, MET_PIC);
         spd = q > 0.005f ? 1.0f : 0.0f;
     }
-    pic_lvl = fm_maxf(fm_minf(q * 2.0f, 1.0f), pic_lvl * 0.86f);
-    if (pic_lvl < 0.01f)
-        pic_lvl = 0.0f;
+    lv = met_step(&met, MET_PIC, met_db(fm_minf(lin_db(q * 2.0f), 0.0f)), 80u);   /* (80 dB a second: the 0.86 a frame it was at 60) */
+    pic_lvl = lv < met_db(-40.0f) ? 0.0f : fm_exp2f(((float)lv * (1.0f / (float)MET_ONE) + (float)MET_FLOOR_DB) * (1.0f / 6.0206f));
     spd += ((pic_lvl > 0.0f ? 1.0f : 0.0f) - spd) * (pic_lvl > 0.0f ? 0.5f : 0.06f);
     if (spd < 0.02f && pic_lvl <= 0.0f)
         spd = 0.0f;
@@ -7089,7 +7259,7 @@ DRAW_FN void draw_env(int which)                      /* 0 the amp's, 1 the filt
         under_pts(px, py, n, (int32_t)base);             /* under the curve, the track's colour thinned */
         pen_pts(&pn, px, py, n, K_NOW);
         if (st)
-            cv_round(mv_dot - 2, (int32_t)dy - 2, 5, 5, 2, K_NOW);   /* (a bead on the line, its colour) */
+            pen_dot((float)mv_dot, dy, 2.5f, K_NOW, 1);   /* (a bead on the line, its colour) */
         cv_text(16, 16 + 84 + 3, &FONT_XS, cap, K_DIM);
     }
 }
@@ -7714,11 +7884,6 @@ static int32_t mix_y(float db)                   /* a level in dB: its height in
     db = db > MIX_DB_HI ? MIX_DB_HI : db < MIX_DB_LO ? MIX_DB_LO : db;
     return (int32_t)((db - MIX_DB_LO) * (float)MIX_H / (MIX_DB_HI - MIX_DB_LO) + 0.5f);
 }
-static int32_t mix_y16(float db)                 /* the same in 1/16 px */
-{
-    db = db > MIX_DB_HI ? MIX_DB_HI : db < MIX_DB_LO ? MIX_DB_LO : db;
-    return mv16s((db - MIX_DB_LO) * (float)MIX_H / (MIX_DB_HI - MIX_DB_LO));
-}
 static float lin_db(float g) { return g > 1e-6f ? fm_log2f(g) * 6.0206f : -120.0f; }
 static int lev_now(int t)                             /* a track's level now (a lock's, a motion's; an FX track's return) */
 {
@@ -7727,33 +7892,30 @@ static int lev_now(int t)                             /* a track's level now (a 
 }
 static void draw_mix(void)
 {
-    static float m_db[NALLTRK], m_hold[NALLTRK];
-    static uint32_t m_hold_ms[NALLTRK], m_last;
     static const char SHORT_NM[] = "1\0" "2\0" "3\0" "4\0" "5\0" "6\0" "7\0" "8\0CO\0TH\0F1\0F2\0WV";
     static const int8_t COL[NALLTRK] = {0, 1, 2, 3, 4, 5, 6, 7, -1, -1, 8, 9, -1};   /* the strips' places (the conductor and the
                                                                               * throws make no sound: none) */
-    uint32_t now = plat_ms(), dt = now - m_last;
+    int32_t lv16[NALLTRK], pk16[NALLTRK];        /* each strip's meter and its peak mark, 1/16 px above the foot */
     int sel = sel_trk();
+    const int32_t ring = sel < NALLTRK && COL[sel] >= 0 ? cur16(0, 0x3C, 2 + COL[sel] * 18 + (COL[sel] >= 8 ? 14 : 0)) : -1;   /* (the selected strip's ring: its left) */
     uint32_t h = hash_u(hash_u(hash_u(2166136261u, 0x3Cu), (uint32_t)sel | (uint32_t)seq.mute << 4), ui.solo | (uint32_t)ui.solo_lat << 16);
     for (int t = 0; t < NTRK; t++)               /* (the mixer's mutes) */
         h = hash_u(h, proj.mixm[t]);
-    float fall = (float)(dt > 1000u ? 1000u : dt) * 0.024f;
-    m_last = now;
+    h = hash_u(h, (uint32_t)ring);
     for (int t = 0; t < NALLTRK; t++) {          /* the engine's loudest since the last look, then the fall */
-        float db = lin_db((float)ui_peak[t] * (1.0f / 16383.5f));   /* (meters_take's) */
-        if (t < NTRK && ui_ghost[t] && lev_now(t))   /* a muted track's steps: a meter in grey all the same (at its
-                                                      * fader, less for a softer step), an empty track's none */
-            db = fm_maxf(db, lin_db(tp_level_gain(lev_now(t)) * (float)ui_ghost[t] * (1.0f / 127.0f)) - 6.0f);
-        if (dt > 250u)                           /* (back on the page: what piled up meanwhile is old) */
-            m_db[t] = m_hold[t] = MIX_DB_LO - 1.0f;
-        m_db[t] = fm_maxf(db, m_db[t] - fall);
-        if (db >= m_hold[t]) {
-            m_hold[t] = db;
-            m_hold_ms[t] = now;
-        } else if (now - m_hold_ms[t] > 1000u) {
-            m_hold[t] -= fall;
+        uint16_t in;
+        if (COL[t] < 0)
+            continue;
+        in = met_peak(t);                        /* (meters_take's) */
+        if (t < NTRK && ui_ghost[t] && lev_now(t)) {   /* a muted track's steps: a meter in grey all the same (at its
+                                                        * fader, less for a softer step), an empty track's none */
+            const uint16_t g = met_db(lin_db(tp_level_gain(lev_now(t)) * (float)ui_ghost[t] * (1.0f / 127.0f)) - 6.0f);
+            in = in > g ? in : g;
         }
-        h = hash_u(h, (uint32_t)mix_y16(m_db[t]) | (uint32_t)mix_y16(m_hold[t]) << 16);
+        met_run(t, in, MET_RATE);
+        lv16[t] = met_px16(met.lv[t], (int)MIX_DB_LO, (int)MIX_DB_HI, MIX_H);
+        pk16[t] = met_px16(met.pk[t], (int)MIX_DB_LO, (int)MIX_DB_HI, MIX_H);
+        h = hash_u(h, (uint32_t)lv16[t] | (uint32_t)pk16[t] << 16);
         h = hash_u(h, (uint32_t)lev_now(t));
     }
     if (!begin_main(h))
@@ -7791,29 +7953,33 @@ static void draw_mix(void)
                 text_c(x + 7, 94, &FONT_XS, str_nth(SHORT_NM, t), t == sel ? K_TEXT : muted || !sound ? K_FAINT : K_DIM);
             if (muted)                               /* the scene's (note) mute: a dim row and a bar */
                 cv_rect(x + 2, 104, 10, 2, K_FAINT);
-            if (t == sel)
-                cv_frame(x - 2, MIX_TOP - 2, 18, MIX_H + 4, 4, K_SEL, K_BG);
             if (!sound)
                 continue;
-            int32_t lv = mix_y16(m_db[t]), pk = mix_y16(m_hold[t]);
+            const int32_t lv = lv16[t], pk = pk16[t];
             int v = lev_now(t);
             int32_t fy = v ? mix_y(lin_db(tp_level_gain(v))) : 0;
             cv_round(x, MIX_TOP, 14, MIX_H, 3, K_PANEL);
             for (int i = 0; i < 3; i++)              /* 0, -12, -24 dB */
                 cv_rect(x + (i ? 4 : 0), y0 - mix_y((float)MARK[i]), i ? 6 : 14, 1, K_PANEL2);
-            if (lv > 0)
-                cv_pillf((x + 3) * 16, y0 * 16 - lv, 8 * 16, lv, 32, ink);
-            if (pk > 16) {                           /* the peak: a line that lingers, lit where the theme glows */
-                cv_rectf((x + 3) * 16, y0 * 16 - pk, 8 * 16, 16, ink);
-                if (theme->glow)
-                    cv_glow((float)(x + 7), (float)y0 - (float)pk * (1.0f / 16.0f) + 0.5f, 7.0f, ink, 90u);
+            if (lv > 0) {                            /* the level: a round-capped bar, its head lit where the theme glows */
+                cv_pillf((x + 4) * 16, y0 * 16 - lv, 6 * 16, lv, 48, ink);
+                met_glow((x + 7) * 16, y0 * 16 - lv + 40, 72, ink);
             }
+            if (pk > lv + 16)                        /* the peak: a tick that lingers */
+                vec_stroke((x + 4) * 16 + 8, y0 * 16 - pk + 8, (x + 10) * 16 - 8, y0 * 16 - pk + 8, ink, 32, 0);
             cv_round(x - 1, y0 - fy - 2, 16, 4, 1, amute ? K_FAINT : t == sel ? K_SEL : K_DIM);   /* the fader (dim: muted) */
             cv_rect(x + 1, y0 - fy, 12, 1, K_BG);
         }
+        if (ring >= 0)
+            sel_ring(ring, (MIX_TOP - 2) * 16, 18 * 16, (MIX_H + 4) * 16, 4 * 16, K_SEL);
         if (ui.solo)
             text_r(236, 104, &FONT_XS, ui.solo_lat ? "SOLO" : "solo", ui.solo_lat ? K_SEL : K_TEXT);
     }
+}
+static void duck_bar(int32_t x, int32_t y, int32_t d16, int32_t room, uint16_t c)   /* a duck or a reduction, hung from y: 22 wide, d16 (1/16 px) down */
+{
+    const int32_t n = (d16 < room * 16 ? d16 : room * 16) >> 4;     /* (whole pixels: the picture is dear, and it is drawn when a pixel changes) */
+    cv_round(x, y, 22, n, 3, c);
 }
 static void draw_master(void)
 {
@@ -7822,17 +7988,25 @@ static void draw_master(void)
     const uint8_t *m = mod_shown(MODT_MST, proj.master, ms, NMS);   /* (MOD VIEW: as the MOD lanes play them) */
     uint32_t h = hash_u(hash_u(2166136261u, 0x3Au), (uint32_t)pg | ((uint32_t)pats.glitch.bus_flavor << 4) | ((uint32_t)pats.glitch.bus_ab << 8));
     int32_t x0 = 16, y0 = LARGE ? 20 : 17, w = 208, hh = LARGE ? 74 : 78, cy = y0 + hh / 2;
-    int pv = pg == 2 ? (int)(eng_pump_db * (float)(hh - 10) / 24.0f)   /* the pump's duck, now (pixels) */
-                     : (int)(eng_clip * (float)(hh - 10));   /* how deep CLIP is clipping, now (its ceiling: all) */
-    int grv = (pg == 2 && !an.still) ? (int)(eng_gr_db * (float)(hh - 10) / 18.0f) : 0;   /* compressor gain reduction (pixels) */
+    int32_t pv, grv = 0, en[NTRK], enp[NTRK];        /* 1/16 px: the pump's duck now, or how deep CLIP clips (its ceiling: all);
+                                                      * the compressor's gain reduction; the tracks' energy and its peak marks */
     int8_t sc[SC_N];
     unsigned pk = pg == 0 ? scope_grab(sc) : 0u;     /* the EQ page: the master's wave behind its curve */
     for (int i = 0; i < NMS; i++)
         h = hash_u(h, m[i]);
-    h = hash_u(h, (uint32_t)pv | (uint32_t)grv << 16);
+    if (pg == 2) {
+        pv = met_depth16(met_run(8, met_depth(eng_pump_db, 24.0f), MET_DUCK), 24, (hh - 10));
+        if (!an.still)
+            grv = met_depth16(met_run(12, met_depth(eng_gr_db, 18.0f), MET_DUCK), 18, (hh - 10));
+    } else
+        pv = met_depth16(met_run(9, met_depth(eng_clip * 24.0f, 24.0f), MET_DUCK), 24, (hh - 10));
+    h = hash_u(h, (uint32_t)(pv >> 4) | (uint32_t)(grv >> 4) << 16);   /* (a pixel's change redraws: the picture is dear) */
     if (pg == 0 && !an.still)
-        for (int t = 0; t < NTRK; t++)
-            h = hash_u(h, (uint32_t)(ui_peak[t] >> 9));
+        for (int t = 0; t < NTRK; t++) {
+            en[t] = met_px16(met_run(t, met_peak(t), MET_RATE), -36, 0, 9);
+            enp[t] = met_px16(met.pk[t], -36, 0, 9);
+            h = hash_u(h, (uint32_t)(en[t] >> 4) | (uint32_t)(enp[t] >> 4) << 16);
+        }
     if (pk)
         h = scope_hash(h, sc);
     if (!begin_main(h))
@@ -7851,12 +8025,14 @@ static void draw_master(void)
         }
         cv_rect(x0, cy, w, 1, K_LINE);
         if (pg == 0 && !an.still) {
-            /* Live 8-track energy bar strip along bottom of EQ frame */
+            /* the tracks' energy along the foot of the EQ frame: a faint bar a track, its peak a tick */
             for (int t = 0; t < NTRK; t++) {
-                int32_t bh = (int32_t)((uint32_t)ui_peak[t] * 18u >> 15);
-                if (bh > 18) bh = 18;
-                if (bh > 0)
-                    cv_round(x0 + 2 + t * 18, y0 + hh - bh, 14, bh, 2, col_mix(K_BG, theme->ink[t], 8));
+                const uint16_t tint = col_mix(K_BG, theme->ink[t], 8);
+                const int32_t bx = (x0 + 7 + t * 18) * 16, fy = (y0 + hh) * 16;
+                if (en[t] > 0)
+                    cv_pillf(bx, fy - en[t], 4 * 16, en[t], 32, tint);
+                if (enp[t] > en[t] + 16)
+                    vec_stroke(bx + 8, fy - enp[t] + 8, bx + 4 * 16 - 8, fy - enp[t] + 8, col_mix(K_BG, theme->ink[t], 11), 32, 0);
             }
         }
         if (pk) {
@@ -7872,7 +8048,7 @@ static void draw_master(void)
             cv_round(cx, y0 + hh - v, 30, v, 4, K_NOW);
             if (pv > 0)                                  /* how deep it clips now, hanging from the top, as the pump's
                                                          * duck */
-                cv_round(cx + 4, y0 + 2, 22, pv < hh - 4 ? pv : hh - 4, 3, K_NOW_M);
+                duck_bar(cx + 4, y0 + 2, pv, hh - 4, K_NOW_M);
             text_c(cx + 15, y0 + hh + 3, &FONT_XS, m[MS_CLIP] ? "drive" : "drive off", K_DIM);
             for (int32_t x = 0; x <= w; x++) {           /* the three bands, eased into each other */
                 float u = (float)x / (float)w * 3.0f - 0.5f, g0, g1, t, b;
@@ -7894,9 +8070,9 @@ static void draw_master(void)
                 cv_round(x + 8, y0, 30, hh, 4, K_PANEL);
                 cv_round(x + 8, y0 + hh - v, 30, v, 4, i == 2 ? K_NOW_M : K_NOW);
                 if (i == 2 && grv > 0)                   /* compressor gain reduction hanging from top */
-                    cv_round(x + 12, y0 + 2, 22, grv < hh - 4 ? grv : hh - 4, 3, K_REC);
+                    duck_bar(x + 12, y0 + 2, grv, hh - 4, K_REC);
                 if (i == 3 && pv > 0)                    /* the pump: its duck now, hanging from the top */
-                    cv_round(x + 12, y0 + 2, 22, pv < hh - 4 ? pv : hh - 4, 3, K_NOW_M);
+                    duck_bar(x + 12, y0 + 2, pv, hh - 4, K_NOW_M);
                 text_c(x + 23, y0 + hh + 3, &FONT_XS, NM[i], K_DIM);
             }
         }
@@ -7978,7 +8154,7 @@ static void draw_glfo(void)
                 }
                 pen_to(&pn, (float)x0 + ph * (float)w, (float)cy - v * (float)(24 - up / 4), K_NOW);
             }
-            cv_round(x0 + w + 4, cy - now - 3, 6, 6, 3, K_TEXT);   /* (where it is now, at the right) */
+            pen_dot((float)(x0 + w + 4) + 2.5f, (float)(cy - now) - 0.5f, 3.0f, K_TEXT, 1);   /* (where it is now, at the right) */
             s_cat(s_cat(t, "moves "), GLFO_DEST[g[TP_LDEST] % NGD]);
             cv_text(16, 72 - up, F_CAP, t, K_DIM);
             {                                         /* (on a kit: the sound it moves) */
@@ -8385,45 +8561,49 @@ DRAW_FN void draw_mod(void)
         {
             const int lo = mod_lo(tg, L->param), hi = mod_hi(tg, L->param), span = hi > lo ? hi - lo : 1;
             float px = -1.0f, py = 0.0f;
+            pen_t pn = {0};
+            pn.bare = 1;
             for (int s = 0; s < len; s++) {
                 const float x = (float)gx + ((float)s + 0.5f) * (float)gw / (float)len;
                 const float y = (float)(gy + gh) - (float)(clampi(cv[s], lo, hi) - lo) * (float)gh / (float)span;
                 if (cv[s] < 0) {
                     px = -1.0f;
+                    pen_up(&pn);
                     continue;
                 }
                 if (px >= 0.0f) {
                     if (lane_glide(L)) {                 /* its shape: a point every 2 pixels */
-                        float qx = px, qy = py;
+                        float qx = px;
                         for (float sx = px + 2.0f; qx < x; sx += 2.0f) {
                             const float ex = sx < x ? sx : x, p = (ex - (float)gx) * (float)len / (float)gw - 0.5f;
                             const float ey = ex < x ? (float)(gy + gh) - (fm_clampf(mod_curve_at(L, mv, len, v0, p), (float)lo,
                                                                                     (float)hi) - (float)lo) * (float)gh /
                                                                            (float)span
                                                     : y;
-                            cv_linef(qx, qy, ex, ey, ink, 1.6f);
+                            pen_to(&pn, ex, ey, ink);
                             qx = ex;
-                            qy = ey;
                         }
                     } else {                             /* stairs: along, then up or down at the step */
-                        cv_linef(px, py, x - (float)gw / (float)len * 0.5f, py, ink, 1.6f);
-                        cv_linef(x - (float)gw / (float)len * 0.5f, py, x - (float)gw / (float)len * 0.5f, y, ink, 1.6f);
-                        cv_linef(x - (float)gw / (float)len * 0.5f, y, x, y, ink, 1.6f);
+                        const float xm = x - (float)gw / (float)len * 0.5f;
+                        pen_to(&pn, xm, py, ink);
+                        pen_to(&pn, xm, y, ink);
+                        pen_to(&pn, x, y, ink);
                     }
-                }
+                } else
+                    pen_to(&pn, x, y, ink);
                 px = x;
                 py = y;
                 if (s == len - 1)
-                    cv_linef(x, y, (float)(gx + gw), y, ink, 1.6f);
+                    pen_to(&pn, (float)(gx + gw), y, ink);
             }
             for (int s = 0; s < len; s++) {              /* the values: dots; the held step outlined */
                 const int32_t x0 = gx + gw * s / len, x1 = gx + gw * (s + 1) / len;
                 if (s / 16 == ui.bar && (ui.held ? ui.held >> (s % 16) & 1u : s == mod_tap_step(l)))
                     cv_frame(x0, gy - 3, x1 - x0 > 3 ? x1 - x0 : 3, gh + 6, 1, K_SEL, K_BG);
                 if (mv[s] != LOCK_NONE)
-                    cv_dotf((float)gx + ((float)s + 0.5f) * (float)gw / (float)len,
+                    pen_dot((float)gx + ((float)s + 0.5f) * (float)gw / (float)len,
                             (float)(gy + gh) - (float)(clampi(mv[s], lo, hi) - lo) * (float)gh / (float)span,
-                            len > 32 ? 1.6f : 2.4f, K_TEXT);
+                            len > 32 ? 1.6f : 2.4f, K_TEXT, 0);
             }
         }
         if (pos >= 0 && pos < len)                       /* the playhead */
@@ -8533,10 +8713,8 @@ static void draw_gen(void)
                     cv_round(x + 2, top, bw - 5, bot - top, 2, active ? K_TEXT : (g->timbre == GT_OFF ? K_PANEL2 : K_TINT));
                 pen_to(&pn, (float)(x + bw / 2), (float)yv, ink);
                 if (active || ((pv.gate >> i) & 1u))
-                    cv_round(x + bw / 2 - 2, yv - 2, 5, 5, 2, active ? K_TEXT : ink);
+                    pen_dot((float)(x + bw / 2), (float)yv, 2.5f, active ? K_TEXT : ink, active && g->timbre != GT_OFF);
             }
-            if (cur >= 0 && theme->glow && g->timbre != GT_OFF)
-                cv_glow((float)(x0 + cur * bw + bw / 2), (float)(y0 + hgt - 4 - bar_h[cur]), 8.0f, K_NOW, 120u);
         } else if (g->mode == GEN_EUCLID) {
             /* Circular Euclidean polygon visualizer with active-step orbit & glow */
             int steps = g->p2 < 1 ? 1 : g->p2 > 32 ? 32 : g->p2;
@@ -8545,22 +8723,23 @@ static void draw_gen(void)
             int cx = 70, cy = MAIN_H / 2 + 10, r = MAIN_H > 84 ? 32 : 20;
             euclid(ep, hits, steps);
             int cur = step >= 0 ? step % steps : -1;
-            int prev_x = -1, prev_y = -1, first_x = -1, first_y = -1;
+            int prev_x = -1, first_x = -1, first_y = -1;
+            pen_t pn = {0};
+            pn.bare = 1;
             for (int i = 0; i < steps; i++) {
                 float ang = (float)i * (6.2831853f / (float)steps) - 1.5707963f;
                 int idx = (i + steps - (g->p3 % steps)) % steps;
                 int x = cx + (int)(fm_cosf(ang) * (float)r);
                 int y = cy + (int)(fm_sinf(ang) * (float)r);
                 if (ep[idx]) {
-                    if (prev_x >= 0)
-                        cv_linef((float)prev_x, (float)prev_y, (float)x, (float)y, K_NOW, 1.4f);
-                    else
+                    if (prev_x < 0)
                         first_x = x, first_y = y;
-                    prev_x = x, prev_y = y;
+                    pen_to(&pn, (float)x, (float)y, K_NOW);
+                    prev_x = x;
                 }
             }
             if (prev_x >= 0 && first_x >= 0 && hits > 2)
-                cv_linef((float)prev_x, (float)prev_y, (float)first_x, (float)first_y, K_NOW, 1.4f);
+                pen_to(&pn, (float)first_x, (float)first_y, K_NOW);
             for (int i = 0; i < steps; i++) {
                 float ang = (float)i * (6.2831853f / (float)steps) - 1.5707963f;
                 int idx = (i + steps - (g->p3 % steps)) % steps;
@@ -8569,9 +8748,7 @@ static void draw_gen(void)
                 int is_cur = (i == cur);
                 int sz = is_cur ? 4 : ep[idx] ? 3 : 2;
                 uint16_t col = is_cur ? K_TEXT : ep[idx] ? K_NOW : K_LINE;
-                if (is_cur && theme->glow)
-                    cv_glow((float)x, (float)y, 9.0f, ep[idx] ? K_TEXT : K_NOW, 130u);
-                cv_round(x - sz, y - sz, sz * 2, sz * 2, sz, col);
+                pen_dot((float)x - 0.5f, (float)y - 0.5f, (float)sz, col, is_cur);
             }
             /* Right-hand info summary */
             {
@@ -8609,11 +8786,9 @@ static void draw_gen(void)
                     int32_t ny = y0 + hgt - 4 - bar_h[i];
                     int32_t r = (i == cur) ? 4 : (pv.vel[i] >= 100 ? 3 : 2);
                     cv_rect(gx, ny < gy ? ny : gy, 1, (ny > gy ? ny - gy : gy - ny) + 1, K_TINT);
-                    if (i == cur && theme->glow)
-                        cv_glow((float)gx, (float)ny, 9.0f, K_TEXT, 130u);
-                    cv_round(gx - r, ny - r, r * 2 + 1, r * 2 + 1, r, i == cur ? K_TEXT : K_NOW);
+                    pen_dot((float)gx, (float)ny, (float)r + 0.5f, i == cur ? K_TEXT : K_NOW, i == cur);
                 } else if (i == cur) {
-                    cv_round(gx - 2, gy - 2, 5, 5, 2, K_TEXT);
+                    pen_dot((float)gx, (float)gy, 2.5f, K_TEXT, 0);
                 }
             }
         } else {

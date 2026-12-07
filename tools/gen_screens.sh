@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: MPL-2.0
 # The manual's screenshots: tools/manual_screens.xy run in the host simulator (the whole app on the computer),
 # each shot saved at twice its size (nearest neighbour, so the pixels stay sharp) as docs/img/screen-NAME.png.
-# tools/garden_screens.xy is the README's gallery of the Garden, run on its own freshly started simulator; its shots
-# (garden_*) keep only the Garden page's picture, without its header and knobs.
+# tools/garden_screens.xy is the README's gallery of the Garden, run on its own freshly started simulator, and makes the
+# manual's garden.png and garden-history.png too; its shots (garden_*) keep only the Garden page's picture, without its
+# header and knobs.
 #   tools/gen_screens.sh
 set -e
 cd "$(dirname "$0")/.."

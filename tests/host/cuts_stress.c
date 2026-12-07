@@ -228,7 +228,7 @@ int main(int argc, char **argv)
     }
     synth_init(S, par);
     synth_tempo(S, 120.0f);
-    synth_limit(S, 2);
+    synth_limit(S, 2 * 4);                       /* two voices of a sample (4 units each): the steals the edits race with */
     patterns_init(&pats);
     if (!sm || sm->n < 4096) {
         printf("FAIL no sample\n");

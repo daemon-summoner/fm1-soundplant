@@ -54,8 +54,7 @@ volatile float eng_clip;
 volatile uint8_t eng_scene_now, eng_scene_cue = 0xFF;
 int16_t eng_scope[SCOPE_N];
 volatile uint32_t eng_scope_w;
-static float scope_acc;                                  /* the scope sample being summed, and the frames in it */
-static uint32_t scope_k;
+static out_t ost;                                        /* the output stage's (out.h): MASTER's gain as it glides, the scope's sum */
 volatile uint16_t eng_quiet;
 
 /* the units, in the pool (their structs are opaque: a byte array each, 8-aligned for their floats) */
@@ -161,17 +160,23 @@ int engine_core2_state(void)
 }
 
 /* ------------------------------------------------------- overload guard --- */
-/* past the CPU (85 % on average: a load that keeps the audio late) the synth plays eight voices instead of sixteen.
+/* past the CPU (85 % on average: a load that keeps the audio late) the synth plays eight voices instead of sixteen. A
+ * voice here is a typical rich one (SY_VOICE_UNITS of synth_voice_cost): the cap is a cost budget, so lighter voices than
+ * that fit more of them under it and heavier ones fewer (synth_limit); sixteen is no budget.
  * Spikes do not trip it, a run of them neither: fm1-base drops a half only when one missed anyway, and the block
  * rendered ahead carries a run of late blocks whose lateness stays under a block (a busy scene held at eight voices
- * and 70 % played sixteen at 80 %, its worst block 113 %, without a dropout). A load the eight do not relieve (the
- * average over 92 % for a second) takes it on to six and, a second later, to four: the heavy Flora songs are over
- * budget at eight sounding voices, and a cap the load ignores trims nothing. Voices sounding above a lowered cap are
- * released at once (synth_limit). It lets go a step at a time: once the average has stayed
+ * and 70 % played sixteen at 80 %, its worst block 113 %, without a dropout). A load the eight do not relieve takes it
+ * on to six and, a second later, to four: the heavy Flora songs are over budget at eight sounding voices, and a cap the
+ * load ignores trims nothing. Two signs of such a load: the average over 92 % for a second, and a block missed while the
+ * average is over 85 % (a song whose average flickers between 88 and 95 % never holds 92 for a second, and drops
+ * blocks at eight all the same). A missed block steps the cap two voices down, once a second at most, and not in the
+ * second after any cut of the cap (a block missed then may have rendered before it). A block missed at a calmer
+ * average (a flash write, USB, a screen loading) takes no voices. Held notes above a lowered cap are released at
+ * once, the newest first (synth_limit). It lets go a step at a time: once the average has stayed
  * under 70 % for a second, two voices more, and so on each further second (4, 6, 8, 10 .. 16: the load the voices
  * bring back is measured on the way); a trip on the way starts again from eight, or from where it was if that was
- * lower. The platform reports each block's load after rendering it (same context as engine_render); the change is
- * made at the start of the next block. */
+ * lower. The platform reports each block's load after rendering it (same context as engine_render), with the blocks it
+ * has missed since boot (plat_xruns); the change is made at the start of the next block. */
 #define GUARD_ON_AVG 85u
 #define GUARD_DEEP_AVG 92u
 #define GUARD_OFF 70u
@@ -179,28 +184,37 @@ int engine_core2_state(void)
 #define GUARD_VOICES 8
 #define GUARD_FLOOR 4
 static uint8_t guard_on, guard_applied, guard_cap = NVOICE;
+static uint16_t guard_hold, guard_xruns;              /* frames till a missed block may cut again; plat_xruns' low 16 bits: its change is
+                                                       * all that counts, and the SRAM's budget is to the byte */
+_Static_assert(GUARD_STEP_FRAMES <= 0xFFFFu, "guard_hold holds a second of frames");
 static uint32_t guard_avg_q8, guard_calm, guard_deep, guard_frames;
 static uint32_t la_pct;                                   /* the last block's look-ahead run, % of its time */
-void engine_load(uint32_t pct)
+static void guard_cut(uint8_t cap)
 {
-    uint32_t frames = guard_frames;
+    guard_cap = cap;
+    guard_deep = 0;
+    guard_hold = GUARD_STEP_FRAMES;
+}
+void engine_load(uint32_t pct, uint32_t xruns)
+{
+    uint32_t frames = guard_frames, missed = (uint16_t)(xruns - guard_xruns);
     guard_frames = 0;
+    guard_xruns = (uint16_t)xruns;
+    guard_hold = (uint16_t)(guard_hold > frames ? guard_hold - frames : 0u);
     synth_load_hint(SY, pct > la_pct ? pct - la_pct : 0u);
     guard_avg_q8 = (guard_avg_q8 * 15u + pct * 256u) / 16u;
     if (guard_avg_q8 > GUARD_ON_AVG * 256u) {
         if (!guard_on || guard_cap > GUARD_VOICES) {
             eng_guard_count++;                       /* a trip (or one on the way back) */
-            guard_cap = GUARD_VOICES;
-            guard_deep = 0;
-        }
+            guard_cut(GUARD_VOICES);
+        } else if (missed && !guard_hold && guard_cap > GUARD_FLOOR)
+            guard_cut((uint8_t)(guard_cap - 2u));
         guard_on = 1;
         guard_calm = 0;
         if (guard_avg_q8 <= GUARD_DEEP_AVG * 256u)
             guard_deep = 0;
-        else if ((guard_deep += frames) >= GUARD_STEP_FRAMES && guard_cap > GUARD_FLOOR) {
-            guard_deep = 0;
-            guard_cap = (uint8_t)(guard_cap - 2u);
-        }
+        else if ((guard_deep += frames) >= GUARD_STEP_FRAMES && guard_cap > GUARD_FLOOR)
+            guard_cut((uint8_t)(guard_cap - 2u));
     } else if (!guard_on) {
         return;
     } else if (guard_avg_q8 >= GUARD_OFF * 256u) {
@@ -223,7 +237,7 @@ static void guard_apply(void)
         return;
     guard_applied = cap;
     eng_voices_max = cap;
-    synth_limit(SY, eng_voices_max);
+    synth_limit(SY, cap >= NVOICE ? SY_NO_LIMIT : cap * SY_VOICE_UNITS);
 }
 
 /* ------------------------------------------------------- command queue --- */
@@ -632,31 +646,52 @@ static void apply_all(int trk)                             /* ISR: C_ALL (a load
 }
 
 /* ------------------------------------------------------- sequencer sink --- */
-/* the master's PUMP keys while the second core runs the master on a stretch (engine_render: beside the sequencer's
- * next call): held, then given in order once it is done (mst_finish), when the master would have had them anyway */
+/* the master's PUMP keys and the MOD track's master values while the second core runs the master on a stretch
+ * (engine_render: beside the sequencer's next call, and on the block's last beside the look-ahead's pass): held, then
+ * given in the order they came once it is done (mst_finish), when the master would have had them anyway */
 static uint8_t mst_pend, mk_n;
 #ifdef PLAT_HOST
 static int16_t host_mst_live[NMS] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
                                      -1, -1, -1, -1, -1, -1};   /* (host.c expect mlive: a MOD lane's master value, -1 none) */
 _Static_assert(NMS == 26, "host_mst_live: a -1 each");
 #endif
-static uint32_t mst_modm;                                 /* the MOD track's master values held meanwhile (bit MS_*) */
-static uint8_t mst_modv[NMS];
+#define MK_SET 0xFFu                                      /* (a held master_set: src the parameter, vel its value) */
 static struct { uint8_t src, vel, kit; } mk_q[32];
-static void mst_finish(void);
-static void eng_master_key(int src, int vel, int kit)
+#ifdef PLAT_HOST
+static uint32_t host_mk_held, host_mk_last, host_mk_full;
+static uint8_t host_mst_last;                             /* (the stretch the second core has is the block's last) */
+void engine_master_hold_stats(uint32_t *held, uint32_t *last, uint32_t *full)   /* (engine.h) */
 {
-    if (mst_pend) {
-        if (mk_n < sizeof mk_q / sizeof mk_q[0]) {
-            mk_q[mk_n].src = (uint8_t)src;
-            mk_q[mk_n].vel = (uint8_t)vel;
-            mk_q[mk_n].kit = (uint8_t)kit;
-            mk_n++;
-            return;
-        }
+    *held = host_mk_held;
+    *last = host_mk_last;
+    *full = host_mk_full;
+}
+#endif
+static void mst_finish(void);
+static int mk_hold(int src, int vel, int kit)             /* held for the master (1), or it is free to take it now (0) */
+{
+    if (mst_pend && mk_n == sizeof mk_q / sizeof mk_q[0]) {
+#ifdef PLAT_HOST
+        host_mk_full++;
+#endif
         mst_finish();                                     /* (full: wait for it, then directly) */
     }
-    master_key(MST, src, vel, kit);
+    if (!mst_pend)
+        return 0;
+#ifdef PLAT_HOST
+    host_mk_held++;
+    host_mk_last += host_mst_last;
+#endif
+    mk_q[mk_n].src = (uint8_t)src;
+    mk_q[mk_n].vel = (uint8_t)vel;
+    mk_q[mk_n].kit = (uint8_t)kit;
+    mk_n++;
+    return 1;
+}
+static void eng_master_key(int src, int vel, int kit)
+{
+    if (!mk_hold(src, vel, kit))
+        master_key(MST, src, vel, kit);
 }
 /* the master's PUMP keys: a kit's kick (its first key, or a key on the kick model) keys "kick" and its own track's
  * (T1.., a kit's: its kicks, not its hats), any note of a melodic track that track's; the master takes the one it
@@ -680,6 +715,7 @@ static void hit_mark(int trk, int vel)
 #ifdef PLAT_HOST
 static uint32_t host_drum_hits, host_note_ons;
 uint64_t eng_host_hash = 1469598103934665603ull;       /* FNV-1a of every output word (host.c SOUNDPLANT_HASH) */
+uint64_t eng_host_meter_hash = 1469598103934665603ull; /* and of the master's three meters, as each block leaves them */
 #endif
 #ifdef PLAT_WEB
 /* what the browser's garden reads (web.c): each track's hits counted, the last one's note (a kit: its sound) and
@@ -775,10 +811,7 @@ static void s_lock(void *x, int trk, int param, int val)
 #ifdef PLAT_HOST
             host_mst_live[param] = (int16_t)(val == LOCK_NONE ? -1 : val);
 #endif
-            if (mst_pend) {                            /* (the second core has the master: when it is done) */
-                mst_modv[param] = (uint8_t)v;
-                mst_modm |= 1u << param;
-            } else
+            if (!mk_hold(param, v, MK_SET))            /* (the second core has the master: when it is done) */
                 master_set(MST, param, v);
         }
         PROF_ADD(PR_NOTE, pn);
@@ -1350,11 +1383,6 @@ static void fx_job_timed(uint32_t arg)                     /* the effects' job (
  * many times (the Debug page) */
 static uint8_t heal_due;
 volatile uint16_t eng_heals;
-static int finite_bits(float x)
-{
-    union { float f; uint32_t u; } b = {x};
-    return (b.u & 0x7F800000u) != 0x7F800000u;
-}
 static void heal(void)
 {
     int t, k;
@@ -1704,12 +1732,25 @@ static void mst_finish(void)
     mst_pend = 0;
     if (c2_wait() && !mst_ran)                            /* (the second core failed before it began: here) */
         DSP_FAR(master_process)(MST, perc_l, perc_r, mel_l, mel_r, mix_l + mst_at, mix_r + mst_at, mst_k);
-    for (k = 0; k < mk_n; k++)                            /* the keys held meanwhile, in order */
-        master_key(MST, mk_q[k].src, mk_q[k].vel, mk_q[k].kit);
+    for (k = 0; k < mk_n; k++) {                          /* the keys and values held meanwhile, in order */
+        if (mk_q[k].kit == MK_SET)
+            master_set(MST, mk_q[k].src, mk_q[k].vel);
+        else
+            master_key(MST, mk_q[k].src, mk_q[k].vel, mk_q[k].kit);
+    }
     mk_n = 0;
-    for (; mst_modm; mst_modm &= mst_modm - 1u)           /* and the MOD track's values */
-        master_set(MST, __builtin_ctz(mst_modm), mst_modv[__builtin_ctz(mst_modm)]);
 }
+static void mst_wait(void)                                /* (mst_finish, its wait timed: PD_MSTWAIT) */
+{
+    if (mst_pend) {
+        PROF_T(pw);
+        mst_finish();
+        PD_LAP(PD_MSTWAIT, pw);
+    }
+}
+#ifdef PLAT_HOST
+int engine_job_is_master(void (*fn)(uint32_t)) { return fn == mst_job; }   /* (host.c: the job its late core 2 holds) */
+#endif
 /* the riser (a song slot's RISE and TAIL, seq.c riser_plan): noise through a band-pass, rising evenly in dB (-40 to 0)
  * and in pitch (250 Hz to 12 kHz) to the slot's start, then its tail falling to silence with the band closing; into the
  * melodic bus (after its filter) and, rising with it, FX II. Its place in the rise or tail runs on by the samples and
@@ -1949,8 +1990,6 @@ static void render_sub(uint32_t n, uint32_t at)
     }
 }
 
-#define VOL_SLEW 0.0045f                                 /* MASTER's glide: ~5 ms to most of a turn (1 - e^-1 in 220 samples) */
-static float vol_s;                                      /* MASTER's gain as it glides (the render only) */
 _Static_assert(SY_GLFO_TRK == AUX_BRAIN, "the shared LFO's knobs are the conductor's");
 float engine_glfo_now(void) { return synth_glfo_now(SY); }
 /* the shared LFO on the kits (synth.h GD_*; the synth moves the melodic tracks itself): once a block, over the engine's
@@ -2082,20 +2121,19 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
             k = STRETCH_MAX;
         if (!k)
             k = 1;
-        if (mst_pend) {
-            PROF_T(pw);
-            mst_finish();                                 /* (the last stretch's master: done before this one renders
+        mst_wait();                                       /* (the last stretch's master: done before this one renders
                                                            * into the same buffers) */
-            PD_LAP(PD_MSTWAIT, pw);
-        }
         render_sub(k, done);
         mst_at = done;
         mst_k = k;
         mst_ran = 0;
-        if (done + k < n && c2_run && c2_run(mst_job, 0)) {   /* another stretch follows: its master on the second
-                                                           * core, beside the sequencer's call (which fires the next
-                                                           * stretch's steps); the block's last here, the output needs it */
+        if (c2_run && c2_run(mst_job, 0)) {               /* its master on the second core, beside the sequencer's call
+                                                           * (which fires the next stretch's steps) and, on the block's
+                                                           * last, the look-ahead's pass: waited for before the output */
             mst_pend = 1;
+#ifdef PLAT_HOST
+            host_mst_last = done + k == n;
+#endif
         } else {
             PROF_T(pm);
             DSP_FAR(master_process)(MST, perc_l, perc_r, mel_l, mel_r, mix_l + done, mix_r + done, k);
@@ -2148,43 +2186,31 @@ void engine_render(int32_t *out_lr, uint32_t n, uint32_t gain_q12)
     }
     snd_n = n;                                           /* this block's sends: the next block's effects' */
     eng_scene_cue = seq.cue;
+    mst_wait();                                          /* (the master's last stretch: its buffers and meters below) */
     eng_pump_db = master_pump_db(MST);
     eng_gr_db = master_gr_db(MST);
     eng_clip = master_clip_depth(MST);
-    PROF_T(po);
-    float pk = 0.0f, chk = 0.0f;                         /* (quiet: every sample under -60 dB; the autosave waits for
-                                                          * it, a flash write cuts the audio) */
-    uint32_t pc = po;
-    for (i = 0; i < n; i++)                              /* a NaN or infinity anywhere: the sum is one too */
-        chk += mix_l[i] + mix_r[i];
-    if (!finite_bits(chk)) {                             /* the block silent; the states that would keep it (the
-                                                          * voices, the effects' lines, the master) cleared next block */
-        zerof(mix_l, n);
-        zerof(mix_r, n);
-        heal_due = 1;
-    }
-    PD_LAP(PD_OCHK, pc);
-    for (i = 0; i < n; i++) {                            /* Felucca's -6 dBFS ceiling of the 24-bit codec (2^22) */
-        float l, r;
-        pk = fm_maxf(pk, fm_maxf(fm_fabsf(mix_l[i]), fm_fabsf(mix_r[i])));
-        vol_s += (vol - vol_s) * VOL_SLEW;               /* MASTER's gain glides (a block's step would zipper) */
-        l = mix_l[i] * vol_s;
-        r = mix_r[i] * vol_s;
-        l = l > 2.0f ? 2.0f : l < -2.0f ? -2.0f : l;
-        r = r > 2.0f ? 2.0f : r < -2.0f ? -2.0f : r;
-        out_lr[2u * i] = (int32_t)(l * 4194303.0f);
-        out_lr[2u * i + 1u] = (int32_t)(r * 4194303.0f);
 #ifdef PLAT_HOST
-        eng_host_hash = (eng_host_hash ^ (uint32_t)out_lr[2u * i]) * 1099511628211ull;
-        eng_host_hash = (eng_host_hash ^ (uint32_t)out_lr[2u * i + 1u]) * 1099511628211ull;
-#endif
-        scope_acc += mix_l[i] + mix_r[i];
-        if (++scope_k == SCOPE_DECIM) {
-            eng_scope[eng_scope_w++ & (SCOPE_N - 1u)] = (int16_t)(scope_acc * (16383.5f / (float)SCOPE_DECIM));
-            scope_acc = 0.0f;
-            scope_k = 0u;
-        }
+    {
+        const float mv[3] = {eng_pump_db, eng_gr_db, eng_clip};
+        uint32_t mb[3];
+        __builtin_memcpy(mb, mv, sizeof mb);
+        for (i = 0; i < 3; i++)
+            eng_host_meter_hash = (eng_host_meter_hash ^ mb[i]) * 1099511628211ull;
     }
+#endif
+    PROF_T(po);
+    uint32_t pc = po;
+    float pk = out_scan(mix_l, mix_r, n, &heal_due);     /* (quiet: every sample under -60 dB; the autosave waits for
+                                                          * it, a flash write cuts the audio.) A NaN or infinity
+                                                          * anywhere: the block silent, the states that would keep it
+                                                          * (the voices, the effects' lines, the master) cleared next */
+    PD_LAP(PD_OCHK, pc);
+    out_convert(&ost, out_lr, mix_l, mix_r, n, vol, pk, eng_scope, &eng_scope_w);
+#ifdef PLAT_HOST
+    for (i = 0; i < 2u * n; i++)
+        eng_host_hash = (eng_host_hash ^ (uint32_t)out_lr[i]) * 1099511628211ull;
+#endif
     PD_LAP(PD_OCONV, pc);
     eng_quiet = pk > 0.001f ? 0 : (uint16_t)(eng_quiet < 65535u ? eng_quiet + 1u : 65535u);
     for (p = 0; p < NALLTRK; p++) {                      /* meters: the loudest since the UI took them (Q14, to 2) */

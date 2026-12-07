@@ -64,6 +64,25 @@ static void render_blocks(int nb, float *peak, float *rms, int *nans, float *lr_
     if (lr_diff) *lr_diff = (float)(diff / (double)(nb * 256));
 }
 
+/* a voice of 3 + un + (gen 2) + (sub) units: synth_voice_cost's host estimate of an analog patch */
+static void patch_units(int trk, int un, int g2, int sub)
+{
+    par[trk][TP_E1] = FL_ANALOG;
+    par[trk][TP_E4] = (uint8_t)un;
+    par[trk][TP_O2WAVE] = (uint8_t)(g2 ? FG2_ANALOG : FG2_OFF);
+    par[trk][TP_X2] = (uint8_t)(g2 ? 64 : 0);
+    par[trk][TP_X3] = (uint8_t)(sub ? 64 : 0);
+    par[trk][TP_R] = 0;
+}
+
+/* n notes, alternately on tracks 0 and 1 (a track takes at most NVOICE_TRK): the voices that sound */
+static int play_notes(int n)
+{
+    for (int k = 0; k < n; k++)
+        synth_note_on(S, k & 1, 40 + k, 100, 0, (uint32_t)k + 1);
+    return synth_voices_used(S);
+}
+
 int main(void)
 {
     FILE *f = fopen("build/gen/wavetables.bin", "rb");
@@ -458,6 +477,120 @@ int main(void)
         render_blocks(15, &pk_t, &rms_warm, &nt, 0);
         check("TP_TILT per-track Baxandall tilt EQ finite & shapes spectrum",
               nt == 0 && nt2 == 0 && rms_flat > 0.02f && fabsf(rms_bright - rms_warm) > 0.005f);
+    }
+
+    /* the analog unison budget: the notes a track holds share it, and each keeps the count it started with */
+    {
+        static const int CH[6] = {48, 55, 60, 64, 67, 72}, WANT[6] = {7, 7, 5, 5, 5, 3};
+        float pk, rms;
+        int nans, ok = 1, knob_wins = 1, frozen = 1, sevens = 0;
+        for (int k = 1; k <= 6; k++) {
+            int n = 0;
+            init_fresh();
+            par[0][TP_E1] = FL_ANALOG; par[0][TP_E4] = 7; par[0][TP_X2] = 0; par[0][TP_X3] = 0;
+            for (int j = 0; j < k; j++)
+                synth_note_on(S, 0, CH[j], 100, 0, (uint32_t)j + 1);
+            render_blocks(2, &pk, &rms, &nans, 0);
+            for (int i = 0; i < NVOICE; i++)
+                if (synth_voice_cost(S, i)) {
+                    n++;
+                    ok &= synth_voice_cost(S, i) == 3 + WANT[k - 1];
+                }
+            ok &= n == k;
+        }
+        check("analog unison: 1-2 held notes keep the knob's 7, 3-5 share 5 each, 6 get 3, a chord's notes alike", ok);
+        init_fresh();
+        par[0][TP_E1] = FL_ANALOG; par[0][TP_E4] = 3; par[0][TP_X2] = 0; par[0][TP_X3] = 0;
+        for (int j = 0; j < 6; j++)
+            synth_note_on(S, 0, CH[j], 100, 0, (uint32_t)j + 1);
+        render_blocks(2, &pk, &rms, &nans, 0);
+        for (int i = 0; i < 6; i++)
+            knob_wins &= synth_voice_cost(S, i) == 3 + 3;
+        init_fresh();
+        par[0][TP_E1] = FL_ANALOG; par[0][TP_E4] = 4; par[0][TP_X2] = 0; par[0][TP_X3] = 0;
+        for (int j = 0; j < 4; j++)
+            synth_note_on(S, 0, CH[j], 100, 0, (uint32_t)j + 1);
+        render_blocks(2, &pk, &rms, &nans, 0);
+        for (int i = 0; i < 4; i++)
+            knob_wins &= synth_voice_cost(S, i) == 3 + 4;
+        check("analog unison: a knob under the budget's count still wins (3 of 6 notes, 4 of 4)", knob_wins);
+        init_fresh();
+        par[0][TP_E1] = FL_ANALOG; par[0][TP_E4] = 7; par[0][TP_X2] = 0; par[0][TP_X3] = 0; par[0][TP_R] = 100;
+        for (int j = 0; j < 4; j++)
+            synth_note_on(S, 0, CH[j], 100, 0, (uint32_t)j + 1);
+        render_blocks(2, &pk, &rms, &nans, 0);
+        for (int j = 2; j <= 4; j++)
+            synth_note_off(S, 0, (uint32_t)j);
+        render_blocks(4, &pk, &rms, &nans, 0);
+        frozen &= synth_voice_cost(S, 0) == 3 + 5;
+        synth_note_on(S, 0, 76, 100, 0, 5);
+        render_blocks(2, &pk, &rms, &nans, 0);
+        for (int i = 0; i < NVOICE; i++)
+            sevens += synth_voice_cost(S, i) == 3 + 7;
+        frozen &= synth_voice_cost(S, 0) == 3 + 5 && sevens == 1;
+        check("analog unison: a held note keeps its count as the chord thins; a new note starts with the thinner chord's", frozen);
+    }
+
+    /* 12. synth_limit is a cost budget: a note plays while the sounding voices' cost stays within it */
+    {
+        const int budget = 4 * SY_VOICE_UNITS;
+        float pk, rms;
+        int nans, light, heavy, typical, lone, free_pool, resound, held, tail;
+
+        init_fresh();
+        patch_units(0, 1, 0, 1);                         /* 5 units: one saw and a sub */
+        patch_units(1, 1, 0, 1);
+        synth_limit(S, budget);
+        light = play_notes(8);
+        init_fresh();
+        patch_units(0, 5, 1, 1);                         /* 10 units: five saws, gen 2 and a sub */
+        patch_units(1, 5, 1, 1);
+        synth_limit(S, budget);
+        heavy = play_notes(8);
+        init_fresh();
+        patch_units(0, 2, 1, 1);                         /* 7 units: SY_VOICE_UNITS, the cap's "typical voice" */
+        patch_units(1, 2, 1, 1);
+        synth_limit(S, budget);
+        typical = play_notes(8);
+        init_fresh();
+        patch_units(0, 5, 1, 1);
+        patch_units(1, 5, 1, 1);
+        synth_limit(S, 1);
+        lone = play_notes(3);
+        init_fresh();
+        patch_units(0, 5, 1, 1);
+        patch_units(1, 5, 1, 1);
+        synth_limit(S, SY_NO_LIMIT);
+        free_pool = play_notes(12);
+        init_fresh();
+        patch_units(0, 1, 0, 1);
+        patch_units(1, 1, 0, 1);
+        synth_limit(S, budget);
+        patch_units(0, 5, 1, 1);                         /* the sound changes under the budget: the next block's start prices it */
+        patch_units(1, 5, 1, 1);
+        render_blocks(1, &pk, &rms, &nans, 0);
+        resound = play_notes(8);
+        char msg[112];
+        snprintf(msg, sizeof msg, "cost budget %d: light %d, heavy %d, typical %d voices (a new sound: %d); a lone one plays (%d); none: %d",
+                 budget, light, heavy, typical, resound, lone, free_pool);
+        check(msg, light == 5 && heavy == 2 && typical == 4 && resound == 2 && lone == 1 && free_pool == 12);
+
+        init_fresh();
+        patch_units(0, 5, 1, 1);
+        for (int k = 0; k < 6; k++)
+            synth_note_on(S, 0, 40 + k, 100, 0, (uint32_t)k + 1);
+        synth_limit(S, 40);
+        held = synth_held(S);
+        render_blocks(40, &pk, &rms, &nans, 0);
+        check("a budget under the held notes' cost lets the two newest go (60 units to 40), the oldest four stay",
+              held == 4 && synth_voices_used(S) == 4 && synth_sounding(S, 0, 4) && !synth_sounding(S, 4, NVOICE) && nans == 0);
+        synth_limit(S, 5);
+        render_blocks(40, &pk, &rms, &nans, 0);
+        tail = synth_voices_used(S);
+        check("however small the budget, the oldest held note keeps sounding", tail == 1 && synth_sounding(S, 0, 1));
+        synth_limit(S, SY_NO_LIMIT);
+        render_blocks(4, &pk, &rms, &nans, 0);
+        check("lifting the budget lets nothing go", synth_voices_used(S) == 1 && play_notes(4) == 5);
     }
 
     printf("%s\n", bad ? "FLORA TESTS FAILED" : "flora tests passed");

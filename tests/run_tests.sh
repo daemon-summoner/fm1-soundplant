@@ -71,7 +71,7 @@ def x(n): return [int(12000 * math.sin(i * 0.11) * (1 + (i >> 14 & 3)) / 4) for 
 open('build/gen/cuts_sizes.bin', 'wb').write(s.user_bank([('n100', x(100), 53, None, 1, 22050), ('n200', x(200), 53, None, 1, 22050),
     ('n300', x(300), 60, None, 1, 22050), ('sea sunrises', x(240000), 60, None, 4, 4000, 0, [k * 5900 + (k & 1) * 700 for k in range(11)])]))"
 # the units' own tests, written beside them (their WAVs in build/host/)
-for t in cuts live synth drumline fx seq chord_glitch gen factory slew mixmute res gfx garden; do
+for t in cuts live synth drumline fx seq chord_glitch gen factory slew mixmute res gfx garden half meter out; do
     run "$t" sh "tests/host/${t}_test.sh"
 done
 # AddressSanitizer memory-safety check on core DSP & sequencer unit tests (catches buffer overflows/OOB writes)
@@ -129,6 +129,7 @@ else
 fi
 run host-build sh build.sh --host
 run lookahead sh tests/host/lookahead_test.sh    # (needs the simulator just built)
+run master-late sh tests/host/master_late_test.sh    # (the master on the second core, every stretch: needs the simulator)
 # the emulator page's demo songs: factory sounds alone, audible all the way, no clipping; --check refuses a user sample
 run demos sh tests/host/demos_test.sh    # (needs the simulator just built)
 # a bank image larger than the bank's windows is refused by the simulator's loader (as the tool and the FM-1 refuse it)
@@ -176,6 +177,8 @@ run hop-cells "$PY" tests/hop_check.py "$B/scenarios/hop"
 run strip-tabs "$PY" tests/strip_check.py "$B/scenarios/strip"
 # the Master page's scope as scope.xy filmed it: it moves while a song plays, and holds when nothing sounds or under still
 run scope-plot "$PY" tests/scope_check.py "$B/scenarios/scope"
+# a knob's bar as knobbar.xy filmed it: it glides to its value without a step back or a pass, holds, and lands at once under still
+run knob-bar "$PY" tests/knobbar_check.py "$B/scenarios/knobbar"
 # the slice engine's picture with a sample's own slice points (customslice.xy's screenshots): the cuts on the stored points
 run custom-slice-picture "$PY" tests/customslice_check.py "$B/scenarios/customslice"
 # the Slices page: the slice a key selects is the one heard, held keys always end; its picture, and Engine's, as the
@@ -210,7 +213,7 @@ for w in "" _large; do
 done
 # the weave pages with weaves set (the sweep sees them empty), in large type: ARP's Weave, the WEAVE track's own; the
 # MOD track's Lanes page with lanes; SoundPlant's own pages
-for sc in weavepage weavetrack modtrack garden glide scenemorph homeload euclid strip demos; do
+for sc in weavepage weavetrack modtrack garden glide scenemorph homeload euclid strip demos meters; do
     in_large tests/scenarios/$sc.xy build/gen/${sc}_large.xy
     rm -rf "$B/scenarios/${sc}_large" && mkdir -p "$B/scenarios/${sc}_large"
     run $sc-large $B/host/soundplant_host build/gen/${sc}_large.xy "$B/scenarios/${sc}_large"
