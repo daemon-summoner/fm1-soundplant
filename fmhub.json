@@ -7,5 +7,6 @@
   "play": "https://daemon-summoner.github.io/fm1-soundplant/emu/",
   "editor": "https://daemon-summoner.github.io/fm1-soundplant/project/",
   "cheat": "https://daemon-summoner.github.io/fm1-soundplant/manual/",
-  "sounds": "licensed: 9W9/ER-99 909 samples by athousanddetails and Matthew Cieplak (MPL-2.0/GPL-3.0), Versilian Chamber Orchestra 2 CE and Freesound bowl by hollandm (CC0), u/FCTRYBEATS breaks (free); see LICENSING.md"
+  "sounds": "licensed: 9W9/ER-99 909 samples by athousanddetails and Matthew Cieplak (MPL-2.0/GPL-3.0), Versilian Chamber Orchestra 2 CE and Freesound bowl by hollandm (CC0), u/FCTRYBEATS breaks (free); see LICENSING.md",
+  "verify": "hub-590bdb1d"
 }
