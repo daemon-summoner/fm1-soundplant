@@ -32,6 +32,7 @@ IMG = ROOT / "docs" / "img"
 SVG_MAX = 400 * 1024
 APNG_MAX = 2_500_000
 CREDIT_LINES = 12
+COMPARE = "## What makes SoundPlant different"
 OLD = re.compile(r"(?<![A-Za-z])" + "lo" + "om" + r"(?![A-Za-z])", re.IGNORECASE)
 CREDIT = (
     "SoundPlant is a fork of LO"
@@ -195,8 +196,26 @@ def art_diff(have, want):
     return None
 
 
+def compare_span(text):
+    """the line numbers of the comparison section, the one place besides the credit that names the parent"""
+    lines = text.splitlines()
+    start = next((n for n, ln in enumerate(lines, 1) if ln.strip() == COMPARE), None)
+    if start is None:
+        return range(0)
+    end = next(
+        (n for n, ln in enumerate(lines[start:], start + 1) if ln.startswith("## ")),
+        len(lines) + 1,
+    )
+    return range(start, end)
+
+
 def old_name_lines(text):
-    return [n for n, ln in enumerate(text.splitlines(), 1) if OLD.search(ln)]
+    span = compare_span(text)
+    return [
+        n
+        for n, ln in enumerate(text.splitlines(), 1)
+        if OLD.search(ln) and n not in span
+    ]
 
 
 def unsafe_markup(text):
@@ -459,6 +478,19 @@ check(
 check(
     "a word that only holds the old name is not",
     old_name_lines("a bloom of blossoms") == [],
+)
+section = "\n".join(
+    [CREDIT, "", COMPARE, "vs LO" + "OM-8", "## Next", "more LO" + "OM-8"]
+)
+check(
+    "the comparison section may name the parent and the section after it may not",
+    old_name_lines(section) == [1, 6],
+)
+span = compare_span(readme)
+check(
+    "the README has a comparison section that names the parent",
+    len(span) > 1
+    and any(OLD.search(ln) for ln in readme.splitlines()[span[0] : span[-1]]),
 )
 facts = flat(readme)
 missing = [f for f in FACTS if f not in facts]

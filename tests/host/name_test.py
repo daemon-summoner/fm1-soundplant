@@ -18,7 +18,13 @@ SELF = "tests/host/name_test.py"  # holds the old name in its detector's own sam
 OLD = re.compile(r"(?<![A-Za-z])loom(?![A-Za-z])", re.IGNORECASE)
 SKIP_PREFIX = ("base/", "app/build/", "build/", ".git/", ".ruff_cache/")
 SKIP_EXT = {".png", ".pyc", ".gif", ".jpg", ".webp", ".wav", ".apng"}
-CREDIT_FILES = {"README.md": 12, "LICENSING.md": 8, "docs/firmware-hub-submission.md": 35}
+CREDIT_FILES = {
+    "README.md": 12,
+    "LICENSING.md": 8,
+    "docs/firmware-hub-submission.md": 35,
+}
+# the one section besides the credit that may name the parent: the README's comparison with it
+COMPARE_HEADING = {"README.md": "## What makes SoundPlant different"}
 OUTSIDE_NAMES = {
     "docs/superpowers/2026-10-18-handoff.md": "loom-hooks",
     "docs/superpowers/2026-10-23-handoff.md": "loom-mdkit",
@@ -33,16 +39,31 @@ def check(what, ok):
     bad += not ok
 
 
+def compare_span(rel, lines):
+    """the line numbers of rel's comparison section, from its heading to the next level-2 heading"""
+    heading = COMPARE_HEADING.get(rel)
+    start = next((n for n, ln in enumerate(lines, 1) if ln.strip() == heading), None)
+    if start is None:
+        return range(0)
+    end = next(
+        (n for n, ln in enumerate(lines[start:], start + 1) if ln.startswith("## ")),
+        len(lines) + 1,
+    )
+    return range(start, end)
+
+
 def offenders(files):
     """the paths and lines carrying the old name, from (relative path, text or None) pairs"""
     out = []
     for rel, text in files:
         if OLD.search(rel):
             out.append(f"{rel}: the file's name")
-        for n, line in enumerate((text or "").splitlines(), 1):
+        lines = (text or "").splitlines()
+        span = compare_span(rel, lines)
+        for n, line in enumerate(lines, 1):
             if not OLD.search(line):
                 continue
-            if n <= CREDIT_FILES.get(rel, 0):
+            if n <= CREDIT_FILES.get(rel, 0) or n in span:
                 continue
             if not OLD.search(line.replace(OUTSIDE_NAMES.get(rel, "\0"), "")):
                 continue
@@ -114,6 +135,21 @@ check(
     sum(f.startswith("docs/superpowers/2026-10-18-handoff.md") for f in flagged) == 1
     and sum(f.startswith("docs/superpowers/2026-10-23-handoff.md") for f in flagged)
     == 1,
+)
+
+section_sample = (
+    "a fork of LOOM-8\n"
+    + "x\n" * 12
+    + "## What makes SoundPlant different\nvs LOOM-8\n## Next\nmore LOOM-8\n"
+)
+section_found = offenders([("README.md", section_sample)])
+check(
+    "the README's comparison section may name the parent, the sections after it may not",
+    len(section_found) == 1 and section_found[0].startswith("README.md:17:"),
+)
+check(
+    "no other file gets a comparison section",
+    len(offenders([("LICENSING.md", section_sample)])) == 2,
 )
 
 # the repository

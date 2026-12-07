@@ -17,7 +17,7 @@ SoundPlant is a fork of LOOM-8 by Charles Vestal (https://github.com/charlesvest
 
 <p align="center">
   <b>Turn the $50 M-VAVE FM-1 into an OP-XY-inspired generative pocket groovebox.</b><br>
-  Eight tracks, with one unified <b>Flora</b> synth engine playing every track's voices from a shared 16-voice pool, a 4-mode live <b>Generative Suite</b>, a 9-style <b>Scene &amp; 4-Scene Song Generator</b>, an <b>8-slot History Time Machine</b>, a bioluminescent <b>Garden Perform Desk</b>, and a sequencer of up to 256 steps with locks, conditions, weave, throws, and USB / Bluetooth / TRS MIDI.
+  Eight tracks, with one unified <b>Flora</b> synth engine playing every track's voices from a shared 16-voice pool, a 4-mode live <b>Generative Suite</b>, a 9-style <b>Scene &amp; 4-Scene Song Generator</b>, an <b>8-slot History Time Machine</b>, a <b>Garden Perform Desk</b> that draws the music as a vibrating plate, and a sequencer of up to 256 steps with locks, conditions, weave, throws, and USB / Bluetooth / TRS MIDI.
 </p>
 
 ---
@@ -27,11 +27,11 @@ SoundPlant is a fork of LOOM-8 by Charles Vestal (https://github.com/charlesvest
 <table>
   <tr>
     <td valign="middle" width="370">
-      <img src="docs/img/readme-demo.png" width="350" alt="Live capture of SoundPlant firmware running in the flora cyan-to-purple theme: Bioluminescent Garden Perform Desk with mycelium roots, Flora synth worlds (Acid 303, Wavetable, FM 2-OP, Chord), Gen Contour & Timbre lane, and Arrange.">
+      <img src="docs/img/readme-demo.png" width="350" alt="Live capture of SoundPlant firmware running in the flora cyan-to-purple theme: Garden Perform Desk, Flora synth worlds (Acid 303, Wavetable, FM 2-OP, Chord), Gen Contour & Timbre lane, and Arrange.">
     </td>
     <td valign="middle">
       <b>Real 44.1 kHz firmware, captured straight from the FM-1 engine.</b><br><br>
-      Watch the bioluminescent <b>Garden Perform Desk</b> pulse with live mycelium root energy, morph through <b>Flora's</b> bespoke synth views (Acid 303, 3D Wavetable, FM 2-OP, Chord keyboard), ride the <b>Contour &amp; Timbre Gen</b> lanes, and jump into <b>Arrange</b> with per-track synth badges.<br><br>
+      Watch the <b>Garden Perform Desk</b> shake seeds to the still lines of a vibrating plate, morph through <b>Flora's</b> bespoke synth views (Acid 303, Wavetable, FM 2-OP, Chord keyboard), ride the <b>Contour &amp; Timbre Gen</b> lanes, and jump into <b>Arrange</b> with per-track synth badges.<br><br>
       <ul>
         <li><b>No hardware needed:</b> <a href="https://daemon-summoner.github.io/fm1-soundplant/emu/">Launch the Live Browser Emulator</a> — now with <b>Big Screen / Studio Split mode</b> and a <b>Laptop Hold/Latch Dock</b> for every chorded gesture.</li>
         <li><b>Have an FM-1?</b> <a href="https://daemon-summoner.github.io/fm1-soundplant/install/">Install via Web MIDI</a> in 60 seconds, or read the <a href="docs/MANUAL.md">Manual</a>.</li>
@@ -46,13 +46,63 @@ SoundPlant is a fork of LOOM-8 by Charles Vestal (https://github.com/charlesvest
 
 ## What makes SoundPlant different
 
-A rapid two-column tour of the engine, generative tools, and workflow, all running on a tiny dual-core handheld.
+SoundPlant keeps LOOM-8's groovebox: eight tracks, step tricks and parameter locks, players, weave, throws, a conductor for chords, scenes and a song, and MIDI over USB, Bluetooth and the TRS jack. It changes what sits on top of it: one deep synth instead of many separate ones, generators you can edit afterwards, and a screen that draws the music as a vibrating plate.
 
-Compared with the parent firmware (credited at the top), SoundPlant changes:
+### Compared with LOOM-8
 
-- **One engine for every synth track.** The parent's twelve synth engines become one, Flora, with nine synth types chosen under `EDIT → SEL → SYNTH TYPE`. Every track's voices come from a shared 16-voice pool (at most 6 a track), handed out by one allocator, and Flora's analog unison trims its detuned voices when the predicted load climbs, before any note is stolen.
-- **Generative and performance tools the parent does not have.** The per-track Gen Suite and Timbre Gen and the Chord Studio (the `ARP` button's pages), the Glitch Lab (the Throws page), the Boutique master bus (`GLO`, Master EQ and Master out), and the Garden Perform Desk with its 8-slot Time Machine (the third page of `HOME`).
-- **Fresh factory content.** 53 Flora presets and 11 factory drum kits (the default and ten new ones), and a Project page in the browser for editing a backup's tempo, steps, scenes and song.
+<table>
+  <tr><th align="left"></th><th align="left">LOOM-8 0.25 (its README and manual)</th><th align="left">SoundPlant</th></tr>
+  <tr>
+    <td valign="top"><b>Sound engines</b></td>
+    <td valign="top">Fourteen: nine synths (knit, rayon, jacquard, bellows, cane, voile, lace, tartan, acid), a sample player, a break slicer, a grain cloud, a drum kit and MIDI out.</td>
+    <td valign="top">Three: <b>Flora</b>, <b>Kit</b> and <b>MIDI</b>. Flora folds analog and 303, wavetable, 2-op FM, chord, modal, and sample, slice and grain into one voice with a second generator, a sub oscillator, a wavefolder and seven filter models. Nine starting points under <code>EDIT → SEL → SYNTH TYPE</code> switch a track between them without touching its FX, sends, LFO or generator.</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Factory sounds</b></td>
+    <td valign="top">169 presets and 64 of your own.</td>
+    <td valign="top">53 Flora presets, 11 drum kits (the default and ten new ones) and 64 of your own: fewer sounds, each one a full Flora patch.</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Voices</b></td>
+    <td valign="top">Its manual describes no shared pool and no overload handling.</td>
+    <td valign="top">One shared 16-voice pool (at most 6 a track). The overload guard counts what each voice costs rather than how many there are, so light patches keep their polyphony, and it sheds the newest held notes first. Voices behind a low filter render at half rate.</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Generative</b></td>
+    <td valign="top">A conductor that moves the song through a progression.</td>
+    <td valign="top">The conductor, plus a four-mode Gen Suite on every track (Seed, Turing, Euclid, Contour), Timbre Gen for cutoff, shaper, decay and pan, Chord Studio, nine styles with <b>Plant All</b> and <b>Grow Song</b>, and an 8-slot Time Machine that keeps your last generations.</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Performing</b></td>
+    <td valign="top">Throws.</td>
+    <td valign="top">Throws, a 24-key Glitch Lab with reverse and bake, and the <b>Garden Perform Desk</b>: four macros (ENERGY, EVOLVE, CHORDS, BLOOM) over every track at once.</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Master</b></td>
+    <td valign="top">Master EQ, master filter and a compressor.</td>
+    <td valign="top">The same, plus the <b>Boutique master bus</b>: a finishing stage with five flavours (clean, boutique, analog glue, club punch, tape warmth) and an A/B switch.</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Screen</b></td>
+    <td valign="top">The firmware's own pages.</td>
+    <td valign="top">The same pages redrawn as anti-aliased vector graphics (knob rings, level meters with falling peak caps, curves, a gliding cursor), and a <b>Garden</b> that is a Chladni plate (see <a href="#the-garden-state-by-state">below</a>).</td>
+  </tr>
+  <tr>
+    <td valign="top"><b>In the browser</b></td>
+    <td valign="top">Emulator, Backup, Presets, Samples and Export pages.</td>
+    <td valign="top">The same set, plus a <b>Project</b> page for editing a backup's tempo, steps, scenes and song.</td>
+  </tr>
+</table>
+
+### Compared with the rest of the Firmware Hub
+
+The [Firmware Hub](https://thefirmwarehub.com/) lists more than four hundred FM-1 firmwares (its catalog, 7 December 2026), so there is no single thing SoundPlant does that nothing else does. Generation alone is not new there: the Hub flags dozens of firmwares as generative, from ambient machines to grooveboxes such as PERF-1 and Makohai. For a 909-and-303 box there is X0X, for a QY70-style arranger Polly, for a chord instrument CoralFlower, for a live looping groovebox SLOOP. What SoundPlant puts together in one firmware is this:
+
+- **The generators are editing tools, not the whole performance.** Roll a pattern with any of four generators, listen, then **Freeze to Pattern** (or **Plant Static** for a whole scene) and the result is ordinary steps, with locks, conditions, weave and song mode. The Time Machine takes back a roll you liked.
+- **One deep synth on every melodic track.** A layered voice (two generators, a sub oscillator, a wavefolder, seven filters, source-aware LFO targets) on every track instead of a separate engine per track, and a voice pool that spends the chip's time on the voices that cost the most.
+- **A screen that plays along.** The Garden turns each sounding note into a standing wave on a round plate, so a chord draws itself, and the same vector style carries through every page. It is drawn from sparse dots over a flat ground, and on a real FM-1 the animation costs the audio nothing measurable.
+- **Engineered on the device.** Speed-ups are measured on a real FM-1, not only in the simulator: dark voices render at half rate, the effects and the master chain share the second core, the overload guard steps down on a missed block, and the output stage costs about one percent of the audio budget.
+- **A studio in the browser.** The emulator plays the real firmware, and the Project, Presets, Samples and Export pages edit and render what you made without installing anything.
 
 <table>
   <tr>
@@ -62,7 +112,7 @@ Compared with the parent firmware (credited at the top), SoundPlant changes:
     </td>
     <td valign="top" width="50%">
       <img src="docs/img/readme-card-visuals.svg" width="390" alt="6 bespoke synth UIs"><br>
-      <b>Every synth personality gets its own live screen.</b> Switch any track in one tap via <code>EDIT → SEL → SYNTH TYPE</code> without wiping FX, sends, LFO, or Gen: 303 diode peak curve, 5-slice 3D wavetable mountain, <code>[M]→[C]</code> FM diagram, illuminated 2-octave Chord keyboard, 6-partial Modal spectrum, and live Grain droplets — plus 3-char synth badges across <code>Arrange</code> and every page breadcrumb.
+      <b>Every synth personality gets its own live screen.</b> Switch any track in one tap via <code>EDIT → SEL → SYNTH TYPE</code> without wiping FX, sends, LFO, or Gen: 303 diode peak curve, wavetable frame curves with the scan lit, <code>[M]→[C]</code> FM diagram, illuminated 2-octave Chord keyboard, 6-partial Modal spectrum, and live Grain droplets — plus 3-char synth badges across <code>Arrange</code> and every page breadcrumb.
     </td>
   </tr>
   <tr>
@@ -72,7 +122,7 @@ Compared with the parent firmware (credited at the top), SoundPlant changes:
     </td>
     <td valign="top" width="50%">
       <img src="docs/img/readme-card-garden.svg" width="390" alt="Garden Perform Desk"><br>
-      <b>A living bioluminescent acoustic terrarium you perform.</b> Eight synth-matched glowing plants (lotus, crystal agave, spiral fern, bell-orchid, hydrangea, singing reed, grain dandelion, drum-shroom) connect via an underground <b>mycelium root network</b> that fires light pulses between tracks — paired with 4 global macros: <b>ENERGY</b>, <b>EVOLVE</b>, <b>CHORDS</b> (auto-progression conductor), and <b>BLOOM</b>.
+      <b>A vibrating plate you perform.</b> Every sounding note sets a standing wave on a round plate, and seeds thrown from the track lanterns on its rim roll to the still lines and, while the harmony holds, bloom there; the four scenes are seasons. It comes with 4 global macros: <b>ENERGY</b>, <b>EVOLVE</b>, <b>CHORDS</b> (auto-progression conductor), and <b>BLOOM</b>.
     </td>
   </tr>
   <tr>
@@ -124,8 +174,8 @@ Real captures from the running FM-1 firmware in SoundPlant's default cyan-to-pur
 <table>
   <tr>
     <td align="center" valign="top" width="25%">
-      <img src="docs/img/screen-garden.png" width="195" alt="SoundPlant Garden Perform Desk: bioluminescent plants connected by mycelium roots under a cyan-and-purple aurora"><br>
-      <sub><b>Garden Perform Desk</b><br>Bioluminescent mycelium &amp; macros</sub>
+      <img src="docs/img/screen-garden.png" width="195" alt="SoundPlant Garden Perform Desk: a round plate with seeds in the track colours on its still lines, a lantern for each track on the rim, and the four macro knobs"><br>
+      <sub><b>Garden Perform Desk</b><br>Vibrating plate &amp; macros</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <img src="docs/img/screen-garden-history.png" width="195" alt="Garden Time Machine rewound to H3/4"><br>
@@ -136,8 +186,8 @@ Real captures from the running FM-1 firmware in SoundPlant's default cyan-to-pur
       <sub><b>Flora: Acid 303</b><br>Diode resonance curve &amp; voice strip</sub>
     </td>
     <td align="center" valign="top" width="25%">
-      <img src="docs/img/screen-flora-wt.png" width="195" alt="Flora 5-slice isometric Wavetable mountain"><br>
-      <sub><b>Flora: Wavetable</b><br>5-slice 3D mountain &amp; warp cursor</sub>
+      <img src="docs/img/screen-flora-wt.png" width="195" alt="Flora Wavetable: the table's frames drawn as overlapping curves, the scanned one lit"><br>
+      <sub><b>Flora: Wavetable</b><br>Table frames &amp; scan cursor</sub>
     </td>
   </tr>
   <tr>
@@ -160,7 +210,7 @@ Real captures from the running FM-1 firmware in SoundPlant's default cyan-to-pur
   </tr>
   <tr>
     <td align="center" valign="top" width="25%">
-      <img src="docs/img/screen-flora-modal.png" width="195" alt="Flora Modal 6-partial inharmonic marimba spectrum"><br>
+      <img src="docs/img/screen-flora-modal.png" width="195" alt="Flora Modal: the marimba's partials as bars over its decay curve"><br>
       <sub><b>Flora: Modal</b><br>6-partial resonator &amp; damping</sub>
     </td>
     <td align="center" valign="top" width="25%">
@@ -174,6 +224,49 @@ Real captures from the running FM-1 firmware in SoundPlant's default cyan-to-pur
     <td align="center" valign="top" width="25%">
       <img src="docs/img/screen-beat-playing.png" width="195" alt="Step sequencer playing in the flora theme"><br>
       <sub><b>Step Sequencer</b><br>Steps, tricks &amp; parameter locks</sub>
+    </td>
+  </tr>
+</table>
+
+### The Garden, state by state
+
+The Garden page draws the music as a Chladni plate: a round plate seen from above, a ring of eight lanterns on its rim (one a track), and a moon that is the master level. A note that sounds sets a standing wave on the plate, its pitch class sets the lobes and its octave the rings, and the glowing curves are the still lines where the waves cancel. Seeds in the track colours roll to the still lines, and where the harmony holds they grow into flowers. The four scenes are the seasons. The Garden's `GLITCH` setting tears, folds and blurs the picture on purpose.
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/img/screen-garden-waking.png" width="195" alt="The Garden waking: a plate with most of its still lines quiet and a few seeds on them"><br>
+      <sub><b>Waking</b><br>The first bars of a song, most of the plate quiet</sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/img/screen-garden-house.png" width="195" alt="The Garden on a house song: golden blooms standing on the plate's still lines"><br>
+      <sub><b>Blooming</b><br>A house song, flowers on the still lines</sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/img/screen-garden-seed.png" width="195" alt="The Garden on the same song with sky seed 37: a different arrangement of lines and seeds"><br>
+      <sub><b>Sky seed</b><br>The same song with seed 37: another plate</sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/img/screen-garden-muted.png" width="195" alt="The Garden with four tracks muted: their lanterns on the rim are dark"><br>
+      <sub><b>Muted tracks</b><br>Their lanterns go dark and their waves stop</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/img/screen-garden-synth.png" width="195" alt="The Garden on a synthwave song: a symmetrical standing-wave pattern with yellow blooms"><br>
+      <sub><b>Synthwave</b><br>A chord laid over a chord</sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/img/screen-garden-fold.png" width="195" alt="The Garden with a fold glitch: the picture mirrored about a vertical axis in white and cyan"><br>
+      <sub><b>Glitch: fold</b><br>The picture folds on itself</sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/img/screen-garden-tear.png" width="195" alt="The Garden with a tear glitch: bands of the picture shifted sideways"><br>
+      <sub><b>Glitch: tear</b><br>Bands slip sideways</sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <img src="docs/img/screen-garden-blocky.png" width="195" alt="The Garden with a blocky-blur glitch: the whole picture in large pixels"><br>
+      <sub><b>Glitch: blocky</b><br>The picture drops to large pixels</sub>
     </td>
   </tr>
 </table>

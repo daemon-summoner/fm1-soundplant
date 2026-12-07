@@ -283,7 +283,9 @@ the knob you turned. Red is used only for recording and for locks.
 Nothing on the screen jumps. A knob's bar glides to its new value, a list's highlight glides to the row you picked
 and the rows slide with it, and a page fades up and rises into place when you change pages. Meters, playheads and
 curves move in steps finer than a pixel: an edge halfway between two pixels lights both, so a move fades from one
-spot to the next instead of hopping. A step the playhead leaves keeps a short afterglow, and a step it plays hops up
+spot to the next instead of hopping. Level meters rise at once and fall at a steady rate, and a peak mark stays for a
+second before it drops. The cursor on Arrange, Steps, the tabs and the lists is a rounded outline that glides from one
+place to the next. A step the playhead leaves keeps a short afterglow, and a step it plays hops up
 a couple of pixels and settles. Turn a knob and the thin lines on either side of it are plucked like strings: they
 ring for about half a second and stop. In the glow themes the lit things (knob heads, the playhead, the curves in the engine
 pictures) have a soft glow, the knob tiles and cards have a glass sheen, and the spectrum line under the header
@@ -548,7 +550,7 @@ The Engine page shows the track's source as a colored pill, with a picture that 
 | modal | model | bright | damp |
 | sample | sample | start | mode |
 
-<img src="img/screen-flora-303.png" width="180" alt="Flora on the analog source with the acid 303 type: the saw and its resonance peak; knobs wave, detune, voices"> <img src="img/screen-flora-wt.png" width="180" alt="Flora on the wavetable source: the table drawn as a mountain, the scan lit"> <img src="img/screen-flora-fm.png" width="180" alt="Flora on the fm source: modulator, bridge and carrier"> <img src="img/screen-flora-chord.png" width="180" alt="Flora on the chord source: four voices over a keyboard">
+<img src="img/screen-flora-303.png" width="180" alt="Flora on the analog source with the acid 303 type: the saw and its resonance peak; knobs wave, detune, voices"> <img src="img/screen-flora-wt.png" width="180" alt="Flora on the wavetable source: the table's frames drawn as overlapping curves, the scan lit"> <img src="img/screen-flora-fm.png" width="180" alt="Flora on the fm source: modulator, bridge and carrier"> <img src="img/screen-flora-chord.png" width="180" alt="Flora on the chord source: four voices over a keyboard">
 
 Turn **SELECT** from the Engine page to reach the rest of the sound. The pages, in order, are Engine, Slices (only with the sample source in custom mode), Osc 2, Mod, Mix, Play and Play 2. After them on **ENV** come the envelopes and the filter, and on **LFO** the track's LFO (see [The synth pages](#the-synth-pages)). A track plays up to six notes at once, and the whole device has 16 synth voices to share. A new note beyond that takes over the oldest. When the device is very busy, SoundPlant thins a big analog unison to three or two voices before it drops any notes.
 
@@ -560,9 +562,9 @@ The **acid 303** type is this same source set up for bass lines after the TB-303
 
 #### Wavetable
 
-<img src="img/screen-flora-wt.png" width="240" alt="Flora on the wavetable source: the table drawn as a mountain, the scan lit; knobs table, scan, warp" title="Wavetable">
+<img src="img/screen-flora-wt.png" width="240" alt="Flora on the wavetable source: the table's frames drawn as overlapping curves, the scan lit; knobs table, scan, warp" title="Wavetable">
 
-The wtable source plays wavetables. **table** chooses one of nine: shapes, nasal, grit, vocal, spiral, fold, octaves, glass and chirp. **scan** moves through the table's eight frames, and **warp** bends the shape of the wave. The picture draws the table as a mountain of slices, with the frame that scan reads bright.
+The wtable source plays wavetables. **table** chooses one of nine: shapes, nasal, grit, vocal, spiral, fold, octaves, glass and chirp. **scan** moves through the table's eight frames, and **warp** bends the shape of the wave. The picture draws the table's frames as overlapping curves, with the frame that scan reads bright.
 
 You can add your own tables on the samples page, and **table** then goes on past the nine, from U1 up to U16, each shown by name ("U1 resonant"). See [Samples](#samples) for how to add them. The tables are stored beside the firmware, and until the installer has written them, choosing the wavetable source shows NO WAVETABLES and its picture says "reinstall SoundPlant".
 
@@ -1211,18 +1213,32 @@ can't start, the header says why: NEEDS 2 SCENES (no other scene exists yet), PL
 
 ### The Garden Perform Desk & Generative Suite
 
-Turn **SELECT** twice from Arrange (under **HOME**) to open the Garden. Every track grows as a plant in a night scene, and roots under the ground light up as the tracks play. The page steers the generators of all your tracks at once, and it can plant a whole scene or build a four-scene song for you. A single track's generator lives on its own Gen pages, described under [Generators](#generators).
+Turn **SELECT** twice from Arrange (under **HOME**) to open the Garden. It draws your music as a vibrating plate seen from above, the way Chladni drew sound on a metal plate with sand. The page steers the generators of all your tracks at once, and it can plant a whole scene or build a four-scene song for you. A single track's generator lives on its own Gen pages, described under [Generators](#generators).
 
-<img src="img/screen-garden.png" width="210" alt="The Garden: a night scene with a plant for each track, roots under the ground, the chord name at the top left and the four knobs ENERGY, EVOLVE, CHORDS and BLOOM"> <img src="img/screen-garden-history.png" width="210" alt="The Garden rewound to the third of four saved generations: H3/4 at the top right">
+<img src="img/screen-garden.png" width="210" alt="The Garden: a round plate with seeds in the track colours resting on its still lines, a lantern for each track on the rim, the chord name at the top left and the four knobs ENERGY, EVOLVE, CHORDS and BLOOM"> <img src="img/screen-garden-history.png" width="210" alt="The Garden rewound to the third of four saved generations: H3/4 at the top right">
 
-A plant's species follows its sound: a lotus for Analog, a serrated agave for the 303 synth type, a spiral fern for Wavetable, a glass bell-orchid for FM, a four-bud hydrangea for Chord, a segmented reed for Modal, a dandelion cloud for Sample, Slice and Grain, and a spotted mushroom for a kit. A MIDI track grows the bell-orchid. The roots between the plants pulse when a track plays. With MOTION set to still in Setup, the pulses stop.
+The picture is a round plate in a garden at night, a ring of eight lanterns on its rim, one for each track, and a moon. Grass, and petals, fireflies, leaves or snow drift on the ground round it. Read it like this:
+
+- **Waves.** A note that sounds sets a standing wave on the plate, and the wave lets go as the note's tail dies away. The note's pitch class sets how many lobes the wave has round the plate and its octave how many rings, so a chord is its notes' waves laid over each other. The glowing curves are the plate's still lines, where the waves cancel out, each in the colour of the track whose wave moves the plate most there. Six waves sound at most; when the overload guard has cut the voices, the quietest waves go first, and the plate shows it.
+- **Seeds.** Eighty dots, ten for each track, in the track colours. When a track plays a note it throws one to three seeds in from its lantern (leaning toward the track's pan), harder notes more of them. Seeds roll along the wave to the still lines and are kicked off them where the plate shakes hardest, so a chord draws itself in dots.
+- **Blooms.** A seed that rests on a still line while the harmony holds grows into a flower: a short stem rises from the seed to a head of 9 to 34 dots on a golden-angle rosette, the larger dots outward in the season's petals (tinted by the track) round a bright centre, fuller and wider as it grows. A track may have four blooms at once, the plate twelve. A track's engine sets its rosette: how far the dots turn from one to the next and how wide they spread. Analog, the 303 type, Wavetable, FM, Chord, Modal, Sample, Slice and Grain, and kits each have their own (a MIDI track takes FM's), and the genes below vary them. A note that is new to the harmony shakes the plate a little, and a violent change (a run of new notes) shakes blooms back to seeds. A bloom on a muted track shrinks.
+- **The rim.** A lantern brightens with its track's level and goes dark when the track is muted; a soloed track's lantern is larger. The moon is the master level: a bright arc from the top, clockwise, with the moon at its end.
+- **Seasons.** The scenes are the seasons. S1 is spring, S2 summer, S3 autumn and S4 winter, and the later scenes go round again. Each has its own tint on the rim and the ground, its own grass and its own petals (blossom pinks in spring, golds in summer, reds in autumn, ice blues in winter), and its own growth rate, spring the fastest and winter the slowest. When the scene changes, every bloom withers into dust, and the chorus's wind blows it away.
+- **Effects.** The delay sends a ring spreading from the middle at each repeat, in the delay's time. The reverb is a haze that follows its tail. The chorus is a wind that sways the blooms, the grass and the drifting petals.
+- **Genes.** Every four bars one of four genes moves a little: how many dots a bloom has, the turn of its dots, its size and the plate's hue.
+
+With MOTION set to still in Setup, the picture stands still: no wave, no seed moves, and the lantern of a track that has steps rests at a dim glow.
+
+In large type the picture is shorter, so the plate is smaller; what is drawn on it is the same.
+
+<img src="img/screen-large-garden.png" width="210" alt="The Garden in large type: a smaller plate with blooms and seeds, the page's words and knobs larger">
 
 The knobs:
 
-- **KNOB 1** sets ENERGY. Turn it up and the generators play more hits, turn it down and they thin out. It starts in the middle.
-- **KNOB 2** sets EVOLVE, which is how much the generators change as they play: how fast a Turing register mutates and how far a Euclid rhythm drifts. At 0 it reads "freeze" and nothing changes by itself. It starts in the middle.
-- **KNOB 3** sets CHORDS. Past "manual" it plays a loop of four chords of its own (pop, minor, dorian, neosoul, lydian, acid, ambient or jazz), in the conductor's key and scale, one chord for every CHORD RATE (2 bars at first). The tracks that follow the conductor follow the chords, and the sky shows the chord that is playing. At "manual" you play the chords.
-- **KNOB 4** sets BLOOM. Turn it up to open the cutoff of every melodic track and push their FX I and FX II sends, and turn it back to 0 to let go.
+- **KNOB 1** sets ENERGY. Turn it up and the generators play more hits and the plate is driven harder, so the seeds roll and jump more. Turn it down and they thin out and settle. It starts in the middle.
+- **KNOB 2** sets EVOLVE, which is how much the generators change as they play: how fast a Turing register mutates and how far a Euclid rhythm drifts, and how fast the waves follow the notes. At 0 it reads "freeze" and nothing changes by itself. It starts in the middle.
+- **KNOB 3** sets CHORDS. Past "manual" it plays a loop of four chords of its own (pop, minor, dorian, neosoul, lydian, acid, ambient or jazz), in the conductor's key and scale, one chord for every CHORD RATE (2 bars at first). The tracks that follow the conductor follow the chords, the chord that is playing is named at the top left of the picture, and its notes hold waves of their own on the plate, low and steady. At "manual" you play the chords.
+- **KNOB 4** sets BLOOM. Turn it up to open the cutoff of every melodic track and push their FX I and FX II sends, and the blooms grow faster. Turn it back to 0 to let go.
 
 Turn **PRESETS** to go back through your generations (below). With no generations saved yet, it steps through the CHORDS instead.
 
@@ -1241,7 +1257,7 @@ Under "history":
 - ANCHOR ALL remembers where every generator is now, and SNAP BACK ALL goes back to that (and BLOOM back to 0).
 - CHORD RATE sets how long each chord of CHORDS lasts: 1, 2, 4 or 8 bars.
 
-Under "visuals", GLITCH sets how often the picture tears: off, soft, lively or wild, and SKY SEED (0 to 99) picks the sky. Both only change the picture, and neither is saved with the project. The last group, "other", has RANDOMIZE SOUNDS and ALL NOTES OFF.
+Under "visuals", GLITCH sets how often the picture glitches: off, soft, lively or wild. A glitch is a tear, a fold, a shift of hue or a blocky blur, and never more than three begin in a second. SKY SEED (0 to 99; the row keeps its old name) picks the plate's own turn: each wave's phase, where seeds come to rest, the shade of the season's tint and when the glitches fall. Both only change the picture, and neither is saved with the project. The last group, "other", has RANDOMIZE SOUNDS and ALL NOTES OFF.
 
 ## The aux tracks
 
@@ -1434,7 +1450,7 @@ On Setup, use the knobs to set the lights, the MIDI clock, whether SoundPlant se
 
 Use CPU to set the FM-1's processor speed. It comes set to 360 MHz, and 396 MHz gives about 10 % more room for voices and effects. The new speed starts the next time you turn the FM-1 on, and "(restart)" shows until then. 396 MHz is the top speed the chip's maker gives, but they don't use it for mass production, so it's off to start with. It uses a little more battery and makes the FM-1 a little warmer. If the FM-1 can't start at 396 MHz, it starts at 360 instead.
 
-When a song asks for more than the processor can render, the FM-1 trims voices on its own instead of crackling. It has 16 voices. Once the load has stayed above 85 % it limits new notes to 8 voices and lets go of any held note above that; if it stays above 92 % for another second it drops to 6, and a second after that to 4, the least it will go to. When the load has been under 70 % for a second it gives two voices back, and another two each second after that, until all 16 are free. The last page under **GLO** shows the audio load, the voices in use (and the limit, while one holds), the peak since you last heard it, how many times the guard has stepped in and how many blocks were missed.
+When a song asks for more than the processor can render, the FM-1 trims voices on its own instead of crackling. It has 16 voices. Once the load has stayed above 85 % it limits new notes to 8 voices and lets go of the newest held notes above that; the limit counts what a voice costs, not just how many sound, so a light sound such as a sub bass takes less of it than a rich one and more of them fit under it. If the load stays above 92 % for another second the limit drops to 6, and a second after that to 4, the least it will go to. When the load has been under 70 % for a second it gives two voices back, and another two each second after that, until all 16 are free. The last page under **GLO** shows the audio load, the voices in use (and the limit, while one holds), the peak since you last heard it, how many times the guard has stepped in and how many blocks were missed.
 
 All of Setup's settings, including the theme, belong to the FM-1, not to the project. Every project you load or start keeps them as you left them. On every page, the header shows the scene that's playing ("S3") before the tempo. The projects are in **GLO**'s **SEL** list. To set the count-in, hold **REC** while stopped and turn **KNOB 2** (COUNT).
 

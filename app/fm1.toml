@@ -66,7 +66,7 @@ credits = "Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hü
 
 # firmware.json, for firmware hubs (fm1-base docs/FIRMWARE-JSON.md)
 author = "daemon-summoner"
-description = "SoundPlant turns the M-VAVE FM-1 into an 8-track pocket groovebox. One unified Flora synth engine plays every track from a shared 16-voice pool (53 presets, 11 drum kits), with Chord Studio split keyboard and progression generator, a per-track generative suite (Seed, Turing, Euclid, Contour), 24-key MIDI Glitch Lab, Boutique master bus, Night Garden visualizer, and a 256-step sequencer with parameter locks, weaves, scenes, and songs. Streams 10-channel USB audio and Bluetooth audio/MIDI, and loads custom samples and wavetables."
+description = "SoundPlant turns the M-VAVE FM-1 into an 8-track pocket groovebox. One unified Flora synth engine plays every track from a shared 16-voice pool (53 presets, 11 drum kits), with Chord Studio split keyboard and progression generator, a per-track generative suite (Seed, Turing, Euclid, Contour), 24-key MIDI Glitch Lab, Boutique master bus, Chladni Garden visualizer, and a 256-step sequencer with parameter locks, weaves, scenes, and songs. Streams 10-channel USB audio and Bluetooth audio/MIDI, and loads custom samples and wavetables."
 tags = ["groovebox", "drum-machine", "sequencer", "synth", "chords", "sampler", "midi"]
 install = "https://daemon-summoner.github.io/fm1-soundplant/install/"
 site = "https://daemon-summoner.github.io/fm1-soundplant/"
