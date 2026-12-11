@@ -5,7 +5,7 @@
   "author": "daemon-summoner",
   "license": "GPL-3.0-only",
   "tagline": "a pocket groovebox",
-  "description": "SoundPlant turns the M-VAVE FM-1 into an 8-track pocket groovebox. One unified Flora synth engine plays every track from a shared 16-voice pool (53 presets, 11 drum kits), with Chord Studio split keyboard and progression generator, a per-track generative suite (Seed, Turing, Euclid, Contour), 24-key MIDI Glitch Lab, Boutique master bus, Chladni Garden visualizer, and a 256-step sequencer with parameter locks, weaves, scenes, and songs. Streams 10-channel USB audio and Bluetooth audio/MIDI, and loads custom samples and wavetables.",
+  "description": "SoundPlant turns the M-VAVE FM-1 into an 8-track pocket groovebox. One unified Flora synth engine plays every track from a shared 16-voice pool (53 presets, 11 drum kits), with Chord Studio split keyboard and progression generator, a per-track generative suite (Seed, Turing, Euclid, Contour), 24-key MIDI Glitch Lab, Boutique master bus, an 8-Bard Band RPG Garden visualizer across 6 worlds, and a 256-step sequencer with locks, weaves, scenes, and songs. Streams 10-channel USB audio and Bluetooth audio/MIDI, and loads custom samples and wavetables.",
   "tags": ["groovebox", "drum-machine", "sequencer", "synth", "chords", "sampler", "midi"],
   "install": "https://daemon-summoner.github.io/fm1-soundplant/install/",
   "site": "https://daemon-summoner.github.io/fm1-soundplant/",

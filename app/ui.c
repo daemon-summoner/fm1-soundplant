@@ -4083,7 +4083,7 @@ static const lset_t LSET[] = {
     {&ui.sl_start, A_SL_START, LS_CLAMP, 3},
     {&pats.gen.style, A_GDN_STYLE, LS_ROT | LS_DIRTY, NGEN_STYLE},
     {&pats.gen.prog_rate, A_GDN_PRATE, LS_CLAMP | LS_DIRTY, 3},
-    {&garden_glitch, A_GDN_GLITCH, LS_CLAMP, GG_N - 1},
+    {&garden_world, A_GDN_WORLD, LS_CLAMP, GW_N - 1},
     {&pats.chord.brain_lock, A_CH_BRAIN, LS_BOOL | LS_DIRTY, 0},
     {&pats.chord.r_arp_spd, A_CH_ASPD, LS_CLAMP | LS_DIRTY, 3},
     {&pats.chord.r_arp_pat, A_CH_APAT, LS_ROT | LS_DIRTY, 6},
@@ -5791,6 +5791,14 @@ static void action_run(int a)
         mark_dirty();
         say("SNAP BACK", "garden reset");
         break;
+    case A_GDN_ROLL:
+        garden_roll_req = 1;
+        say("CHEST", "rolling");
+        break;
+    case A_GDN_RESET:
+        garden_reset_req = 1;
+        say("QUEST", "reset");
+        break;
     case A_ROT_FWD: act_rotate(1); say("ROTATED", "forward"); break;
     case A_CLEAR:
         action_run(ui.pick_clear % 3u == 0 ? A_CLEAR_NOTES : ui.pick_clear % 3u == 1 ? A_CLEAR_LOCKS : A_CLEAR_BOTH);
@@ -6043,13 +6051,22 @@ static void save_key(int k)
     }
     act_save_slot(w);
 }
-static void input(void)
+static int input(void)
 {
-    uint32_t btn = plat_buttons(), keys = tk_keys, ch, i;   /* (the keys as the tick saw them: app_tick) */
+    uint32_t btn = plat_buttons(), keys = tk_keys, ch, kch, i;   /* (the keys as the tick saw them: app_tick) */
     int32_t e, ev[NE];
+    int enc_any = 0;
     ch = btn ^ ui.btn;
+    kch = keys ^ ui.keys;
+    for (i = 0; i < NE; i++)
+        if ((ev[i] = plat_enc((int)i)) != 0)
+            enc_any = 1;
+    /* Fast idle exit: between 60 Hz frames, main_fm1 spins on ui_input_only() tens of thousands of times/sec;
+     * returning immediately when nothing is pressed or turning avoids thrashing XIP flash cache shared with audio. */
+    if (!ch && !kch && !enc_any && !btn && !keys && !seq.morph)
+        return 0;
     ui.btn = btn;
-    if (ch || keys != ui.keys)
+    if (ch || kch)
         sp_in_t = plat_ms();
     for (i = 0; i < NB; i++) {
         uint32_t m = 1u << i;
@@ -6158,7 +6175,7 @@ static void input(void)
             }
         }
     for (i = 0; i < NE; i++)
-        if ((ev[i] = plat_enc((int)i)) != 0) {
+        if (ev[i] != 0) {
             sp_in_t = plat_ms();
             ui.card = 0;
             ui.btn_used |= btn;
@@ -6166,7 +6183,7 @@ static void input(void)
     if (btn || keys || ch)
         ui.act_t = plat_ms();
     if (ui.ask)
-        return;
+        return 1;
     if ((e = ev[EN_SELECT]) != 0 && ui.lockpg && !lst.open) {   /* the lock editor: the module's other pages (the
                                                   * track's own); a list open over it keeps SELECT for its rows */
         int g = page_group(ui.lockpg - 1), f = PAGE_BTN[g].first, n = group_n(g), pg = ui.lockpg - 1 - f;
@@ -6215,6 +6232,7 @@ static void input(void)
                 continue;
             knob((int)i, e);
         }
+    return 1;
 }
 
 /* ------------------------------------------------------------- lights --- */
@@ -6619,8 +6637,8 @@ static void sp_main(void)
             sp_cat("none");
     } else if (ui.page == P_GARDEN) {
         int n = 0;
-        sp_cat("glitches ");
-        sp_cat(GLITCH_NAME[garden_glitch % GG_N]);
+        sp_cat("world ");
+        sp_cat(WORLD_NAME[garden_world % GW_N]);
         sp_cat(", muted: ");
         for (int t = 0; t < NTRK; t++)
             if (seq.mute >> t & 1u) {
@@ -7114,8 +7132,9 @@ UI_FN void autosave(void)
 }
 void ui_frame(void)
 {
+    int got_in;
     an_frame();
-    input();
+    got_in = input();
     sl_tick();
     tk_predict();
     bt_poll();
@@ -7177,6 +7196,24 @@ void ui_frame(void)
     autosave();
     gen_hist_auto_tick();
     mod_take();                                  /* (MOD VIEW: the engine's values for this frame's pictures) */
+#ifndef PLAT_HOST
+    {
+        uint32_t cpu = plat_cpu_pct();
+        int skip_draw = !got_in && ((cpu >= 82u && (ui.frame & 3u) != 0u) || (cpu >= 70u && (ui.frame & 1u) != 0u));
+        if (!skip_draw) {
+            draw_header();
+            draw_rule();
+            draw_page();
+            draw_rec_strip();
+            if (!(lst.open && !ui.card) && !(ui.card && LARGE)) {   /* (large type: a card over them too) */
+                draw_tag();
+                draw_knobs();
+            }
+            draw_footer();
+        }
+    }
+#else
+    (void)got_in;
     draw_header();
     draw_rule();
     draw_page();
@@ -7186,6 +7223,7 @@ void ui_frame(void)
         draw_knobs();
     }
     draw_footer();
+#endif
     leds();
     speak();
     ann_tick(plat_ms());
@@ -7194,9 +7232,10 @@ void ui_frame(void)
 
 void ui_input_only(void)
 {
-    input();
-    sl_tick();
-    tk_predict();                                /* (what each key plays next: the tick's) */
+    if (input()) {
+        sl_tick();
+        tk_predict();                            /* (what each key plays next: the tick's) */
+    }
 }
 void ui_redraw(void)                             /* every band drawn again at the next frame (their signatures forgotten) */
 {

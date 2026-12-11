@@ -1,12 +1,20 @@
-# The README's gallery of the Garden page (tools/gen_screens.sh). It runs on a freshly started FM-1, not after
-# manual_screens.xy, whose leftover state changes the plate. Each built-in song loads from LOAD PROJECT (under GLO), plays
-# from the Song page and the Garden opens to show it. Shots named garden_NAME.png keep only the Garden page's picture;
-# garden.png (the manual's and the README's), garden-history.png and large_garden*.png (large type) keep the whole screen.
-# The glitch (default soft) and seed rows are session-only and are put back after their shots. The glitch shots come
-# first: a glitch starts on a beat the song picks, so each shot waits for a beat the song is known to start one on. The
-# muted track and the planting make the song unsaved (the next load would ask), so those shots are last.
+# The README and manual's gallery of the Garden page (tools/gen_screens.sh). Runs on a freshly started FM-1.
+# Each built-in song loads from LOAD PROJECT (under GLO), plays from the Song page, and the Garden opens to show
+# the SoundPlant 8-Bard Band RPG across all 6 architectural worlds, the mechanical slot-machine chest roll,
+# Campfire Rest, Large Type, and the 8-slot History Time Machine.
+# Shots named garden_NAME.png keep only the 240x120 Garden canvas; garden.png, garden-history.png and large_garden*.png
+# keep the whole 240x240 screen.
 wait 300
-# glitches first, wild, while the simulator is fresh: a blocky blur then a tear on the house song, a fold on the synthwave song
+
+# 0. Campfire Rest (fresh start: all 8 bards gathered around the glowing campfire in Deepwood)
+tap HOME
+expect page Arrange
+turn SELECT 2
+expect page Garden
+wait 900
+shot garden_camp.png
+
+# 1. Demo 1 (house) across Deepwood, Coral Coast (also hero garden.png), and Magma Forge
 tap GLO
 tap SEL
 row LOAD PROJECT
@@ -24,16 +32,32 @@ tap PLAY
 expect playing 1
 turn SELECT 1
 expect page Garden
+# Deepwood (world 1 = deepwood)
 tap SEL
-row GLITCH
+row WORLD
+turn ALGO 1
+tap SEL
+wait 3200
+shot garden_forest.png
+# Coral Coast (world 2 = coast) — vibrant unobstructed sunset + ocean + boat + full-screen hero
+tap SEL
+row WORLD
+turn ALGO 1
+tap SEL
+wait 8200
+shot garden_coast.png
+shot garden.png
+# Magma Forge (world 5 = forge)
+tap SEL
+row WORLD
 turn ALGO 3
 tap SEL
-wait 64500
-shot garden_blocky.png
-wait 4000
-shot garden_tear.png
+wait 4200
+shot garden_forge.png
 tap PLAY
 settle
+
+# 2. Demo 2 (synthwave) across Lantern City, active Slot-Machine Chest Roll, and Astral Spire
 tap GLO
 tap SEL
 row LOAD PROJECT
@@ -51,59 +75,36 @@ tap PLAY
 expect playing 1
 turn SELECT 1
 expect page Garden
-wait 93000
-shot garden_fold.png
-tap PLAY
-settle
+# Lantern City (world 3 = city)
 tap SEL
-row GLITCH
+row WORLD
 turn ALGO -2
 tap SEL
-# a song starts from the Song page, then the Garden opens while it plays
-tap GLO
+wait 6500
+shot garden_city.png
+# Trigger live mechanical slot-machine chest roll right in Lantern City
 tap SEL
-row LOAD PROJECT
-wait 40
-turn ALGO -1
-rowdemo 1
+row RESET QUEST
 tap SEL
-wait 800
-expect demo 1
-expect ask 0
-tap HOME
-tap HOME
-expect page Song
-tap PLAY
-expect playing 1
-turn SELECT 1
-expect page Garden
-wait 72000
-shot garden_house.png
-shot garden.png
-tap PLAY
-settle
-tap GLO
+wait 100
 tap SEL
-row LOAD PROJECT
-wait 40
-turn ALGO 1
-rowdemo 2
+row ROLL CHEST
 tap SEL
-wait 800
-expect demo 2
-expect ask 0
-tap HOME
-tap HOME
-expect page Song
-tap PLAY
-expect playing 1
-turn SELECT 1
-expect page Garden
-wait 102000
-shot garden_synth.png
+wait 1100
+expect groll 1
+shot garden_roll.png
+wait 4200
+# Astral Spire (world 6 = astral) with newly equipped relics active!
+tap SEL
+row WORLD
+turn ALGO 3
+tap SEL
+wait 4500
+shot garden_astral.png
 tap PLAY
 settle
-# the first bars of Afterglow, most of the plate quiet, then the whole song in
+
+# 4. Demo 3 (afterglow) on River Valley (world 4 = valley)
 tap GLO
 tap SEL
 row LOAD PROJECT
@@ -121,42 +122,22 @@ tap PLAY
 expect playing 1
 turn SELECT 1
 expect page Garden
-wait 18000
-shot garden_waking.png
-wait 102000
-shot garden_after.png
+tap SEL
+row WORLD
+turn ALGO -2
+tap SEL
+wait 12000
+shot garden_valley.png
 tap PLAY
 settle
-# the same song with the seed at 37: another plate
-tap GLO
+
+# Return WORLD to auto
 tap SEL
-row LOAD PROJECT
-wait 40
-rowdemo 3
+row WORLD
+turn ALGO -4
 tap SEL
-wait 800
-expect demo 3
-expect ask 0
-tap HOME
-tap HOME
-expect page Song
-tap PLAY
-expect playing 1
-turn SELECT 1
-expect page Garden
-tap SEL
-row SKY SEED
-turn ALGO 37
-tap SEL
-wait 120000
-shot garden_seed.png
-tap PLAY
-settle
-tap SEL
-row SKY SEED
-turn ALGO -37
-tap SEL
-# large type: the whole screen, the plate's picture shorter and the page round it larger (shots without the garden_ prefix keep it all)
+
+# 5. Large Type: full 240x240 screen on Demo 1
 large 1
 tap GLO
 tap SEL
@@ -175,14 +156,15 @@ tap PLAY
 expect playing 1
 turn SELECT 1
 expect page Garden
-wait 72000
+wait 8000
 shot large_garden.png
-wait 30000
+wait 8000
 shot large_garden_late.png
 tap PLAY
 settle
 large 0
-# four of the eight tracks muted: their lanterns go dark, the others stand
+
+# 6. History Time Machine: PLANT ALL twice, PRESET back one (H3/4 in header) while playing
 tap GLO
 tap SEL
 row LOAD PROJECT
@@ -195,20 +177,8 @@ expect ask 0
 tap HOME
 tap HOME
 expect page Song
-tap PLAY
-expect playing 1
 turn SELECT 1
 expect page Garden
-wait 93000
-midi B0 09 7F
-midi B2 09 7F
-midi B4 09 7F
-midi B6 09 7F
-wait 2500
-shot garden_muted.png
-tap PLAY
-settle
-# the History: PLANT ALL twice (four generations), PRESET back one (H3/4 in the header), the song playing from there
 tap SEL
 row STYLE
 turn ALGO 1

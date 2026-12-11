@@ -245,8 +245,8 @@ static const char PAGE_NAMES[] =
     "Master EQ\0Master FX\0Master filter\0Master out\0LFO\0Setup\0"
     "Debug\0Garden\0Lanes\0Gen\0Gen timbre\0Chord Studio\0Chord Split";
 /* the Garden page's knobs: how often a glitch comes, and the song's seed moved (this session's: not in the project) */
-static const char *const GLITCH_NAME[GG_N] = {"off", "soft", "lively", "wild"};
-static uint8_t garden_glitch = GG_SOFT, garden_seed;
+static const char *const WORLD_NAME[GW_N] = {"auto", "deepwood", "coast", "city", "valley", "forge", "astral"};
+static uint8_t garden_world = GW_AUTO, garden_seed, garden_roll_req, garden_reset_req;
 static gen_hist_t gen_hist;
 /* A drawing function with one caller, kept out of line: inlined into draw_page their frames add up past 2 KB, and every
  * sp-relative access in the page code takes the long encoding (2.4 KB of flash at -Oz). */
@@ -478,7 +478,7 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_RO
        A_MOD_KIND, A_MOD_TTRK, A_MOD_TPG, A_MOD_TKNOB, A_MOD_TLEARN, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_LOAD_PROJ, A_POLISH,
        A_GEN_BAKE, A_GEN_RESEED, A_GEN_ANCHOR, A_GEN_SNAP, A_GEN_OCT, A_GEN_MOTION,
        A_GDN_STYLE, A_GDN_PLANT, A_GDN_PLANT_STATIC, A_GDN_GROW_SONG, A_GDN_FREEZE, A_GDN_HIST,
-       A_GDN_RESEED, A_GDN_ANCHOR, A_GDN_SNAP, A_GDN_PRATE, A_GDN_GLITCH, A_GDN_VSEED,
+       A_GDN_RESEED, A_GDN_ANCHOR, A_GDN_SNAP, A_GDN_PRATE, A_GDN_WORLD, A_GDN_ROLL, A_GDN_RESET, A_GDN_VSEED,
        A_FLORA_TYPE,
        A_CH_BRAIN, A_CH_LATCH, A_CH_OCT, A_CH_ASPD, A_CH_APAT, A_CH_GRAV,
        A_CH_GEN_PROG, A_CH_RETIME, A_CH_MUTATE, A_CH_RHYTHM, A_CH_CTYPE, A_CH_BARS, A_CH_SPICE, A_CH_SEED,
@@ -506,7 +506,7 @@ static const char ACTION_NAMES[] =
     "SWEEP TO\0LOAD PROJECT\0POLISH\0"
     "FREEZE TO PATTERN\0RE-SEED\0ANCHOR SNAPSHOT\0SNAP BACK\0OCTAVE\0TIMBRE MOTION\0"
     "STYLE\0PLANT ALL\0PLANT STATIC\0GROW SONG\0FREEZE ALL\0HISTORY\0"
-    "RE-SEED ALL\0ANCHOR ALL\0SNAP BACK ALL\0CHORD RATE\0GLITCH\0SKY SEED\0"
+    "RE-SEED ALL\0ANCHOR ALL\0SNAP BACK ALL\0CHORD RATE\0WORLD\0ROLL CHEST\0RESET QUEST\0QUEST SEED\0"
     "SYNTH TYPE\0"
     "CONDUCTOR LOCK\0CHORD LATCH\0CHORD OCTAVE\0RIGHT ARP SPEED\0RIGHT ARP PAT\0CHORD GRAVITY\0"
     "GENERATE PROG\0RE-TIME PROG\0MUTATE PROG\0PROG TIMING\0PROG STYLE\0PROG BARS\0PROG SPICE\0PROG SEED\0"
@@ -590,7 +590,7 @@ static int pick_sets(int a)
     case A_USB_HOST: case A_KIT_FILTER: case A_CC_IN: case A_MOTION: case A_GLIDE: case A_MOD_VIEW: case A_CPU:
     case A_MOD_TRK: case A_MOD_PG: case A_MOD_KNOB: case A_MOD_KIND: case A_MOD_TTRK: case A_MOD_TPG: case A_MOD_TKNOB:
     case A_K1LEVEL: case A_KSWTO: case A_LOOP_LEAD: case A_RISE: case A_TAIL: case A_TEMPO:
-    case A_GEN_OCT: case A_GEN_MOTION: case A_GDN_STYLE: case A_GDN_HIST: case A_GDN_PRATE: case A_GDN_GLITCH: case A_GDN_VSEED:
+    case A_GEN_OCT: case A_GEN_MOTION: case A_GDN_STYLE: case A_GDN_HIST: case A_GDN_PRATE: case A_GDN_WORLD: case A_GDN_VSEED:
     case A_CH_BRAIN: case A_CH_LATCH: case A_CH_OCT: case A_CH_ASPD: case A_CH_APAT: case A_CH_GRAV:
     case A_CH_RHYTHM: case A_CH_CTYPE: case A_CH_BARS: case A_CH_SPICE: case A_CH_SEED:
     case A_GL_GATE: case A_GL_STAIR:
@@ -4503,8 +4503,10 @@ static void list_home(int keep)
         list_a(A_GDN_ANCHOR);
         list_a(A_GDN_SNAP);
         list_p(A_GDN_PRATE, GEN_PRATE_N[pats.gen.prog_rate & 3]);
-        list_head("visuals");
-        list_p(A_GDN_GLITCH, GLITCH_NAME[garden_glitch % GG_N]);
+        list_head("quest");
+        list_p(A_GDN_WORLD, WORLD_NAME[garden_world % GW_N]);
+        list_a(A_GDN_ROLL);
+        list_a(A_GDN_RESET);
         num_s(garden_seed, vs_t);
         list_p(A_GDN_VSEED, vs_t);
     }

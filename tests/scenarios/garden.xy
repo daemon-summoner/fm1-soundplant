@@ -1,4 +1,5 @@
-# The Garden page (app/garden.c): the Chladni plate, a lantern a track. Reached by SELECT under HOME; every screen below goes through the layout audit.
+# The Garden page (app/garden.c): SoundPlant 8-Bard Band RPG across 6 worlds.
+# Reached by SELECT under HOME; every screen below goes through the layout audit.
 wait 300
 spin ALGO 2
 expect trk 3
@@ -8,81 +9,27 @@ turn SELECT 1
 expect page Song
 turn SELECT 1
 expect page Garden
-shot idle.png
-# nothing sounding: no lantern lit, no wave on the plate, no seed, none wilted
-wait 800
-expect gact3 0
-expect gact5 0
-expect gmodes 0
-expect gseeds 0
-expect gwilt3 0
-expect gglitch 0
-turn SELECT 1
-expect page Arrange
-turn SELECT 2
-expect page Garden
+wait 400
+shot idle_camp.png
+expect gwave 1
+expect genemies >0
 
-# a hit on T3 lights T3's lantern, sets its note's standing wave and throws seeds from the rim; no other lantern lights
-tapkey w4
-wait 60
-expect gact3 >100
-expect gact5 0
-expect gmodes >0
-expect gseeds >0
-shot hit.png
-# the wave lets go with the note's tail, the seeds stay where they came to rest
-wait 2500
-expect gmodes 0
-expect gact3 <40
-expect gseeds >0
-
-# a muted track's lantern goes dark and a hit on it plants nothing, the others stand; unmuted, it lights again
+# Mute T3 -> bard 3 retreats offstage; unmute -> strides back into battle
 midi B2 09 7F
-wait 1200
+wait 1400
 expect mute 4
-expect gwilt3 >200
-expect gwilt5 0
-tapkey w4
-wait 300
-expect gmodes 0
+expect gvis3 0
+expect gvis1 255
 shot muted.png
 midi B2 09 00
-wait 1500
+wait 1400
 expect mute 0
-expect gwilt3 <40
-tapkey w4
-wait 100
-expect gmodes >0
+expect gvis3 255
 
-# every track muted: every lantern goes dark
-midi B0 09 7F
-midi B1 09 7F
-midi B2 09 7F
-midi B3 09 7F
-midi B4 09 7F
-midi B5 09 7F
-midi B6 09 7F
-midi B7 09 7F
-wait 1500
-expect mute 255
-expect gwilt1 >200
-expect gwilt8 >200
-shot allmuted.png
-midi B0 09 00
-midi B1 09 00
-midi B2 09 00
-midi B3 09 00
-midi B4 09 00
-midi B5 09 00
-midi B6 09 00
-midi B7 09 00
-wait 100
-expect mute 0
-
-# a song playing (200 BPM, T3 on every other sixteenth), the glitch knob wild: the glitch schedule is the seed's, the same every run
+# Write a groove on T3 and play: bards battle across worlds, screen animates smoothly
 turn SELECT 1
 expect page Arrange
-bpm 200
+bpm 160
 step 3 1 1 48 110
 step 3 1 3 52 110
 step 3 1 5 55 110
@@ -91,57 +38,52 @@ step 3 1 9 48 110
 step 3 1 11 60 110
 step 3 1 13 55 110
 step 3 1 15 64 110
-wait 400
+wait 300
 turn SELECT 2
 expect page Garden
-tap SEL
-row GLITCH
-turn ALGO 2
-tap SEL
 tap PLAY
 expect playing 1
-wait 1800
-expect gglitch >0
-shot glitch.png
-wait 700
-expect gglitch 0
-# the screen moves while it plays (the seeds rolling, the lanterns, the waves)
-changes 800 10 100000
+wait 1200
+expect gact3 >0
+changes 600 5 100000
+shot battle.png
 
-# glitch off, the same song from its start: none where the first run had them (1.8 s, 3.8 s, 4.6 s, 5.3 s in); the
-# control, wild again, has the first of them back
-tap PLAY
-expect playing 0
-wait 2500
+# SEL -> WORLD locks to Lantern City (world 2), ROLL CHEST runs slot-machine chest roll & equips relics
 tap SEL
-row GLITCH
+row WORLD
+turn ALGO 3
+tap SEL
+wait 200
+expect gworld 2
+shot city.png
+
+tap SEL
+row ROLL CHEST
+tap SEL
+wait 1400
+expect groll 1
+shot chest_roll.png
+wait 4000
+expect groll 0
+expect grelics >0
+
+# SEL -> RESET QUEST restores wave 1 and clears relics
+tap SEL
+row RESET QUEST
+tap SEL
+wait 200
+expect gwave 1
+expect grelics 0
+
+# Return WORLD to auto
+tap SEL
+row WORLD
 turn ALGO -3
 tap SEL
 tap PLAY
-wait 1800
-expect gglitch 0
-wait 2000
-expect gglitch 0
-wait 800
-expect gglitch 0
-wait 700
-expect gglitch 0
-tap PLAY
-wait 2500
-tap SEL
-row GLITCH
-turn ALGO 3
-tap SEL
-tap PLAY
-wait 1800
-expect gglitch >0
-tap PLAY
 settle
 
-# nothing sounding and nothing moving: the page draws nothing at all
-changes 800 0 0
-
-# MOTION still: nothing moves on the screen (no draw at all) and a hit does not set a wave (T3 has steps, so its lantern rests dim at 40); a note, a playing song
+# MOTION still: nothing moves on screen and state stays frozen (gsame == 1, 0 pixel changes)
 tap GLO
 turn SELECT 8
 expect page Setup
@@ -158,21 +100,16 @@ wait 300
 expect gsame >-1
 tapkey w4
 wait 300
-expect gact3 40
-expect gmodes 0
 expect gsame 1
 tap PLAY
-wait 2000
+wait 1500
 shot still.png
-expect gact3 40
-expect gglitch 0
 expect gsame 1
-changes 1000 0 0
+changes 800 0 0
 tap PLAY
 settle
 
-# MOTION back on: the same hit moves the state (so the still run's gsame above is not vacuous); GLO opens on Setup, the
-# page last visited: tapped again it goes to Mix
+# MOTION back on: playing moves the state again (so the still check above is not vacuous)
 tap GLO
 tap GLO
 turn SELECT 8
@@ -186,49 +123,19 @@ tap HOME
 expect page Arrange
 turn SELECT 2
 expect page Garden
-wait 1500
+wait 400
 expect gsame >-1
-tapkey w4
-wait 100
-expect gsame 0
-expect gact3 >100
-shot hit_moving.png
-
-# an edit to the pattern moves the genes' seed (its steps are hashed, not which pages hold them), then it holds
-wait 600
-expect gseedsame >-1
-step 3 1 2 50 100
-wait 600
-expect gseedsame 0
-wait 600
-expect gseedsame 1
-
-# so does a pattern's own length, no step touched (the settings are hashed with the steps)
-pat 3 1 24
-wait 600
-expect gseedsame 0
-wait 600
-expect gseedsame 1
-
-# a steady arpeggio on T3: its seeds come to rest on the plate's nodal lines and, the harmony holding, bloom there; a scene
-# change withers the beds to dust and the wind takes them, then the next season grows them again
 tap PLAY
-expect playing 1
-wait 22000
-expect gmodes >0
-expect gseeds >0
-expect gbloom >0
-shot bloom.png
-scene 2
-wait 200
-expect gwt >200
-expect gdying >0
-wait 1000
-shot withered.png
-wait 2500
-expect gwt 0
-expect gdying 0
-wait 40000
-expect gbloom >0
+wait 600
+expect gsame 0
 tap PLAY
 settle
+
+# Pattern edits move the quest seed deterministically, then it holds steady
+wait 800
+expect gseedsame >-1
+step 3 1 2 50 100
+wait 800
+expect gseedsame 0
+wait 800
+expect gseedsame 1

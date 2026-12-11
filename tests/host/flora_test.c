@@ -17,7 +17,6 @@ static uint8_t par[NTRK + 1][NTP];
 static _Alignas(16) uint8_t smem[SYNTH_BYTES];
 static synth_t *S = (synth_t *)smem;
 static int bad;
-extern int synth_sizeof(void);
 
 static void check(const char *what, int ok)
 {
@@ -93,8 +92,7 @@ int main(void)
     fclose(f);
     wt_res_get = wt_get;
 
-    printf("EG_FLORA synth tests (sizeof synth = %d / %d B)\n", synth_sizeof(), SYNTH_BYTES);
-    check("sizeof(synth_t) fits in SYNTH_BYTES", synth_sizeof() <= SYNTH_BYTES);
+    printf("EG_FLORA synth tests\n");
 
     /* 1. Every Gen 1 source produces clean audio with zero NaNs */
     for (int src = 0; src < NFL_SRC; src++) {

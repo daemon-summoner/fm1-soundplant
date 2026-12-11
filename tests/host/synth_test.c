@@ -3161,10 +3161,6 @@ int main(void)
     char num[16], unit[8];
     static float fp1[N], fp2[N];
 
-    {
-        int synth_sizeof(void);
-        printf("synth_t: %d of %d bytes\n", synth_sizeof(), SYNTH_BYTES);
-    }
     mod_env_test();
     /* the parameter tables */
     check("every parameter has info and text", 1);

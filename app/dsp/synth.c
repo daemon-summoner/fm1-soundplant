@@ -199,6 +199,34 @@ static smp_cache_t smp_vg[NVOICE];   /* the grain cloud's second grain: its own 
 static smp_cache_t smp_xc[SMP_NXF];
 static uint8_t smp_xo[SMP_NXF] = {NVOICE, NVOICE, NVOICE, NVOICE};
 
+/* Cross-region call wrapper for hot Flora kernels placed in .c1_text.dsp (zero-wait-state SRAM) */
+#ifdef PLAT_HOST
+#define SY_FAR(fn) fn
+#else
+static inline void *sy_far(void *p) { void *volatile q = p; return q; }
+#define SY_FAR(fn) ((__typeof__(&fn))sy_far((void *)&fn))
+#endif
+
+/* Per-voice control-rate transcendental cache (avoids recomputing exp2/exp/sin/cos/sqrt every 64 samples) */
+typedef struct {
+    float res_in, freq_in, g2_f, g2_semi;
+    float prep_f, prep_a, prep_b;
+    uint32_t prep_cd;
+    uint16_t prep_cm;
+    uint8_t hpf_in, prep_src, prep_k1, prep_ck;
+    int16_t prep_n;
+} vcache_t;
+static vcache_t v_cache[NVOICE];
+static inline void vcache_reset(vcache_t *vc)
+{
+    vc->res_in = -1.0f;
+    vc->freq_in = -1e9f;
+    vc->g2_f = -1.0f;
+    vc->g2_semi = -1e9f;
+    vc->hpf_in = 0xFFu;
+    vc->prep_src = 0xFFu;
+}
+
 /* waveguide delay pool for FL_MODAL string/pipe (6 * 768 * 2 = 9,216 B in .pool) */
 #ifdef PLAT_HOST
 static int16_t fl_mod_buf[FL_MOD_SLOTS][FL_MOD_LEN];
@@ -262,7 +290,6 @@ uint32_t synth_load_steals;
 _Static_assert(sizeof(struct synth) <= SYNTH_BYTES, "synth_t outgrew SYNTH_BYTES");
 #ifdef PLAT_HOST
 uint16_t synth_host_solo = 0xFFFFu;
-int synth_sizeof(void) { return (int)sizeof(struct synth); }
 #endif
 
 volatile uint16_t synth_peak[NTRK];
@@ -539,41 +566,102 @@ static inline sawp_t saw_pulse_k(float pw, float mix)
     sawp_t k = {1.0f - pw, 2.0f * mix, 2.0f * mix * (1.0f - pw) - 1.0f, mix};
     return k;
 }
+/* the residuals are zero but for a step either side of the wrap: one compare keeps their arithmetic off the other samples */
+static inline int near_wrap(float t, float dt) { return t < dt || t > 1.0f - dt; }
 SY_INLINE float saw_pulse(float p, float dt, float idt, sawp_t k)
 {
-    float q = p + k.a;
+    float q = p + k.a, v;
     q = q >= 1.0f ? q - 1.0f : q;
-    return 2.0f * p - k.m2 * q + k.c - blep(p, dt, idt) + k.mix * blep(q, dt, idt);
+    v = 2.0f * p - k.m2 * q + k.c;
+    if (near_wrap(p, dt) || near_wrap(q, dt))
+        v = v - blep(p, dt, idt) + k.mix * blep(q, dt, idt);
+    return v;
 }
-/* Continuous PolyBLEP/BLAMP morph: 0.0 sine -> 0.25 tri -> 0.50 saw -> 0.75 square -> 1.00 10% pulse */
-SY_INLINE float analog_wave(float p, float d, float id, float w)
+/* Continuous PolyBLEP/BLAMP morph: 0.0 sine -> 0.25 tri -> 0.50 saw -> 0.75 square -> 1.00 10% pulse.
+   A chunk's setting is fixed, so the branches on it are settled once per oscillator (wave_class), not per sample. */
+enum { WC_SINE, WC_SINTRI, WC_SAWTRI, WC_SAW, WC_PULSE };
+static inline int wave_class(float w, sawp_t *k)
 {
-    if (w <= 0.25f) {
+    if (w <= 0.25f)
+        return w <= 0.002f ? WC_SINE : WC_SINTRI;
+    if (w <= 0.5f)
+        return (w - 0.25f) * 4.0f >= 0.998f ? WC_SAW : WC_SAWTRI;
+    *k = w <= 0.75f ? saw_pulse_k(0.5f, (w - 0.5f) * 4.0f) : saw_pulse_k(0.5f - (w - 0.75f) * 1.6f, 1.0f);
+    return WC_PULSE;
+}
+SY_INLINE float tri_wave(float p, float d, float id)
+{
+    float q = p < 0.5f ? p + 0.5f : p - 0.5f;
+    float tri = p < 0.5f ? 4.0f * p - 1.0f : 3.0f - 4.0f * p;
+    if (near_wrap(p, d) || near_wrap(q, d))
+        tri += 5.0f * d * (blamp(p, d, id) - blamp(q, d, id));
+    return tri;
+}
+SY_INLINE float saw_wave(float p, float d, float id)
+{
+    float saw = 2.0f * p - 1.0f;
+    if (near_wrap(p, d))
+        saw -= blep(p, d, id);
+    return saw;
+}
+SY_INLINE float wave_sample(const int wc, float p, float d, float id, float w, sawp_t k)
+{
+    if (wc == WC_SINE)
+        return sin_q7(p);
+    if (wc == WC_SINTRI) {
         float s = sin_q7(p);
-        if (w <= 0.002f)
-            return s;
-        float q = p < 0.5f ? p + 0.5f : p - 0.5f;
-        float tri = (p < 0.5f ? 4.0f * p - 1.0f : 3.0f - 4.0f * p) + 5.0f * d * (blamp(p, d, id) - blamp(q, d, id));
-        return s + (tri - s) * (w * 4.0f);
+        return s + (tri_wave(p, d, id) - s) * (w * 4.0f);
     }
-    if (w <= 0.5f) {
-        float t = (w - 0.25f) * 4.0f;
-        float saw = 2.0f * p - 1.0f - blep(p, d, id);
-        if (t >= 0.998f)
-            return saw;
-        float q = p < 0.5f ? p + 0.5f : p - 0.5f;
-        float tri = (p < 0.5f ? 4.0f * p - 1.0f : 3.0f - 4.0f * p) + 5.0f * d * (blamp(p, d, id) - blamp(q, d, id));
-        return tri + (saw - tri) * t;
+    if (wc == WC_SAWTRI) {
+        float saw = saw_wave(p, d, id), tri = tri_wave(p, d, id);
+        return tri + (saw - tri) * ((w - 0.25f) * 4.0f);
     }
-    if (w <= 0.75f) {
-        sawp_t k = saw_pulse_k(0.5f, (w - 0.5f) * 4.0f);
-        return saw_pulse(p, d, id, k);
+    if (wc == WC_SAW)
+        return saw_wave(p, d, id);
+    return saw_pulse(p, d, id, k);
+}
+SY_INLINE void osc_loop(const int wc, const int stereo, float *xl, float *xr, int m, float *pp, float d, float id,
+                        float w, const sawp_t *kp, float gl, float gr)
+{
+    const sawp_t k = *kp;
+    float p = *pp;
+    for (int i = 0; i < m; i++) {
+        p = step1(p, d);
+        float s = wave_sample(wc, p, d, id, w, k);
+        xl[i] += s * gl;
+        if (stereo)
+            xr[i] += s * gr;
     }
-    {
-        float pw = 0.5f - (w - 0.75f) * 1.6f; /* 0.5 -> 0.1 */
-        sawp_t k = saw_pulse_k(pw, 1.0f);
-        return saw_pulse(p, d, id, k);
+    *pp = p;
+}
+/* Adds one analog oscillator (phase *pp, step d; class wc and pulse constants k from wave_class) into xl, and into
+   xr when stereo, with gains gl and gr. */
+static __attribute__((noinline)) void osc_add(int wc, const sawp_t *k, int stereo, float *xl, float *xr, int m,
+                                              float *pp, float d, float id, float w, float gl, float gr)
+{
+#define OSC_RUN(C)                                                                                                   \
+    if (stereo)                                                                                                      \
+        osc_loop(C, 1, xl, xr, m, pp, d, id, w, k, gl, gr);                                                          \
+    else                                                                                                             \
+        osc_loop(C, 0, xl, xr, m, pp, d, id, w, k, gl, gr)
+    switch (wc) {
+    case WC_SINE:
+        OSC_RUN(WC_SINE);
+        break;
+    case WC_SINTRI:
+        OSC_RUN(WC_SINTRI);
+        break;
+    case WC_SAWTRI:
+        OSC_RUN(WC_SAWTRI);
+        break;
+    case WC_SAW:
+        OSC_RUN(WC_SAW);
+        break;
+    default:
+        OSC_RUN(WC_PULSE);
+        break;
     }
+#undef OSC_RUN
 }
 static inline float knit_detune(float x)
 {
@@ -774,20 +862,35 @@ static void flora_prep(voice_t *v, float bpm, float load_pred)
         if (ch >= TT_NCHORD)
             ch = TT_NCHORD - 1;
         float spr = c->e[2];
-        int rot = spr < 0.5f ? (int)((0.5f - spr) * 6.0f) & 3 : 0;
-        float scale = spr < 0.5f ? 1.0f : 1.0f + (spr - 0.5f) * 2.0f;
-        int base[4];
-        tt_iv(ch, (int)(v->pitch + 0.5f), base);
-        for (int k = 0; k < 4; k++) {
-            int raw = base[(k + rot) & 3];
-            if (rot && k >= 4 - rot)
-                raw += 12;
-            int iv = (int)((float)raw * scale);
-            float hz = c->freq * fm_exp2f(((float)iv + (float)k * 0.08f * (0.2f + w)) * (1.0f / 12.0f));
-            float p = fm_clampf(0.5f + ((float)k / 3.0f - 0.5f) * w, 0.0f, 1.0f);
-            c->ex[k] = fm_minf(hz * INV_SR, 0.45f);
-            c->ex[8 + k] = 0.45f * fm_sqrtf(1.0f - p);
-            c->ex[12 + k] = 0.45f * fm_sqrtf(p);
+        int note_i = (int)(v->pitch + 0.5f);
+        vcache_t *vc = &v_cache[v->vi % NVOICE];
+        if (vc->prep_src != FL_CHORD || vc->prep_f != c->freq || vc->prep_k1 != (uint8_t)ch ||
+            vc->prep_a != spr || vc->prep_b != w || vc->prep_n != (int16_t)note_i ||
+            vc->prep_cd != cd_chord || vc->prep_ck != cd_key || vc->prep_cm != cd_mask) {
+            int rot = spr < 0.5f ? (int)((0.5f - spr) * 6.0f) & 3 : 0;
+            float scale = spr < 0.5f ? 1.0f : 1.0f + (spr - 0.5f) * 2.0f;
+            int base[4];
+            tt_iv(ch, note_i, base);
+            for (int k = 0; k < 4; k++) {
+                int raw = base[(k + rot) & 3];
+                if (rot && k >= 4 - rot)
+                    raw += 12;
+                int iv = (int)((float)raw * scale);
+                float hz = c->freq * fm_exp2f(((float)iv + (float)k * 0.08f * (0.2f + w)) * (1.0f / 12.0f));
+                float p = fm_clampf(0.5f + ((float)k / 3.0f - 0.5f) * w, 0.0f, 1.0f);
+                c->ex[k] = fm_minf(hz * INV_SR, 0.45f);
+                c->ex[8 + k] = 0.45f * fm_sqrtf(1.0f - p);
+                c->ex[12 + k] = 0.45f * fm_sqrtf(p);
+            }
+            vc->prep_src = FL_CHORD;
+            vc->prep_f = c->freq;
+            vc->prep_k1 = (uint8_t)ch;
+            vc->prep_a = spr;
+            vc->prep_b = w;
+            vc->prep_n = (int16_t)note_i;
+            vc->prep_cd = cd_chord;
+            vc->prep_ck = cd_key;
+            vc->prep_cm = cd_mask;
         }
         c->ex[4] = c->e[3]; /* shape 0..1 */
         c->stereo = w > 0.01f;
@@ -807,25 +910,34 @@ static void flora_prep(voice_t *v, float bpm, float load_pred)
             c->ex[5] = 0.15f + c->e[2] * 0.75f;   /* loop LP brightness */
             c->stereo = w > 0.01f;
         } else {
-            int mi = mat == FL_MAT_MARIMBA ? 0 : mat == FL_MAT_GLASS ? 1 : mat == FL_MAT_BELL ? 2 : 3;
-            float base_dec = MOD_DEC[mi] * (1.3f - 1.05f * c->e[3]);
-            base_dec = fm_maxf(base_dec, 0.03f);
-            for (int k = 0; k < 4; k++) {
-                float mf = c->freq * MOD_RATIO[mi][k];
-                if (mf > 18000.0f) {
-                    c->ex[4 + k] = 0.0f;
-                    c->ex[8 + k] = 0.0f;
-                    c->ex[12 + k] = 0.0f;
-                } else {
-                    float t60 = base_dec / (1.0f + (float)k * (0.45f + 0.8f * c->e[3]));
-                    float r = fm_expf(-6.9f / (t60 * SY_SR));
-                    float om = FM_TWO_PI * mf * INV_SR;
-                    c->ex[4 + k] = 2.0f * r * fm_cosf(om); /* a1 */
-                    c->ex[8 + k] = r * r;                  /* a2 */
-                    /* 2-pole resonator impulse peak is g / sin(om): scale by sin(om) for uniform loudness across pitch & decay */
-                    c->ex[12 + k] = (k == 0 ? 1.0f : (0.18f + 0.65f * c->e[2]) / (1.0f + 0.45f * (float)k)) *
-                                    fm_maxf(fm_sinf(om), 0.006f) * 0.22f;
+            vcache_t *vc = &v_cache[v->vi % NVOICE];
+            if (vc->prep_src != FL_MODAL || vc->prep_f != c->freq || vc->prep_k1 != (uint8_t)mat ||
+                vc->prep_a != c->e[2] || vc->prep_b != c->e[3]) {
+                int mi = mat == FL_MAT_MARIMBA ? 0 : mat == FL_MAT_GLASS ? 1 : mat == FL_MAT_BELL ? 2 : 3;
+                float base_dec = MOD_DEC[mi] * (1.3f - 1.05f * c->e[3]);
+                base_dec = fm_maxf(base_dec, 0.03f);
+                for (int k = 0; k < 4; k++) {
+                    float mf = c->freq * MOD_RATIO[mi][k];
+                    if (mf > 18000.0f) {
+                        c->ex[4 + k] = 0.0f;
+                        c->ex[8 + k] = 0.0f;
+                        c->ex[12 + k] = 0.0f;
+                    } else {
+                        float t60 = base_dec / (1.0f + (float)k * (0.45f + 0.8f * c->e[3]));
+                        float r = fm_expf(-6.9f / (t60 * SY_SR));
+                        float om = FM_TWO_PI * mf * INV_SR;
+                        c->ex[4 + k] = 2.0f * r * fm_cosf(om); /* a1 */
+                        c->ex[8 + k] = r * r;                  /* a2 */
+                        /* 2-pole resonator impulse peak is g / sin(om): scale by sin(om) for uniform loudness across pitch & decay */
+                        c->ex[12 + k] = (k == 0 ? 1.0f : (0.18f + 0.65f * c->e[2]) / (1.0f + 0.45f * (float)k)) *
+                                        fm_maxf(fm_sinf(om), 0.006f) * 0.22f;
+                    }
                 }
+                vc->prep_src = FL_MODAL;
+                vc->prep_f = c->freq;
+                vc->prep_k1 = (uint8_t)mat;
+                vc->prep_a = c->e[2];
+                vc->prep_b = c->e[3];
             }
             c->stereo = w > 0.01f;
         }
@@ -874,10 +986,15 @@ static void flora_prep(voice_t *v, float bpm, float load_pred)
     }
     /* Gen 2 increment (cached in ex[16]) */
     if (c->g2_mode == FG2_ANALOG || c->g2_mode == FG2_XMOD || c->g2_mode == FG2_SUB || c->g2_mode == FG2_CHIP) {
+        vcache_t *vc = &v_cache[v->vi % NVOICE];
         float semi = c->g2_tune;
         if (c->g2_mode == FG2_SUB)
             semi -= c->g2_shape >= 0.75f ? 24.0f : 12.0f;
-        c->ex[16] = fm_minf(f * fm_exp2f(semi * (1.0f / 12.0f)), 0.45f);
+        if (vc->g2_f != f || vc->g2_semi != semi) {
+            c->ex[16] = fm_minf(f * fm_exp2f(semi * (1.0f / 12.0f)), 0.45f);
+            vc->g2_f = f;
+            vc->g2_semi = semi;
+        }
     }
     /* Dedicated sub increment (cached in ex[17]) */
     c->ex[17] = fm_minf(f * (c->sub_wave >= KS_LOW_SQUARE ? 0.25f : 0.5f), 0.45f);
@@ -896,6 +1013,8 @@ static __attribute__((noinline)) void fl_analog_run(voice_t *v, float *xl, float
     const float gn = c->ex[12];
     const float *co = KNIT_COEF[n / 2];
     const int an = c->drift;
+    sawp_t wk = {0.0f, 0.0f, 0.0f, 0.0f};
+    const int wc = wave_class(w, &wk);
 
     for (int i = 0; i < m; i++)
         xl[i] = 0.0f;
@@ -905,7 +1024,7 @@ static __attribute__((noinline)) void fl_analog_run(voice_t *v, float *xl, float
 
     for (int k = 0; k < n; k++) {
         float d = fm_clampf((d0 + co[k] * dd) * (an ? kan_f(v, k) : 1.0f), 1e-6f, 0.45f);
-        float id = 1.0f / d, p = v->o[k];
+        float id = 1.0f / d;
         float gl = gn, gr = gn;
         if (stereo && k > 0) {
             int pr = (k + 1) / 2;
@@ -913,14 +1032,7 @@ static __attribute__((noinline)) void fl_analog_run(voice_t *v, float *xl, float
             gl = gn * ((k & 1) ? a : b);
             gr = gn * ((k & 1) ? b : a);
         }
-        for (int i = 0; i < m; i++) {
-            p = step1(p, d);
-            float s = analog_wave(p, d, id, w);
-            xl[i] += s * gl;
-            if (stereo)
-                xr[i] += s * gr;
-        }
-        v->o[k] = p;
+        osc_add(wc, &wk, stereo, xl, xr, m, &v->o[k], d, id, w, gl, gr);
     }
     if (n > 1) {
         const float hk = c->ex[11] * (c->half ? 2.0f : 1.0f);
@@ -935,7 +1047,7 @@ static __attribute__((noinline)) void fl_wt_run(voice_t *v, float *xl, float *xr
 {
     const cfg_t *c = &v->c;
     int nf;
-    const int8_t *base = wt_tab((int)c->ex[1], &nf);
+    const int8_t *base = SY_FAR(wt_tab)((int)c->ex[1], &nf);
     if (!base) {
         for (int i = 0; i < m; i++)
             xl[i] = 0.0f;
@@ -950,28 +1062,59 @@ static __attribute__((noinline)) void fl_wt_run(voice_t *v, float *xl, float *xr
     const int fr = (int)fm_minf(fm_floorf(pos), (float)(nf - 2));
     const float fb = pos - (float)fr;
     const int8_t *ta = base + fr * WT_N, *tb = ta + WT_N;
-    const float bend = 0.5f + fm_minf(warp * 2.0f, 1.0f) * 0.42f;
-    const float ka = 0.5f / bend, kb = 0.5f / (1.0f - bend);
+    const int do_warp = warp > 0.001f;
+    const int do_blend = fb > 1e-4f;
+    const float bend = do_warp ? 0.5f + fm_minf(warp * 2.0f, 1.0f) * 0.42f : 0.5f;
+    const float ka = do_warp ? 0.5f / bend : 1.0f, kb = do_warp ? 0.5f / (1.0f - bend) : 1.0f;
     const float rip = warp > 0.5f ? (warp - 0.5f) * 2.0f : 0.0f;
     const float d = fm_clampf(c->ex[0] * pmul * (c->drift ? kan_f(v, 0) : 1.0f), 1e-6f, 0.45f);
     const float md = rip > 0.001f ? fm_minf(d * (0.5f + 1.5f * rip), 0.45f) : 0.0f;
     const float rdep = rip * rip * 0.45f;
     float p = v->o[0], mp = v->o[1];
 
-    for (int i = 0; i < m; i++) {
-        p = step1(p, d);
-        float q = p < bend ? p * ka : 0.5f + (p - bend) * kb;
-        if (md > 0.0f) {
-            mp = step1(mp, md);
-            q = wrap1(q + rdep * sin_q7(mp));
+    if (!do_warp) {
+        if (!do_blend) {
+            for (int i = 0; i < m; i++) {
+                p = step1(p, d);
+                float s = p * (float)WT_N;
+                int k = (int)s;
+                float fa = s - (float)k;
+                k &= WT_N - 1;
+                xl[i] = ((float)ta[k] + ((float)ta[(k + 1) & (WT_N - 1)] - (float)ta[k]) * fa) * (1.0f / 128.0f);
+            }
+        } else {
+            for (int i = 0; i < m; i++) {
+                p = step1(p, d);
+                float s = p * (float)WT_N;
+                int k = (int)s;
+                float fa = s - (float)k;
+                k &= WT_N - 1;
+                int k1 = (k + 1) & (WT_N - 1);
+                float a = (float)ta[k] + ((float)ta[k1] - (float)ta[k]) * fa;
+                float b = (float)tb[k] + ((float)tb[k1] - (float)tb[k]) * fa;
+                xl[i] = (a + (b - a) * fb) * (1.0f / 128.0f);
+            }
         }
-        float s = q * (float)WT_N;
-        int k = (int)s;
-        float fa = s - (float)k;
-        k &= WT_N - 1;
-        float a = (float)ta[k] + ((float)ta[(k + 1) & (WT_N - 1)] - (float)ta[k]) * fa;
-        float b = (float)tb[k] + ((float)tb[(k + 1) & (WT_N - 1)] - (float)tb[k]) * fa;
-        xl[i] = (a + (b - a) * fb) * (1.0f / 128.0f);
+    } else {
+        for (int i = 0; i < m; i++) {
+            p = step1(p, d);
+            float q = p < bend ? p * ka : 0.5f + (p - bend) * kb;
+            if (md > 0.0f) {
+                mp = step1(mp, md);
+                q = wrap1(q + rdep * sin_q7(mp));
+            }
+            float s = q * (float)WT_N;
+            int k = (int)s;
+            float fa = s - (float)k;
+            k &= WT_N - 1;
+            int k1 = (k + 1) & (WT_N - 1);
+            float a = (float)ta[k] + ((float)ta[k1] - (float)ta[k]) * fa;
+            if (do_blend) {
+                float b = (float)tb[k] + ((float)tb[k1] - (float)tb[k]) * fa;
+                a += (b - a) * fb;
+            }
+            xl[i] = a * (1.0f / 128.0f);
+        }
     }
     v->o[0] = p;
     v->o[1] = mp;
@@ -979,14 +1122,18 @@ static __attribute__((noinline)) void fl_wt_run(voice_t *v, float *xl, float *xr
         float pr = v->o[2], dr = fm_clampf(c->ex[5] * pmul * (c->drift ? kan_f(v, 1) : 1.0f), 1e-6f, 0.45f);
         for (int i = 0; i < m; i++) {
             pr = step1(pr, dr);
-            float q = pr < bend ? pr * ka : 0.5f + (pr - bend) * kb;
+            float q = do_warp ? (pr < bend ? pr * ka : 0.5f + (pr - bend) * kb) : pr;
             float s = q * (float)WT_N;
             int k = (int)s;
             float fa = s - (float)k;
             k &= WT_N - 1;
-            float a = (float)ta[k] + ((float)ta[(k + 1) & (WT_N - 1)] - (float)ta[k]) * fa;
-            float b = (float)tb[k] + ((float)tb[(k + 1) & (WT_N - 1)] - (float)tb[k]) * fa;
-            xr[i] = (a + (b - a) * fb) * (1.0f / 128.0f);
+            int k1 = (k + 1) & (WT_N - 1);
+            float a = (float)ta[k] + ((float)ta[k1] - (float)ta[k]) * fa;
+            if (do_blend) {
+                float b = (float)tb[k] + ((float)tb[k1] - (float)tb[k]) * fa;
+                a += (b - a) * fb;
+            }
+            xr[i] = a * (1.0f / 128.0f);
         }
         v->o[2] = pr;
     }
@@ -1006,21 +1153,38 @@ static __attribute__((noinline)) void fl_fm_run(voice_t *v, float *xl, float *xr
     float cp = v->o[0], mp = v->o[1], fbv = v->o[2], tp = v->o[6], cpr = v->o[3];
     const float dcr = fm_clampf(c->ex[6] * pmul * (c->drift ? kan_f(v, 1) : 1.0f), 1e-6f, 0.45f);
     const float dt = c->ex[5];
+    const int has_tine = tine_amt > 1e-4f;
 
-    for (int i = 0; i < m; i++) {
-        mp = step1(mp, dm);
-        cp = step1(cp, dc);
-        float mo = sin_q7(mp + fbv * fb);
-        fbv = mo;
-        float s = sin_q7(cp + mo * idx);
-        if (tine_amt > 1e-4f) {
-            tp = step1(tp, dt);
-            s += sin_q7(tp) * tine_amt;
+    if (!c->stereo) {
+        if (!has_tine) {
+            for (int i = 0; i < m; i++) {
+                mp = step1(mp, dm);
+                cp = step1(cp, dc);
+                fbv = sin_q7(mp + fbv * fb);
+                xl[i] = sin_q7(cp + fbv * idx);
+            }
+        } else {
+            for (int i = 0; i < m; i++) {
+                mp = step1(mp, dm);
+                cp = step1(cp, dc);
+                tp = step1(tp, dt);
+                fbv = sin_q7(mp + fbv * fb);
+                xl[i] = sin_q7(cp + fbv * idx) + sin_q7(tp) * tine_amt;
+            }
         }
-        xl[i] = s;
-        if (c->stereo) {
+    } else {
+        for (int i = 0; i < m; i++) {
+            mp = step1(mp, dm);
+            cp = step1(cp, dc);
             cpr = step1(cpr, dcr);
-            xr[i] = sin_q7(cpr + mo * idx) + (tine_amt > 1e-4f ? sin_q7(tp) * tine_amt : 0.0f);
+            fbv = sin_q7(mp + fbv * fb);
+            float tn = 0.0f;
+            if (has_tine) {
+                tp = step1(tp, dt);
+                tn = sin_q7(tp) * tine_amt;
+            }
+            xl[i] = sin_q7(cp + fbv * idx) + tn;
+            xr[i] = sin_q7(cpr + fbv * idx) + tn;
         }
     }
     v->o[0] = cp;
@@ -1037,6 +1201,8 @@ static __attribute__((noinline)) void fl_chord_run(voice_t *v, float *xl, float 
     const cfg_t *c = &v->c;
     const float sh = fm_clampf(c->ex[4] + mod_s, 0.0f, 1.0f);
     const int stereo = c->stereo;
+    sawp_t wk = {0.0f, 0.0f, 0.0f, 0.0f};
+    const int wc = wave_class(sh, &wk);
     for (int i = 0; i < m; i++)
         xl[i] = 0.0f;
     if (stereo)
@@ -1044,16 +1210,9 @@ static __attribute__((noinline)) void fl_chord_run(voice_t *v, float *xl, float 
             xr[i] = 0.0f;
     for (int k = 0; k < 4; k++) {
         float d = fm_clampf(c->ex[k] * pmul * (c->drift ? kan_f(v, k) : 1.0f), 1e-6f, 0.45f);
-        float id = 1.0f / d, p = v->o[k];
+        float id = 1.0f / d;
         float gl = stereo ? c->ex[8 + k] : 0.36f, gr = stereo ? c->ex[12 + k] : 0.36f;
-        for (int i = 0; i < m; i++) {
-            p = step1(p, d);
-            float s = analog_wave(p, d, id, sh);
-            xl[i] += s * gl;
-            if (stereo)
-                xr[i] += s * gr;
-        }
-        v->o[k] = p;
+        osc_add(wc, &wk, stereo, xl, xr, m, &v->o[k], d, id, sh, gl, gr);
     }
 }
 
@@ -1391,218 +1550,200 @@ static __attribute__((noinline)) void fl_sample_run(voice_t *v, float *xl, float
 }
 
 /* ------------------------------------------- EG_FLORA unified voice engine --- */
-static void flora_run(voice_t *v, float *xl, float *xr, int m)
+static __attribute__((noinline)) void fl_g2_run(voice_t *v, float *xl, float *xr, int m, float pmul, float g2l)
 {
     const cfg_t *c = &v->c;
-    const float em = c->env_mod * v->flt.level; /* bipolar env>mod (-1..+1) */
-    const float pmul = (c->env_dst == FMD_PITCH && em != 0.0f ? fm_exp2f(em * 2.0f) : 1.0f) *   /* +-24 st */
-                       (c->half ? 2.0f : 1.0f);   /* (a half-rate voice's phases step twice as far) */
-    const float mod_t = c->env_dst == FMD_TIMBRE ? em : 0.0f;
-    const float mod_s = c->env_dst == FMD_SHAPE ? em : 0.0f;
-    const float mod_g2 = c->env_dst == FMD_GEN2 ? em : 0.0f;
-
-    switch (c->src) {
-    case FL_WT: fl_wt_run(v, xl, xr, m, pmul, mod_t, mod_s); break;
-    case FL_FM: fl_fm_run(v, xl, xr, m, pmul, mod_t, mod_s); break;
-    case FL_CHORD: fl_chord_run(v, xl, xr, m, pmul, mod_s); break;
-    case FL_MODAL: fl_modal_run(v, xl, xr, m, mod_t); break;
-    case FL_SAMPLE: fl_sample_run(v, xl, xr, m, pmul); break;
-    default: fl_analog_run(v, xl, xr, m, pmul, mod_t, mod_s); break;
-    }
-
-    /* Generator 2 (layered or cross-modulating Gen 1) */
-    {
-        const float g2l = fm_clampf(c->g2_lvl + mod_g2, 0.0f, 1.0f);
-        if (c->g2_mode != FG2_OFF && g2l > 0.002f) {
-            const int stereo = c->stereo;
-            if (c->g2_mode == FG2_NOISE) {
-                const float col = fm_clampf((c->g2_tune + 24.0f) * (1.0f / 48.0f), 0.0f, 1.0f);
-                const float lpk = 0.04f + 0.90f * col;
-                const int hp = col > 0.65f;
-                const float burst = c->g2_shape;
-                const float dec = 1.0f - (0.0005f + 0.008f * burst);
-                float nz = v->o2_nz, ev = v->o2_env;
-                for (int i = 0; i < m; i++) {
-                    float r = frand(&v->rng);
-                    nz += (r - nz) * lpk;
-                    float s = hp ? (r - nz) * 1.4f : nz;
-                    float g = g2l * (1.0f - burst + burst * ev * 1.8f) * 0.65f;
-                    ev *= dec;
-                    xl[i] += s * g;
-                    if (stereo)
-                        xr[i] += s * g;
-                }
-                v->o2_nz = fm_flush(nz);
-                v->o2_env = fm_flush(ev);
-            } else {
-                float d2 = fm_clampf(c->ex[16] * pmul * (c->drift ? kan_f(v, 7) : 1.0f), 1e-6f, 0.45f);
-                float id2 = 1.0f / d2, p2 = v->o2_ph;
-                const float sh = c->g2_shape;
-                if (c->g2_mode == FG2_XMOD) {
-                    const int xtype = sh < 0.33f ? 0 : sh < 0.67f ? 1 : 2;
-                    if (xtype == 2) {
-                        /* True Prophet-5 / Oberheim Oscillator Hard Sync: master wraps reset slave */
-                        const float dm = fm_clampf(c->freq * INV_SR * pmul * (c->drift ? kan_f(v, 0) : 1.0f), 1e-6f, 0.45f);
-                        const float ds = fm_clampf(d2 * fm_exp2f(g2l * 2.5f), dm, 0.45f);
-                        const float ids = 1.0f / ds, ratio = ds / dm;
-                        const float dry = 1.0f - 0.55f * g2l, wet = 0.78f * g2l;
-                        float pm = v->o2_nz;
-                        for (int i = 0; i < m; i++) {
-                            pm += dm;
-                            if (pm >= 1.0f) {
-                                pm -= 1.0f;
-                                p2 = pm * ratio;
-                                p2 -= fm_floorf(p2);
-                            } else {
-                                p2 = step1(p2, ds);
-                            }
-                            float sy = 2.0f * p2 - 1.0f - blep(p2, ds, ids);
-                            xl[i] = xl[i] * dry + sy * wet;
-                            if (stereo)
-                                xr[i] = xr[i] * dry + sy * wet;
-                        }
-                        v->o2_nz = pm;
-                    } else {
-                        for (int i = 0; i < m; i++) {
-                            p2 = step1(p2, d2);
-                            float mo = sin_q7(p2);
-                            if (xtype == 0) {
-                                float k = 1.0f - g2l + g2l * mo * 1.45f;
-                                xl[i] *= k;
-                                if (stereo)
-                                    xr[i] *= k;
-                            } else {
-                                float k = 1.0f + g2l * 1.8f * mo;
-                                xl[i] = soft3(xl[i] * k);
-                                if (stereo)
-                                    xr[i] = soft3(xr[i] * k);
-                            }
-                        }
-                    }
-                } else if (c->g2_mode == FG2_CHIP) {
-                    /* Hard Digital Chiptunes: 0..31 NES 4-bit tri, 32..63 GB 12.5-25% pulse, 64..95 SID LFSR, 96..127 bit-quantizer */
-                    if (sh < 0.25f) {
-                        const float g = g2l * 0.90f;
-                        for (int i = 0; i < m; i++) {
-                            p2 = step1(p2, d2);
-                            float tri = p2 < 0.5f ? 4.0f * p2 - 1.0f : 3.0f - 4.0f * p2;
-                            float s = fm_floorf(tri * 7.5f + 0.5f) * (1.0f / 7.5f) * g;
-                            xl[i] += s;
-                            if (stereo)
-                                xr[i] += s;
-                        }
-                    } else if (sh < 0.50f) {
-                        const float duty = 0.125f + (sh - 0.25f) * 0.5f;
-                        const float g = g2l * 0.72f;
-                        for (int i = 0; i < m; i++) {
-                            p2 = step1(p2, d2);
-                            float s = (p2 < duty ? 1.0f : -1.0f) * g;
-                            xl[i] += s;
-                            if (stereo)
-                                xr[i] += s;
-                        }
-                    } else if (sh < 0.75f) {
-                        const float dclk = fm_minf(d2 * 8.0f, 0.49f);
-                        const float g = g2l * 0.62f;
-                        float hold = v->o2_nz;
-                        uint32_t lfsr = (v->rng & 0x7Fu) ? (v->rng & 0x7Fu) : 0x5Au;
-                        for (int i = 0; i < m; i++) {
-                            p2 += dclk;
-                            if (p2 >= 1.0f) {
-                                p2 -= 1.0f;
-                                uint32_t bit = ((lfsr >> 6) ^ (lfsr >> 5)) & 1u;
-                                lfsr = ((lfsr << 1) | bit) & 0x7Fu;
-                                hold = (lfsr & 1u) ? 1.0f : -1.0f;
-                            }
-                            float s = hold * g;
-                            xl[i] += s;
-                            if (stereo)
-                                xr[i] += s;
-                        }
-                        v->rng = (v->rng & ~0x7Fu) | lfsr;
-                        v->o2_nz = hold;
-                    } else {
-                        /* Raw 4-bit/8-bit digital quantizer & rate decimator on Gen 1 */
-                        const float levels = 3.0f + (1.0f - g2l) * 13.0f;
-                        const float inv_l = 1.0f / levels;
-                        const float rate = fm_clampf(1.0f / (1.0f + fm_maxf(0.0f, 24.0f - c->g2_tune) * 0.45f), 0.04f, 1.0f);
-                        float hl = v->o2_nz, hr = v->o2_env;
-                        for (int i = 0; i < m; i++) {
-                            p2 += rate;
-                            if (p2 >= 1.0f) {
-                                p2 -= 1.0f;
-                                hl = fm_floorf(fm_clampf(xl[i], -1.0f, 1.0f) * levels + 0.5f) * inv_l;
-                                if (stereo)
-                                    hr = fm_floorf(fm_clampf(xr[i], -1.0f, 1.0f) * levels + 0.5f) * inv_l;
-                            }
-                            xl[i] += (hl - xl[i]) * g2l;
-                            if (stereo)
-                                xr[i] += (hr - xr[i]) * g2l;
-                        }
-                        v->o2_nz = fm_flush(hl);
-                        v->o2_env = fm_flush(hr);
-                    }
-                } else {
-                    const float w2 = c->g2_mode == FG2_SUB ? (sh < 0.25f ? 0.0f : sh < 0.5f ? 0.25f : sh < 0.75f ? 0.75f : 0.90f) : sh;
-                    const float g = g2l * 0.85f;
-                    for (int i = 0; i < m; i++) {
-                        p2 = step1(p2, d2);
-                        float s = analog_wave(p2, d2, id2, w2) * g;
-                        xl[i] += s;
-                        if (stereo)
-                            xr[i] += s;
-                    }
-                }
-                v->o2_ph = p2;
-            }
+    const int stereo = c->stereo;
+    if (c->g2_mode == FG2_NOISE) {
+        const float col = fm_clampf((c->g2_tune + 24.0f) * (1.0f / 48.0f), 0.0f, 1.0f);
+        const float lpk = 0.04f + 0.90f * col;
+        const int hp = col > 0.65f;
+        const float burst = c->g2_shape;
+        const float dec = 1.0f - (0.0005f + 0.008f * burst);
+        float nz = v->o2_nz, ev = v->o2_env;
+        for (int i = 0; i < m; i++) {
+            float r = frand(&v->rng);
+            nz += (r - nz) * lpk;
+            float s = hp ? (r - nz) * 1.4f : nz;
+            float g = g2l * (1.0f - burst + burst * ev * 1.8f) * 0.65f;
+            ev *= dec;
+            xl[i] += s * g;
+            if (stereo)
+                xr[i] += s * g;
         }
+        v->o2_nz = fm_flush(nz);
+        v->o2_env = fm_flush(ev);
+    } else {
+        float d2 = fm_clampf(c->ex[16] * pmul * (c->drift ? kan_f(v, 7) : 1.0f), 1e-6f, 0.45f);
+        float id2 = 1.0f / d2, p2 = v->o2_ph;
+        const float sh = c->g2_shape;
+        if (c->g2_mode == FG2_XMOD) {
+            const int xtype = sh < 0.33f ? 0 : sh < 0.67f ? 1 : 2;
+            if (xtype == 2) {
+                /* True Prophet-5 / Oberheim Oscillator Hard Sync: master wraps reset slave */
+                const float dm = fm_clampf(c->freq * INV_SR * pmul * (c->drift ? kan_f(v, 0) : 1.0f), 1e-6f, 0.45f);
+                const float ds = fm_clampf(d2 * fm_exp2f(g2l * 2.5f), dm, 0.45f);
+                const float ids = 1.0f / ds, ratio = ds / dm;
+                const float dry = 1.0f - 0.55f * g2l, wet = 0.78f * g2l;
+                float pm = v->o2_nz;
+                for (int i = 0; i < m; i++) {
+                    pm += dm;
+                    if (pm >= 1.0f) {
+                        pm -= 1.0f;
+                        p2 = pm * ratio;
+                        p2 -= fm_floorf(p2);
+                    } else {
+                        p2 = step1(p2, ds);
+                    }
+                    float sy = 2.0f * p2 - 1.0f;
+                    if (near_wrap(p2, ds))
+                        sy -= blep(p2, ds, ids);
+                    xl[i] = xl[i] * dry + sy * wet;
+                    if (stereo)
+                        xr[i] = xr[i] * dry + sy * wet;
+                }
+                v->o2_nz = pm;
+            } else {
+                for (int i = 0; i < m; i++) {
+                    p2 = step1(p2, d2);
+                    float mo = sin_q7(p2);
+                    if (xtype == 0) {
+                        float k = 1.0f - g2l + g2l * mo * 1.45f;
+                        xl[i] *= k;
+                        if (stereo)
+                            xr[i] *= k;
+                    } else {
+                        float k = 1.0f + g2l * 1.8f * mo;
+                        xl[i] = soft3(xl[i] * k);
+                        if (stereo)
+                            xr[i] = soft3(xr[i] * k);
+                    }
+                }
+            }
+        } else if (c->g2_mode == FG2_CHIP) {
+            /* Hard Digital Chiptunes: 0..31 NES 4-bit tri, 32..63 GB 12.5-25% pulse, 64..95 SID LFSR, 96..127 bit-quantizer */
+            if (sh < 0.25f) {
+                const float g = g2l * 0.90f;
+                for (int i = 0; i < m; i++) {
+                    p2 = step1(p2, d2);
+                    float tri = p2 < 0.5f ? 4.0f * p2 - 1.0f : 3.0f - 4.0f * p2;
+                    float s = fm_floorf(tri * 7.5f + 0.5f) * (1.0f / 7.5f) * g;
+                    xl[i] += s;
+                    if (stereo)
+                        xr[i] += s;
+                }
+            } else if (sh < 0.50f) {
+                const float duty = 0.125f + (sh - 0.25f) * 0.5f;
+                const float g = g2l * 0.72f;
+                for (int i = 0; i < m; i++) {
+                    p2 = step1(p2, d2);
+                    float s = (p2 < duty ? 1.0f : -1.0f) * g;
+                    xl[i] += s;
+                    if (stereo)
+                        xr[i] += s;
+                }
+            } else if (sh < 0.75f) {
+                const float dclk = fm_minf(d2 * 8.0f, 0.49f);
+                const float g = g2l * 0.62f;
+                float hold = v->o2_nz;
+                uint32_t lfsr = (v->rng & 0x7Fu) ? (v->rng & 0x7Fu) : 0x5Au;
+                for (int i = 0; i < m; i++) {
+                    p2 += dclk;
+                    if (p2 >= 1.0f) {
+                        p2 -= 1.0f;
+                        uint32_t bit = ((lfsr >> 6) ^ (lfsr >> 5)) & 1u;
+                        lfsr = ((lfsr << 1) | bit) & 0x7Fu;
+                        hold = (lfsr & 1u) ? 1.0f : -1.0f;
+                    }
+                    float s = hold * g;
+                    xl[i] += s;
+                    if (stereo)
+                        xr[i] += s;
+                }
+                v->rng = (v->rng & ~0x7Fu) | lfsr;
+                v->o2_nz = hold;
+            } else {
+                /* Raw 4-bit/8-bit digital quantizer & rate decimator on Gen 1 */
+                const float levels = 3.0f + (1.0f - g2l) * 13.0f;
+                const float inv_l = 1.0f / levels;
+                const float rate = fm_clampf(1.0f / (1.0f + fm_maxf(0.0f, 24.0f - c->g2_tune) * 0.45f), 0.04f, 1.0f);
+                float hl = v->o2_nz, hr = v->o2_env;
+                for (int i = 0; i < m; i++) {
+                    p2 += rate;
+                    if (p2 >= 1.0f) {
+                        p2 -= 1.0f;
+                        hl = fm_floorf(fm_clampf(xl[i], -1.0f, 1.0f) * levels + 0.5f) * inv_l;
+                        if (stereo)
+                            hr = fm_floorf(fm_clampf(xr[i], -1.0f, 1.0f) * levels + 0.5f) * inv_l;
+                    }
+                    xl[i] += (hl - xl[i]) * g2l;
+                    if (stereo)
+                        xr[i] += (hr - xr[i]) * g2l;
+                }
+                v->o2_nz = fm_flush(hl);
+                v->o2_env = fm_flush(hr);
+            }
+        } else {
+            const float w2 = c->g2_mode == FG2_SUB ? (sh < 0.25f ? 0.0f : sh < 0.5f ? 0.25f : sh < 0.75f ? 0.75f : 0.90f) : sh;
+            const float g = g2l * 0.85f;
+            sawp_t k2 = {0.0f, 0.0f, 0.0f, 0.0f};
+            const int wc2 = wave_class(w2, &k2);
+            SY_FAR(osc_add)(wc2, &k2, stereo, xl, xr, m, &p2, d2, id2, w2, g, g);
+        }
+        v->o2_ph = p2;
     }
+}
 
-    /* Dedicated Sub oscillator (always available on Page 4 Mix & Tone) */
+static __attribute__((noinline)) void fl_sub_shape(voice_t *v, float *xl, float *xr, int m, float pmul, float sh)
+{
+    const cfg_t *c = &v->c;
     if (c->sub_lvl > 0.002f) {
         float ds = fm_clampf(c->ex[17] * pmul * (c->drift ? kan_f(v, 8) : 1.0f), 1e-6f, 0.45f);
         float ids = 1.0f / ds, ps = v->sub_ph;
         const float gs = c->sub_lvl * 0.75f;
         const int sw = c->sub_wave, stereo = c->stereo;
         sawp_t ks = saw_pulse_k(sw == KS_LOW_PULSE ? 0.25f : 0.5f, 1.0f);
-        for (int i = 0; i < m; i++) {
-            ps = step1(ps, ds);
-            float s = (sw == KS_SINE ? sin_q7(ps) : saw_pulse(ps, ds, ids, ks)) * gs;
-            xl[i] += s;
-            if (stereo)
-                xr[i] += s;
+        if (sw == KS_SINE) {
+            for (int i = 0; i < m; i++) {
+                ps = step1(ps, ds);
+                float s = sin_q7(ps) * gs;
+                xl[i] += s;
+                if (stereo)
+                    xr[i] += s;
+            }
+        } else {
+            for (int i = 0; i < m; i++) {
+                ps = step1(ps, ds);
+                float s = saw_pulse(ps, ds, ids, ks) * gs;
+                xl[i] += s;
+                if (stereo)
+                    xr[i] += s;
+            }
         }
         v->sub_ph = ps;
     }
-
-    /* Pre-Filter Shaper (warm asymmetric drive -> West-Coast sine wavefolder) */
-    {
-        const float sh = fm_clampf(c->shaper + (c->env_dst == FMD_SHAPE ? em * 0.5f : 0.0f), 0.0f, 1.0f);
-        if (sh > 0.005f) {
-            const int chs = c->stereo ? 2 : 1;
-            if (sh <= 0.5f) {
-                const float d = sh * 2.0f, g = 1.0f + 2.8f * d, inv = 1.0f / (1.0f + 0.8f * d);
-                for (int ch = 0; ch < chs; ch++) {
-                    float *x = ch ? xr : xl;
-                    for (int i = 0; i < m; i++)
-                        x[i] = soft3((x[i] + 0.08f * d) * g) * inv;
-                }
-            } else {
-                const float fd = (sh - 0.5f) * 2.0f;
-                const float fg = 0.28f + 0.72f * fd;
-                for (int ch = 0; ch < chs; ch++) {
-                    float *x = ch ? xr : xl;
-                    for (int i = 0; i < m; i++) {
-                        float drv = soft3((x[i] + 0.08f) * 3.8f) * (1.0f / 1.8f);
-                        float fld = sin_q7(x[i] * fg);
-                        x[i] = drv + (fld - drv) * fd;
-                    }
+    if (sh > 0.005f) {
+        const int chs = c->stereo ? 2 : 1;
+        if (sh <= 0.5f) {
+            const float d = sh * 2.0f, g = 1.0f + 2.8f * d, inv = 1.0f / (1.0f + 0.8f * d);
+            for (int ch = 0; ch < chs; ch++) {
+                float *x = ch ? xr : xl;
+                for (int i = 0; i < m; i++)
+                    x[i] = soft3((x[i] + 0.08f * d) * g) * inv;
+            }
+        } else {
+            const float fd = (sh - 0.5f) * 2.0f;
+            const float fg = 0.28f + 0.72f * fd;
+            for (int ch = 0; ch < chs; ch++) {
+                float *x = ch ? xr : xl;
+                for (int i = 0; i < m; i++) {
+                    float drv = soft3((x[i] + 0.08f) * 3.8f) * (1.0f / 1.8f);
+                    float fld = sin_q7(x[i] * fg);
+                    x[i] = drv + (fld - drv) * fd;
                 }
             }
         }
     }
-
-    /* Organic Drift edge warmth (TP_KANALOG) */
     if (c->drift) {
         const float a = (float)c->drift * (1.0f / 127.0f), g1 = 1.0f - 0.2f * a, g = c->half ? g1 * (2.0f - g1) : g1,
                     dv = 0.25f + 0.2f * a, og = 1.0f / dv;
@@ -1614,6 +1755,37 @@ static void flora_run(voice_t *v, float *xl, float *xr, int m)
             }
             v->kan_lp[ch] = fm_flush(y);
         }
+    }
+}
+
+static void flora_run(voice_t *v, float *xl, float *xr, int m)
+{
+    const cfg_t *c = &v->c;
+    const float em = c->env_mod * v->flt.level; /* bipolar env>mod (-1..+1) */
+    const float pmul = (c->env_dst == FMD_PITCH && em != 0.0f ? fm_exp2f(em * 2.0f) : 1.0f) *   /* +-24 st */
+                       (c->half ? 2.0f : 1.0f);   /* (a half-rate voice's phases step twice as far) */
+    const float mod_t = c->env_dst == FMD_TIMBRE ? em : 0.0f;
+    const float mod_s = c->env_dst == FMD_SHAPE ? em : 0.0f;
+    const float mod_g2 = c->env_dst == FMD_GEN2 ? em : 0.0f;
+
+    switch (c->src) {
+    case FL_WT: SY_FAR(fl_wt_run)(v, xl, xr, m, pmul, mod_t, mod_s); break;
+    case FL_FM: SY_FAR(fl_fm_run)(v, xl, xr, m, pmul, mod_t, mod_s); break;
+    case FL_CHORD: SY_FAR(fl_chord_run)(v, xl, xr, m, pmul, mod_s); break;
+    case FL_MODAL: fl_modal_run(v, xl, xr, m, mod_t); break;
+    case FL_SAMPLE: fl_sample_run(v, xl, xr, m, pmul); break;
+    default: SY_FAR(fl_analog_run)(v, xl, xr, m, pmul, mod_t, mod_s); break;
+    }
+
+    {
+        const float g2l = fm_clampf(c->g2_lvl + mod_g2, 0.0f, 1.0f);
+        if (c->g2_mode != FG2_OFF && g2l > 0.002f)
+            fl_g2_run(v, xl, xr, m, pmul, g2l);
+    }
+    {
+        const float sh = fm_clampf(c->shaper + (c->env_dst == FMD_SHAPE ? em * 0.5f : 0.0f), 0.0f, 1.0f);
+        if (c->sub_lvl > 0.002f || sh > 0.005f || c->drift)
+            fl_sub_shape(v, xl, xr, m, pmul, sh);
     }
 }
 
@@ -1756,6 +1928,7 @@ static void voice_start(synth_t *s, voice_t *v, int note, int vel, int glide_ms,
         v->un_cap = KNIT_MAX;                         /* (synth_prepare's budget replaces it before the first chunk) */
     }
     v->fresh = 1;
+    vcache_reset(&v_cache[v->vi % NVOICE]);
 }
 
 static int analog_saws(const synth_t *s, int trk)
@@ -2201,6 +2374,7 @@ void synth_init(synth_t *s, uint8_t (*par)[NTP])
         s->split[i] = -1;
     }
     for (int i = 0; i < NVOICE; i++) {
+        vcache_reset(&v_cache[i]);
         s->v[i].vi = (uint8_t)i;
         s->v[i].mod_slot = s->v[i].mod_slot_pend = FL_MOD_NONE;
         s->v[i].rng = 0x5A3C96E1u + (uint32_t)i * 0x9E3779B9u;
@@ -2418,9 +2592,23 @@ void synth_prepare(synth_t *s, uint32_t n)
     for (i = 0; i < NTRK; i++) {
         trk_t *t = &s->t[i];
         int type = P(s, i, TP_LTYPE), dest = P(s, i, TP_LDEST), lx = P(s, i, TP_LX), lx2 = P(s, i, TP_LX2);
-        float dph = lfo_hz(P(s, i, TP_LSPEED), s->bpm) * CHUNK_S, amt = (float)P(s, i, TP_LAMT);
+        float dph = 0.0f, amt = (float)P(s, i, TP_LAMT);
         float vib = 0.0f, vol = 0.0f, pk = 0.0f, pump_k = 0.0f;
         int td;
+        t->ldest = LD_NONE;
+        lfo_x[i][0] = 0;
+        t->lscale = 1.0f;
+        t->lf_in = t->lf_out = 0.0f;
+        if (P(s, i, TP_ENGINE) == EG_DRUMLINE) {
+            t->me_p[0] = t->me_p[1] = LD_NONE;
+            pk = tpk[i];
+            {
+                uint32_t q = (uint32_t)(fm_minf(pk, 2.0f) * 16383.5f), old = synth_peak[i];
+                old = old - (old >> 4);
+                synth_peak[i] = (uint16_t)(q > old ? q : old);
+            }
+            continue;
+        }
         {
             float target = (float)t->perf.pitch_c;
             if (t->pb_snap || nck <= 1) {
@@ -2433,10 +2621,6 @@ void synth_prepare(synth_t *s, uint32_t n)
             t->pb_last = target;
             t->pb_snap = 0;
         }
-        t->ldest = LD_NONE;
-        lfo_x[i][0] = 0;
-        t->lscale = 1.0f;
-        t->lf_in = t->lf_out = 0.0f;
         if (type == LT_WAVE || type == LT_DRIFT) {
             const int dg = dest & 3;
             const int d = lx < 4 ? (dg == LD_SYNTH ? FL_LD_TP[P(s, i, TP_E1) % NFL_SRC][lx] : LD_TP[dg][lx])
@@ -2451,57 +2635,68 @@ void synth_prepare(synth_t *s, uint32_t n)
             }
             if (type == LT_DRIFT)
                 fade_secs(lx2, &t->lf_in, &t->lf_out);
+            dph = lfo_hz(P(s, i, TP_LSPEED), s->bpm) * CHUNK_S;
         } else if (type == LT_WOBBLE) {
             fade_secs(lx, &t->lf_in, &t->lf_out);
             vib = (amt - 64.0f) * (100.0f / 63.0f);
             vol = ((float)dest - 64.0f) * (1.0f / 63.0f);
+            dph = lfo_hz(P(s, i, TP_LSPEED), s->bpm) * CHUNK_S;
         }
         me_prepare(s, i);
         td = type != LT_PUMP ? P2(s, i, TP_DUCK) : 0;
-        for (k = 0; k < nck; k++) {
-            float ph = t->lfo_ph + dph, val = 0.0f, pitch = 0.0f, gain = 1.0f;
-            if (ph >= 1.0f) {
-                ph -= 1.0f;
-                t->lfo_sh = frand(&t->rng);
+        if ((type == LT_OFF || (type == LT_PUMP && t->duck <= 1e-4f && t->duck_hold <= 0.0f)) &&
+            (td == 0 || t->duck <= 1e-4f)) {
+            for (k = 0; k < nck; k++) {
+                t->loff[k] = 0.0f;
+                t->lpitch[k] = 0.0f;
+                t->lgain[k] = 1.0f;
             }
-            t->lfo_ph = ph;
-            switch (type) {
-            case LT_WAVE:
-                val = (lx2 == 4 ? t->lfo_sh : lfo_wave_value(lx2, ph)) * (amt - 64.0f) * (127.0f / 63.0f) * t->lscale;
-                break;
-            case LT_DRIFT: {
-                float sm = fm_minf(4.0f * dph, 1.0f);
-                t->lfo_sm += (t->lfo_sh - t->lfo_sm) * sm;
-                val = (0.5f + 0.5f * t->lfo_sm) * amt * t->lscale;
-                break;
-            }
-            case LT_WOBBLE: {
-                float w = lfo_wave_trem(lx2, ph);
-                pitch = w * vib;
-                gain = vol >= 0.0f ? 1.0f - vol * (0.5f - 0.5f * w) : 1.0f + vol * (0.5f + 0.5f * w);
-                break;
-            }
-            case LT_PUMP:
-                if (t->duck_hold > 0.0f)
-                    t->duck_hold -= CHUNK_S;
-                else {
-                    if (pump_k == 0.0f)
-                        pump_k = fm_expf(-6.9f * CHUNK_S / env_seconds((float)lx * (1.0f / 127.0f)));
-                    t->duck *= pump_k;
+        } else {
+            for (k = 0; k < nck; k++) {
+                float ph = t->lfo_ph + dph, val = 0.0f, pitch = 0.0f, gain = 1.0f;
+                if (ph >= 1.0f) {
+                    ph -= 1.0f;
+                    t->lfo_sh = frand(&t->rng);
                 }
-                gain = 1.0f - amt * (1.0f / 127.0f) * t->duck;
-                break;
-            default: break;
+                t->lfo_ph = ph;
+                switch (type) {
+                case LT_WAVE:
+                    val = (lx2 == 4 ? t->lfo_sh : lfo_wave_value(lx2, ph)) * (amt - 64.0f) * (127.0f / 63.0f) * t->lscale;
+                    break;
+                case LT_DRIFT: {
+                    float sm = fm_minf(4.0f * dph, 1.0f);
+                    t->lfo_sm += (t->lfo_sh - t->lfo_sm) * sm;
+                    val = (0.5f + 0.5f * t->lfo_sm) * amt * t->lscale;
+                    break;
+                }
+                case LT_WOBBLE: {
+                    float w = lfo_wave_trem(lx2, ph);
+                    pitch = w * vib;
+                    gain = vol >= 0.0f ? 1.0f - vol * (0.5f - 0.5f * w) : 1.0f + vol * (0.5f + 0.5f * w);
+                    break;
+                }
+                case LT_PUMP:
+                    if (t->duck_hold > 0.0f)
+                        t->duck_hold -= CHUNK_S;
+                    else {
+                        if (pump_k == 0.0f)
+                            pump_k = fm_expf(-6.9f * CHUNK_S / env_seconds((float)lx * (1.0f / 127.0f)));
+                        t->duck *= pump_k;
+                    }
+                    gain = 1.0f - amt * (1.0f / 127.0f) * t->duck;
+                    break;
+                default: break;
+                }
+                if (td > 0 && t->duck > 1e-4f) {
+                    if (duck_k == 0.0f)
+                        duck_k = fm_expf(-6.9f * CHUNK_S / 0.14f);
+                    t->duck = fm_flush(t->duck * duck_k);
+                    gain *= 1.0f - (float)td * (0.94f / 127.0f) * t->duck;
+                }
+                t->loff[k] = val;
+                t->lpitch[k] = pitch;
+                t->lgain[k] = gain;
             }
-            if (td > 0 && t->duck > 1e-4f) {
-                if (duck_k == 0.0f)
-                    duck_k = fm_expf(-6.9f * CHUNK_S / 0.14f);
-                t->duck = fm_flush(t->duck * duck_k);
-                gain *= 1.0f - (float)td * (0.94f / 127.0f) * t->duck;
-            }
-            t->loff[k] = val;
-            t->lpitch[k] = pitch;
-            t->lgain[k] = gain;
         }
         pk = tpk[i];
         {
@@ -2681,9 +2876,14 @@ float slot_picture(const uint8_t *par, int q, int mix, float u)
 /* ------------------------------------------------------------ the chunk --- */
 static void voice_pitch(synth_t *s, voice_t *v)
 {
-    v->c.freq = 440.0f * fm_exp2f((v->pitch_cur - 69.0f + v->c.pitch_off * 0.01f) * (1.0f / 12.0f));
-    if (v->c.freq > 18000.0f)
-        v->c.freq = 18000.0f;
+    vcache_t *vc = &v_cache[v->vi % NVOICE];
+    float psum = v->pitch_cur + v->c.pitch_off * 0.01f;
+    if (psum != vc->freq_in) {
+        vc->freq_in = psum;
+        v->c.freq = 440.0f * fm_exp2f((psum - 69.0f) * (1.0f / 12.0f));
+        if (v->c.freq > 18000.0f)
+            v->c.freq = 18000.0f;
+    }
     flora_prep(v, s->bpm, s->load_pred);
 }
 
@@ -2903,14 +3103,23 @@ static void voice_chunk(synth_t *s, voice_t *v)
     res = fm_clampf((pf(s, trk, TP_RES, dest, off) + (gd == GD_RES ? g : 0.0f)) * (1.0f / 127.0f), 0.0f, 1.0f);
     if (!v->fresh)
         res = glide_to(c->kres * 0.25f, res);
-    c->kq = 2.0f * fm_exp2f(-res * 4.3f);
-    c->kres = res * 4.0f;
-    c->ftype = (uint8_t)P(s, trk, TP_FTYPE);
-    if (c->ftype >= NFT)
-        c->ftype = FT_LP24;
     {
-        const int hv = P2(s, trk, TP_HPF);
-        c->hpk = hv ? 1.0f - fm_expf(-FM_TWO_PI * 20.0f * fm_exp2f((float)hv * (6.64f / 127.0f)) * INV_SR) : 0.0f;
+        vcache_t *vc = &v_cache[v->vi % NVOICE];
+        if (res != vc->res_in) {
+            vc->res_in = res;
+            c->kq = 2.0f * fm_exp2f(-res * 4.3f);
+            c->kres = res * 4.0f;
+        }
+        c->ftype = (uint8_t)P(s, trk, TP_FTYPE);
+        if (c->ftype >= NFT)
+            c->ftype = FT_LP24;
+        {
+            const uint8_t hv = (uint8_t)P2(s, trk, TP_HPF);
+            if (hv != vc->hpf_in) {
+                vc->hpf_in = hv;
+                c->hpk = hv ? 1.0f - fm_expf(-FM_TWO_PI * 20.0f * fm_exp2f((float)hv * (6.64f / 127.0f)) * INV_SR) : 0.0f;
+            }
+        }
     }
     c->mute = t->perf.mute & 1u;
 #ifdef PLAT_HOST
@@ -2993,6 +3202,12 @@ static void voice_steal(synth_t *s, voice_t *v)
     voice_config_now(s, v);
 }
 
+/* Pade [5/4] tan(x) on [0, 1.43] (cutoffs up to 20 kHz, within 0.01% to 8 kHz, 0.1% at 20 kHz; 1 div vs 2 trig calls) */
+static inline float sy_tan(float x)
+{
+    const float x2 = x * x;
+    return x * (945.0f + x2 * (-105.0f + x2)) / (945.0f + x2 * (-420.0f + x2 * 15.0f));
+}
 static void voice_subblock(synth_t *s, voice_t *v, int aligned)
 {
     cfg_t *c;
@@ -3040,8 +3255,8 @@ static void voice_subblock(synth_t *s, voice_t *v, int aligned)
         float f1 = VF1[idx] + (VF1[idx + 1] - VF1[idx]) * fr;
         float f2 = VF2[idx] + (VF2[idx + 1] - VF2[idx]) * fr;
         float qf = fm_clampf(c->kq * 0.42f, 0.09f, 0.45f);
-        float g1 = fm_tanf(FM_PI * f1 * INV_SR);
-        float g2 = fm_tanf(FM_PI * f2 * INV_SR);
+        float g1 = sy_tan(FM_PI * f1 * INV_SR);
+        float g2 = sy_tan(FM_PI * f2 * INV_SR);
         v->a1 = 1.0f / (1.0f + g1 * (g1 + qf));
         v->a2 = g1 * v->a1;
         v->a3 = g1 * v->a2;
@@ -3049,7 +3264,7 @@ static void voice_subblock(synth_t *s, voice_t *v, int aligned)
         v->b2 = g2 * v->b1;
         v->b3 = g2 * v->b2;
     } else {
-        g = fm_tanf(FM_PI * fm_minf(hz, 0.45f * SY_SR) * isr);
+        g = sy_tan(FM_PI * fm_minf(hz, 0.45f * SY_SR) * isr);
         v->a1 = 1.0f / (1.0f + g * (g + c->kq));
         v->a2 = g * v->a1;
         v->a3 = g * v->a2;
@@ -3077,101 +3292,13 @@ static void voice_subblock(synth_t *s, voice_t *v, int aligned)
 }
 
 /* ----------------------------------------------------------- sample loops --- */
-/* A voice's filter and output mix in one pass, so the filter's dependent chain and the gains' independent arithmetic
-   overlap in the FPU. Only the filters most voices use have a copy (each costs flash; HP12 and BP12 share one, which
-   picks its output per sample as `svf` says): a mono voice's LP24, LADDER, LP12, HP12, BP12 and ACID, and a stereo
-   voice's LP24 (`stereo`: xr is the right channel, through LP24 too). Every other voice filters in flt_channel and
-   mixes in out_mono / out_stereo. */
-SY_INLINE void sample_loop(voice_t *v, float *xl, float *xr, float *l, float *r, float *s1, float *s2, int k,
-                           const int ftype, const int svf, const int stereo)
-{
-    const cfg_t *c = &v->c;
-    const float a1 = v->a1, a2 = v->a2, a3 = v->a3, b1 = v->b1, b2 = v->b2, b3 = v->b3;
-    const float es = v->amp_step, sgs = v->sg_step, gls = v->gl_step, grs = v->gr_step;
-    const float g1 = c->g1, g2 = c->g2, wide = stereo ? 1.41421356f : 1.0f;
-    const float lcomp = 1.0f + b2 * 0.25f, kq = c->kq;
-    const int sends = g1 > 0.0f || g2 > 0.0f;
-    float f0 = v->f[0], f1 = v->f[1], f2 = v->f[2], f3 = v->f[3], f4 = v->f[4], f5 = v->f[5], f6 = v->f[6], f7 = v->f[7];
-    float e = v->amp_cur, sg = v->steal_gain, glc = v->glc, grc = v->grc, pk = 0.0f;
-    for (int j = 0; j < k; j++) {
-        float yl, yr, ol, or_, a;
-        if (ftype == FT_LADDER) {
-            float u = xl[j] - b2 * soft3(f3);
-            f0 += b1 * (u - f0);
-            f1 += b1 * (f0 - f1);
-            f2 += b1 * (f1 - f2);
-            f3 += b1 * (f2 - f3);
-            yl = f3 * lcomp;
-        } else if (ftype == FT_ACID) {
-            /* 18 dB diode-ladder with HPF in resonance feedback (f3 = HPF state) */
-            float hp = f2 - f3;
-            f3 += 0.08f * hp;
-            float u = soft3(xl[j] * 1.15f - b2 * soft3(hp * 1.35f));
-            f0 += b1 * (u - f0);
-            f1 += b1 * (f0 - f1);
-            f2 += b1 * (f1 - f2);
-            yl = f2 * (1.0f + b2 * 0.22f);
-        } else {
-            float t3 = xl[j] - f1, t1 = a1 * f0 + a2 * t3, t2 = f1 + a2 * f0 + a3 * t3;
-            f0 = 2.0f * t1 - f0;
-            f1 = 2.0f * t2 - f1;
-            yl = svf == FT_HP12 ? xl[j] - kq * t1 - t2 : svf == FT_BP12 ? kq * t1 : t2;
-            if (ftype == FT_LP24) {
-                float w3 = yl - f3, w1 = b1 * f2 + b2 * w3, w2 = f3 + b2 * f2 + b3 * w3;
-                f2 = 2.0f * w1 - f2;
-                f3 = 2.0f * w2 - f3;
-                yl = w2;
-            }
-        }
-        if (stereo) {
-            float u3 = xr[j] - f5, u1 = a1 * f4 + a2 * u3, u2 = f5 + a2 * f4 + a3 * u3;
-            float w3, w1, w2;
-            f4 = 2.0f * u1 - f4;
-            f5 = 2.0f * u2 - f5;
-            w3 = u2 - f7;
-            w1 = b1 * f6 + b2 * w3;
-            w2 = f7 + b2 * f6 + b3 * w3;
-            f6 = 2.0f * w1 - f6;
-            f7 = 2.0f * w2 - f7;
-            yr = w2;
-        } else {
-            yr = yl;
-        }
-        e += es;
-        sg += sgs;
-        glc += gls;
-        grc += grs;
-        a = e * sg * wide;
-        ol = yl * a * glc;
-        or_ = yr * a * grc;
-        l[j] += ol;
-        r[j] += or_;
-        if (sends) {
-            float mono = (ol + or_) * 0.5f;
-            s1[j] += mono * g1;
-            s2[j] += mono * g2;
-        }
-        yl = fm_fabsf(yl);
-        if (yl > pk)
-            pk = yl;
-    }
-    v->amp_cur = e;
-    v->steal_gain = sg;
-    v->glc = glc;
-    v->grc = grc;
-    pk *= e * sg * wide * (glc > grc ? glc : grc);
-    if (pk > v->peak)
-        v->peak = pk;
-    v->f[0] = fm_flush(f0); v->f[1] = fm_flush(f1); v->f[2] = fm_flush(f2); v->f[3] = fm_flush(f3);
-    if (stereo) {
-        v->f[4] = fm_flush(f4); v->f[5] = fm_flush(f5); v->f[6] = fm_flush(f6); v->f[7] = fm_flush(f7);
-    }
-}
-
+/* Filters and output mix run out of zero-wait-state SRAM (flt_channel, out_mono, out_stereo), avoiding 13+ KB of
+   XIP flash duplication and register spills across both cores while keeping bl[0..15] hot in L1 data cache. */
 SY_INLINE void flt_loop(voice_t *v, float *x, int k, const int ftype, const int ch)
 {
     const float a1 = v->a1, a2 = v->a2, a3 = v->a3, b1 = v->b1, b2 = v->b2, b3 = v->b3, kq = v->c.kq;
     const float lcomp = 1.0f + b2 * 0.25f;
+    const float qf_g = ftype == FT_FORMANT ? fm_clampf(kq * 0.42f, 0.09f, 0.45f) * 1.1f : 0.0f;
     float *f = v->f + 4 * ch;
     float f0 = f[0], f1 = f[1], f2 = f[2], f3 = f[3];
     for (int j = 0; j < k; j++) {
@@ -3198,8 +3325,7 @@ SY_INLINE void flt_loop(voice_t *v, float *x, int k, const int ftype, const int 
             float w3 = x[j] - f3, w1 = b1 * f2 + b2 * w3, w2 = f3 + b2 * f2 + b3 * w3;
             f2 = 2.0f * w1 - f2;
             f3 = 2.0f * w2 - f3;
-            float qf = fm_clampf(kq * 0.42f, 0.09f, 0.45f);
-            y = soft3((t1 + w1) * (qf * 1.1f) + x[j] * 0.16f);
+            y = soft3((t1 + w1) * qf_g + x[j] * 0.16f);
         } else {
             float t3 = x[j] - f1, t1 = a1 * f0 + a2 * t3, t2 = f1 + a2 * f0 + a3 * t3;
             f0 = 2.0f * t1 - f0;
@@ -3236,7 +3362,7 @@ SY_INLINE void out_loop(voice_t *v, const float *xl, const float *xr, float *l, 
     const cfg_t *c = &v->c;
     const float es = v->amp_step, sgs = v->sg_step, gls = v->gl_step, grs = v->gr_step;
     const float g1 = c->g1, g2 = c->g2, wide = stereo ? 1.41421356f : 1.0f;
-    const int sends = g1 > 0.0f || g2 > 0.0f;
+    const int has_s1 = g1 > 0.0f, has_s2 = g2 > 0.0f, sends = has_s1 || has_s2;
     float e = v->amp_cur, sg = v->steal_gain, glc = v->glc, grc = v->grc, pk = 0.0f;
     for (int j = 0; j < k; j++) {
         float yl = xl[j], yr = stereo ? xr[j] : yl, ol, or_, a;
@@ -3245,14 +3371,20 @@ SY_INLINE void out_loop(voice_t *v, const float *xl, const float *xr, float *l, 
         glc += gls;
         grc += grs;
         a = e * sg * wide;
-        ol = yl * a * glc;
-        or_ = yr * a * grc;
+        if (stereo) {
+            ol = yl * a * glc;
+            or_ = yr * a * grc;
+        } else {
+            float ag = yl * a;
+            ol = ag * glc;
+            or_ = ag * grc;
+        }
         l[j] += ol;
         r[j] += or_;
         if (sends) {
             float mono = (ol + or_) * 0.5f;
-            s1[j] += mono * g1;
-            s2[j] += mono * g2;
+            if (has_s1) s1[j] += mono * g1;
+            if (has_s2) s2[j] += mono * g2;
         }
         yl = fm_fabsf(yl);
         if (yl > pk)
@@ -3380,55 +3512,33 @@ static void voice_samples(synth_t *s, voice_t *v, float *l, float *r, float *s1,
         }
         if (v->c.hpk > 0.0f && n > 0) {
             const float hk = half ? v->c.hpk * (2.0f - v->c.hpk) : v->c.hpk;
-            low_cut(hk, v->hp, xl, n);
+            SY_FAR(low_cut)(hk, v->hp, xl, n);
             if (v->c.stereo)
-                low_cut(hk, v->hp + 2, xr, n);
+                SY_FAR(low_cut)(hk, v->hp + 2, xr, n);
         }
-#define SL(ft, svf) sample_loop(v, bl, br, l + i, r + i, s1 + i, s2 + i, k, ft, svf, 0)
-        int fused = 1;
-        if (half || ramp) {
-            fused = 0;
-        } else if (v->c.stereo && v->c.ctype == EF_OFF && v->c.ftype == FT_LP24) {
-            sample_loop(v, bl, br, l + i, r + i, s1 + i, s2 + i, k, FT_LP24, FT_LP12, 1);
-        } else if (!v->c.stereo && v->c.ctype == EF_OFF) {
-            switch (v->c.ftype) {
-            case FT_LP24: SL(FT_LP24, FT_LP12); break;
-            case FT_LADDER: SL(FT_LADDER, FT_LP12); break;
-            case FT_LP12: SL(FT_LP12, FT_LP12); break;
-            case FT_ACID: SL(FT_ACID, FT_LP12); break;
-            case FT_HP12:
-            case FT_BP12: SL(FT_LP12, v->c.ftype); break;
-            default: fused = 0; break;
-            }
-        } else {
-            fused = 0;
-        }
-        if (!fused) {                            /* (one call a chunk each: their loops stay inlined in them) */
-            if (n > 0) {
-                flt_channel(v, xl, n, 0);
-                if (v->c.stereo)
-                    flt_channel(v, xr, n, 1);
-            }
-            if (half) {
-                hb_up(h->s, &h->p[0], h->y, hl, bl, lead, n, k);
-                if (v->c.stereo)
-                    hb_up(h->s + 2, &h->p[1], h->y + 2, hr, br, lead, n, k);
-            } else if (ramp) {
-                const int nr = k < h->br ? k : h->br;
-                hb_ramp(h, 0, bl, nr);
-                if (v->c.stereo)
-                    hb_ramp(h, 1, br, nr);
-                h->arm = 0;
-                h->br = (uint8_t)(h->br - nr);
-            }
-            if (v->c.ctype != EF_OFF)
-                efx_char_stage(v->c.cx, v->cz, v->c.ctype, v->c.stereo, bl, br, k);
+        if (n > 0) {
+            SY_FAR(flt_channel)(v, xl, n, 0);
             if (v->c.stereo)
-                out_stereo(v, bl, br, l + i, r + i, s1 + i, s2 + i, k);
-            else
-                out_mono(v, bl, l + i, r + i, s1 + i, s2 + i, k);
+                SY_FAR(flt_channel)(v, xr, n, 1);
         }
-#undef SL
+        if (half) {
+            SY_FAR(hb_up)(h->s, &h->p[0], h->y, hl, bl, lead, n, k);
+            if (v->c.stereo)
+                SY_FAR(hb_up)(h->s + 2, &h->p[1], h->y + 2, hr, br, lead, n, k);
+        } else if (ramp) {
+            const int nr = k < h->br ? k : h->br;
+            hb_ramp(h, 0, bl, nr);
+            if (v->c.stereo)
+                hb_ramp(h, 1, br, nr);
+            h->arm = 0;
+            h->br = (uint8_t)(h->br - nr);
+        }
+        if (v->c.ctype != EF_OFF)
+            efx_char_stage(v->c.cx, v->cz, v->c.ctype, v->c.stereo, bl, br, k);
+        if (v->c.stereo)
+            SY_FAR(out_stereo)(v, bl, br, l + i, r + i, s1 + i, s2 + i, k);
+        else
+            SY_FAR(out_mono)(v, bl, l + i, r + i, s1 + i, s2 + i, k);
         i += k;
         v->pos = (uint16_t)(v->pos + k);
     }
@@ -3870,40 +3980,49 @@ static void bus_out(synth_t *s, int core, int trk, float *bl, float *br, float *
             float tg = (float)(tv - 64) * (0.75f / 63.0f);
             float lpl = t->tilt_lp[0], lpr = t->tilt_lp[1];
             for (uint32_t j = 0; j < n; j++) {
-                lpl = fm_flush(lpl + 0.12f * (bl[j] - lpl));
-                lpr = fm_flush(lpr + 0.12f * (br[j] - lpr));
+                lpl += 0.12f * (bl[j] - lpl);
+                lpr += 0.12f * (br[j] - lpr);
                 bl[j] += tg * ((bl[j] - lpl) - lpl);
                 br[j] += tg * ((br[j] - lpr) - lpr);
             }
-            t->tilt_lp[0] = lpl;
-            t->tilt_lp[1] = lpr;
+            t->tilt_lp[0] = fm_flush(lpl);
+            t->tilt_lp[1] = fm_flush(lpr);
         }
     }
-    if (!t->wetq && !(t->perf.mute & 2u)) {
-        for (uint32_t j = 0; j < n; j++) {
-            float ol = bl[j] * g, or_ = br[j] * g, mono = (ol + or_) * 0.5f;
-            g += dg;
-            l[j] += ol;
-            r[j] += or_;
-            s1[j] += mono * k1;
-            s2[j] += mono * k2;
-            bl[j] = ol + or_;
+    {
+        const int has_s1 = k1 != 0.0f, has_s2 = k2 != 0.0f, sends = has_s1 || has_s2;
+        if (!t->wetq && !(t->perf.mute & 2u)) {
+            for (uint32_t j = 0; j < n; j++) {
+                float ol = bl[j] * g, or_ = br[j] * g;
+                g += dg;
+                l[j] += ol;
+                r[j] += or_;
+                if (sends) {
+                    float mono = (ol + or_) * 0.5f;
+                    if (has_s1) s1[j] += mono * k1;
+                    if (has_s2) s2[j] += mono * k2;
+                }
+                bl[j] = ol + or_;
+            }
+        } else {
+            const int q0 = t->wetq, st = (int)((n * 255u + 219u) / 220u);
+            const int q1 = t->perf.mute & 2u ? (q0 + st > 255 ? 255 : q0 + st) : (q0 - st < 0 ? 0 : q0 - st);
+            float d = (float)(255 - q0) * (1.0f / 255.0f), dd = (float)(q0 - q1) * (1.0f / 255.0f) / (float)n;
+            for (uint32_t j = 0; j < n; j++) {
+                float ol = bl[j] * g, or_ = br[j] * g;
+                g += dg;
+                d += dd;
+                l[j] += ol * d;
+                r[j] += or_ * d;
+                if (sends) {
+                    float mono = (ol + or_) * 0.5f;
+                    if (has_s1) s1[j] += mono * k1;
+                    if (has_s2) s2[j] += mono * k2;
+                }
+                bl[j] = ol + or_;
+            }
+            t->wetq = (uint8_t)q1;
         }
-    } else {
-        const int q0 = t->wetq, st = (int)((n * 255u + 219u) / 220u);
-        const int q1 = t->perf.mute & 2u ? (q0 + st > 255 ? 255 : q0 + st) : (q0 - st < 0 ? 0 : q0 - st);
-        float d = (float)(255 - q0) * (1.0f / 255.0f), dd = (float)(q0 - q1) * (1.0f / 255.0f) / (float)n;
-        for (uint32_t j = 0; j < n; j++) {
-            float ol = bl[j] * g, or_ = br[j] * g, mono = (ol + or_) * 0.5f;
-            g += dg;
-            d += dd;
-            l[j] += ol * d;
-            r[j] += or_ * d;
-            s1[j] += mono * k1;
-            s2[j] += mono * k2;
-            bl[j] = ol + or_;
-        }
-        t->wetq = (uint8_t)q1;
     }
     t->bus_g = t->bus_gn;
     if (synth_tap[core != 0].p) {

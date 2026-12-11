@@ -86,6 +86,17 @@ if (emu) {
     n++;
   }
   check(`the level fit: ${n} presets' volumes in the emulator as in the simulator (within 2; worst ${worst})`, worst <= 2);
+  // a chord's peak moves several dB with the voices' random start phases, which follow the time since boot: a fit does
+  // not depend on the fits before it (each preset again, in the other order, and a second time)
+  let moved = 0;
+  const first = sample.map(([, out]) => C.levelFit(emu, T, C.buildPreset(T, "x", out)));
+  for (let k = sample.length - 1; k >= 0; k--) {
+    const again = C.levelFit(emu, T, C.buildPreset(T, "x", sample[k][1]));
+    if (again.vol !== first[k].vol || again.pk !== first[k].pk) {
+      if (!moved++) console.log(`    ${sample[k][0]}: ${first[k].pk.toFixed(1)} dB then ${again.pk.toFixed(1)} dB`);
+    }
+  }
+  check(`the level fit does not depend on the fits before it (${sample.length} presets, again in reverse order)`, moved === 0);
 }
 console.log(bad ? "CONVERT WEB TESTS FAILED" : "convert web tests passed");
 process.exit(bad ? 1 : 0);

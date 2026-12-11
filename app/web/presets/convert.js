@@ -268,9 +268,18 @@ export async function bootEmu(wasm) {
   if (!ex.soundplant_x_chord_peak) throw new Error("This site's emulator is older than its presets page.");
   return { ex, mem };
 }
+// A chord's peak moves several dB with the voices' random start phases, which follow the time since boot. So every fit starts
+// from a boot and the simulator's wait before its chord (soundplant_presets.py chord_peak, "wait 2500"): a preset's level is
+// then the same whichever presets were fitted before it, and the simulator's.
+const SETTLE_MS = 2500;
+function restartEmu(emu) {
+  emu.ex.web_boot();
+  for (let left = Math.round(SETTLE_MS * 44.1); left > 0; left -= 1024) emu.ex.web_render(Math.min(left, 1024));
+}
 // a preset's raw bytes with its volume set so a two-octave chord peaks at LEVEL_DB (soundplant_presets.py level_fit): the
 // chord measured at half the volume (12 dB down: clear of the output's ceiling) -> { raw, pk, vol }
 export function levelFit(emu, T, raw) {
+  restartEmu(emu);
   const vi = volIndex(T), vol = raw[vi] || 100, low = Math.max(1, pyRound(vol / 2));
   const probe = raw.slice();
   probe[vi] = low;

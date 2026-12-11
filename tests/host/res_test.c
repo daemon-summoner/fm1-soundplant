@@ -30,7 +30,7 @@ static int inside(const uint8_t *p, uint32_t n) { return p >= region && n <= reg
 /* the readers the app takes the rest of the region by, each its own section */
 static const struct { const char *tag, *name; const uint8_t *(*get)(uint32_t *); } SEC[] = {
     {"WTB1", "the wavetables", res_wavetables}, {"DMS1", "the demo songs", res_demos}, {"KIT1", "the kits", res_kits},
-    {"HLP1", "the help cards", res_cards}, {"PRS1", "the presets", res_presets}};
+    {"HLP1", "the help cards", res_cards}, {"PRS1", "the presets", res_presets}, {"RPG1", "the Bard RPG sprites", res_rpg}};
 #define NSEC ((uint32_t)(sizeof SEC / sizeof SEC[0]))
 static uint32_t sec_tag(uint32_t k) { return RES_TAG(SEC[k].tag[0], SEC[k].tag[1], SEC[k].tag[2], SEC[k].tag[3]); }
 

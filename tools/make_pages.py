@@ -299,10 +299,10 @@ __STATUS__
     </div>
   </article>
   <article class="fcard">
-    <img src="img/screen-garden.png" width="240" height="240" alt="Garden Perform Desk: a vibrating plate with seeds on its still lines and a lantern for each track on the rim">
+    <img src="img/screen-garden.png" width="240" height="240" alt="Garden Perform Desk: eight pixel-art track bards fighting on Coral Coast at sunset above the four global macro knobs">
     <div>
-      <h3>Garden Perform Desk &amp; Vibrating Plate</h3>
-      <p>Seeds thrown from eight track lanterns roll to the still lines of a vibrating plate and bloom there, plus 4 live performance macros: <b>ENERGY</b>, <b>EVOLVE</b>, <b>CHORDS</b> conductor, and <b>BLOOM</b>.</p>
+      <h3>Garden Perform Desk &amp; 8-Bard Band RPG</h3>
+      <p>Every active track fields a dynamic pixel-art bard across 6 worlds with relics, Party REPEL waves, and mechanical slot-machine chest rolls — plus 4 live performance macros: <b>ENERGY</b>, <b>EVOLVE</b>, <b>CHORDS</b> conductor, and <b>BLOOM</b>.</p>
     </div>
   </article>
   <article class="fcard">

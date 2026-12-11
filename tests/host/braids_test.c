@@ -14,7 +14,6 @@
 #include "instr_count.h"                       /* instr_now, ns_now */
 #include "synth.h"
 #include "wt_res.h"                               /* wt_host_init: the wavetable engine's tables */
-int synth_sizeof(void);
 
 static int bad;
 static void check(const char *what, int ok)
@@ -141,7 +140,6 @@ int main(void)
 {
     int e, m, n, b, k;
     wt_host_init();
-    printf("synth_t %d bytes of %d\n", synth_sizeof(), SYNTH_BYTES);
 
     /* bounded and finite: every model, knobs at corners and the middle, notes 24..108 */
     for (e = 0; e < NENG; e++) {

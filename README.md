@@ -17,7 +17,7 @@ SoundPlant is a fork of LOOM-8 by Charles Vestal (https://github.com/charlesvest
 
 <p align="center">
   <b>Turn the $50 M-VAVE FM-1 into an OP-XY-inspired generative pocket groovebox.</b><br>
-  Eight tracks, with one unified <b>Flora</b> synth engine playing every track's voices from a shared 16-voice pool, a 4-mode live <b>Generative Suite</b>, a 9-style <b>Scene &amp; 4-Scene Song Generator</b>, an <b>8-slot History Time Machine</b>, a <b>Garden Perform Desk</b> that draws the music as a vibrating plate, and a sequencer of up to 256 steps with locks, conditions, weave, throws, and USB / Bluetooth / TRS MIDI.
+  Eight tracks, with one unified <b>Flora</b> synth engine playing every track's voices from a shared 16-voice pool, a 4-mode live <b>Generative Suite</b>, a 9-style <b>Scene &amp; 4-Scene Song Generator</b>, an <b>8-slot History Time Machine</b>, a <b>Garden Perform Desk</b> powered by an 8-bard pixel-art <b>Band RPG</b> visualizer, and a sequencer of up to 256 steps with locks, conditions, weave, throws, and USB / Bluetooth / TRS MIDI.
 </p>
 
 ---
@@ -27,11 +27,11 @@ SoundPlant is a fork of LOOM-8 by Charles Vestal (https://github.com/charlesvest
 <table>
   <tr>
     <td valign="middle" width="370">
-      <img src="docs/img/readme-demo.png" width="350" alt="Live capture of SoundPlant firmware running in the flora cyan-to-purple theme: Garden Perform Desk, Flora synth worlds (Acid 303, Wavetable, FM 2-OP, Chord), Gen Contour & Timbre lane, and Arrange.">
+      <img src="docs/img/readme-demo.png" width="350" alt="Live capture of SoundPlant firmware running in the flora cyan-to-purple theme: Garden Perform Desk 8-Bard Band RPG across Coral Coast, Lantern City slot-machine chest roll, and Astral Spire, plus Flora synth worlds and Arrange.">
     </td>
     <td valign="middle">
       <b>Real 44.1 kHz firmware, captured straight from the FM-1 engine.</b><br><br>
-      Watch the <b>Garden Perform Desk</b> shake seeds to the still lines of a vibrating plate, morph through <b>Flora's</b> bespoke synth views (Acid 303, Wavetable, FM 2-OP, Chord keyboard), ride the <b>Contour &amp; Timbre Gen</b> lanes, and jump into <b>Arrange</b> with per-track synth badges.<br><br>
+      Watch the <b>Garden Perform Desk</b> turn your eight tracks into a live pixel-art <b>Band RPG</b> across Coral Coast, Lantern City (with mechanical slot-machine relic rolls), and Astral Spire, then jump into <b>Flora's</b> bespoke synth views and <b>Arrange</b>.<br><br>
       <ul>
         <li><b>No hardware needed:</b> <a href="https://daemon-summoner.github.io/fm1-soundplant/emu/">Launch the Live Browser Emulator</a> — now with <b>Big Screen / Studio Split mode</b> and a <b>Laptop Hold/Latch Dock</b> for every chorded gesture.</li>
         <li><b>Have an FM-1?</b> <a href="https://daemon-summoner.github.io/fm1-soundplant/install/">Install via Web MIDI</a> in 60 seconds, or read the <a href="docs/MANUAL.md">Manual</a>.</li>
@@ -46,7 +46,7 @@ SoundPlant is a fork of LOOM-8 by Charles Vestal (https://github.com/charlesvest
 
 ## What makes SoundPlant different
 
-SoundPlant keeps LOOM-8's groovebox: eight tracks, step tricks and parameter locks, players, weave, throws, a conductor for chords, scenes and a song, and MIDI over USB, Bluetooth and the TRS jack. It changes what sits on top of it: one deep synth instead of many separate ones, generators you can edit afterwards, and a screen that draws the music as a vibrating plate.
+SoundPlant keeps LOOM-8's groovebox: eight tracks, step tricks and parameter locks, players, weave, throws, a conductor for chords, scenes and a song, and MIDI over USB, Bluetooth and the TRS jack. It changes what sits on top of it: one deep synth instead of many separate ones, generators you can edit afterwards, and a Garden screen that turns your live tracks into an 8-bard musical RPG.
 
 ### Compared with LOOM-8
 
@@ -85,7 +85,7 @@ SoundPlant keeps LOOM-8's groovebox: eight tracks, step tricks and parameter loc
   <tr>
     <td valign="top"><b>Screen</b></td>
     <td valign="top">The firmware's own pages.</td>
-    <td valign="top">The same pages redrawn as anti-aliased vector graphics (knob rings, level meters with falling peak caps, curves, a gliding cursor), and a <b>Garden</b> that is a Chladni plate (see <a href="#the-garden-state-by-state">below</a>).</td>
+    <td valign="top">The same pages redrawn as anti-aliased vector graphics (knob rings, level meters with falling peak caps, curves, a gliding cursor), and a <b>Garden</b> powered by an 8-bard pixel-art <b>Band RPG</b> across six worlds (see <a href="#the-garden-state-by-state">below</a>).</td>
   </tr>
   <tr>
     <td valign="top"><b>In the browser</b></td>
@@ -100,7 +100,7 @@ The [Firmware Hub](https://thefirmwarehub.com/) lists more than four hundred FM-
 
 - **The generators are editing tools, not the whole performance.** Roll a pattern with any of four generators, listen, then **Freeze to Pattern** (or **Plant Static** for a whole scene) and the result is ordinary steps, with locks, conditions, weave and song mode. The Time Machine takes back a roll you liked.
 - **One deep synth on every melodic track.** A layered voice (two generators, a sub oscillator, a wavefolder, seven filters, source-aware LFO targets) on every track instead of a separate engine per track, and a voice pool that spends the chip's time on the voices that cost the most.
-- **A screen that plays along.** The Garden turns each sounding note into a standing wave on a round plate, so a chord draws itself, and the same vector style carries through every page. It is drawn from sparse dots over a flat ground, and on a real FM-1 the animation costs the audio nothing measurable.
+- **A screen that plays along.** The Garden turns each active track into a pixel-art bard whose class follows its engine and Flora synth type, battling endless waves across six architectural worlds with relics, slot-machine chest rolls, and a campfire rest when stopped. Rendered in pure-integer scanline bands, the RPG costs the audio nothing measurable on a real FM-1.
 - **Engineered on the device.** Speed-ups are measured on a real FM-1, not only in the simulator: dark voices render at half rate, the effects and the master chain share the second core, the overload guard steps down on a missed block, and the output stage costs about one percent of the audio budget.
 - **A studio in the browser.** The emulator plays the real firmware, and the Project, Presets, Samples and Export pages edit and render what you made without installing anything.
 
@@ -122,7 +122,7 @@ The [Firmware Hub](https://thefirmwarehub.com/) lists more than four hundred FM-
     </td>
     <td valign="top" width="50%">
       <img src="docs/img/readme-card-garden.svg" width="390" alt="Garden Perform Desk"><br>
-      <b>A vibrating plate you perform.</b> Every sounding note sets a standing wave on a round plate, and seeds thrown from the track lanterns on its rim roll to the still lines and, while the harmony holds, bloom there; the four scenes are seasons. It comes with 4 global macros: <b>ENERGY</b>, <b>EVOLVE</b>, <b>CHORDS</b> (auto-progression conductor), and <b>BLOOM</b>.
+      <b>An 8-bard musical RPG you perform.</b> Every unmuted track sends a pixel-art bard into battle whose class and signature attack follow its engine or Flora synth type, leveling up infinitely across six architectural worlds with relics, Party REPEL waves, and mechanical slot-machine chest rolls — paired with 4 global macros: <b>ENERGY</b>, <b>EVOLVE</b>, <b>CHORDS</b> (auto-progression conductor), and <b>BLOOM</b>.
     </td>
   </tr>
   <tr>
@@ -174,8 +174,8 @@ Real captures from the running FM-1 firmware in SoundPlant's default cyan-to-pur
 <table>
   <tr>
     <td align="center" valign="top" width="25%">
-      <img src="docs/img/screen-garden.png" width="195" alt="SoundPlant Garden Perform Desk: a round plate with seeds in the track colours on its still lines, a lantern for each track on the rim, and the four macro knobs"><br>
-      <sub><b>Garden Perform Desk</b><br>Vibrating plate &amp; macros</sub>
+      <img src="docs/img/screen-garden.png" width="195" alt="SoundPlant Garden Perform Desk: eight pixel-art track bards fighting on Coral Coast at sunset above the four global macro knobs"><br>
+      <sub><b>Garden Perform Desk</b><br>8-Bard Band RPG &amp; macros</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <img src="docs/img/screen-garden-history.png" width="195" alt="Garden Time Machine rewound to H3/4"><br>
@@ -230,43 +230,43 @@ Real captures from the running FM-1 firmware in SoundPlant's default cyan-to-pur
 
 ### The Garden, state by state
 
-The Garden page draws the music as a Chladni plate: a round plate seen from above, a ring of eight lanterns on its rim (one a track), and a moon that is the master level. A note that sounds sets a standing wave on the plate, its pitch class sets the lobes and its octave the rings, and the glowing curves are the still lines where the waves cancel. Seeds in the track colours roll to the still lines, and where the harmony holds they grow into flowers. The four scenes are the seasons. The Garden's `GLITCH` setting tears, folds and blurs the picture on purpose.
+The Garden page turns your eight tracks into the **SoundPlant Band RPG**: an infinite incremental pixel-art adventure driven directly by your music. Each unmuted track fields a bard tinted in its track colour whose class and signature attack dynamically match its engine or Flora synth type — **Drum** seismic fissures, **Acid** lobbed bubbling puddles, **Wavetable** piercing beams, **FM** forked lightning, **Chord** party-buff shockwaves, **Modal** homing musical arrows, **Sample** boomerang discs, and **Analog** crescent waves. Muted tracks stride offstage; soloed tracks step to the spotlight; stopping playback gathers the band around a cozy campfire. Enemies advance organically with per-archetype movement until encroaching foes trigger a **Party REPEL!** counter-wave, and defeating enemies and bosses drops treasure chests that spin a **1–3× mechanical slot-machine roll** for 7 stackable visual relics (Orbit Blades, Synth Fairy, Sky Thunder, Solar Ring, Multishot, Crit Nova, Echo Phantom) with infinite big-number scaling (`K → M → B → T → QA → E45+`) and Ascensions every 30 waves.
 
 <table>
   <tr>
     <td align="center" valign="top" width="25%">
-      <img src="docs/img/screen-garden-waking.png" width="195" alt="The Garden waking: a plate with most of its still lines quiet and a few seeds on them"><br>
-      <sub><b>Waking</b><br>The first bars of a song, most of the plate quiet</sub>
+      <img src="docs/img/screen-garden-forest.png" width="195" alt="SoundPlant Band RPG in Deepwood: bards launching crescent waves and musical arrows beneath emerald canopy and sunbeams"><br>
+      <sub><b>Deepwood</b><br>Sunbeams, canopy &amp; glowing mushrooms</sub>
     </td>
     <td align="center" valign="top" width="25%">
-      <img src="docs/img/screen-garden-house.png" width="195" alt="The Garden on a house song: golden blooms standing on the plate's still lines"><br>
-      <sub><b>Blooming</b><br>A house song, flowers on the still lines</sub>
+      <img src="docs/img/screen-garden-coast.png" width="195" alt="SoundPlant Band RPG on Coral Coast: bards fighting on a boardwalk beside a sunset ocean and sailboat"><br>
+      <sub><b>Coral Coast</b><br>Sunset ocean, sailboat &amp; palm boardwalk</sub>
     </td>
     <td align="center" valign="top" width="25%">
-      <img src="docs/img/screen-garden-seed.png" width="195" alt="The Garden on the same song with sky seed 37: a different arrangement of lines and seeds"><br>
-      <sub><b>Sky seed</b><br>The same song with seed 37: another plate</sub>
+      <img src="docs/img/screen-garden-city.png" width="195" alt="SoundPlant Band RPG in Lantern City: medieval townhouses, castle spires, glowing lanterns, and cobblestone street"><br>
+      <sub><b>Lantern City</b><br>Half-timbered roofs, lanterns &amp; cobbles</sub>
     </td>
     <td align="center" valign="top" width="25%">
-      <img src="docs/img/screen-garden-muted.png" width="195" alt="The Garden with four tracks muted: their lanterns on the rim are dark"><br>
-      <sub><b>Muted tracks</b><br>Their lanterns go dark and their waves stop</sub>
+      <img src="docs/img/screen-garden-valley.png" width="195" alt="SoundPlant Band RPG in River Valley: alpine peaks, waterfalls, and a wooden bridge boss battle against River Hydra"><br>
+      <sub><b>River Valley</b><br>Alpine bridge &amp; River Hydra boss</sub>
     </td>
   </tr>
   <tr>
     <td align="center" valign="top" width="25%">
-      <img src="docs/img/screen-garden-synth.png" width="195" alt="The Garden on a synthwave song: a symmetrical standing-wave pattern with yellow blooms"><br>
-      <sub><b>Synthwave</b><br>A chord laid over a chord</sub>
+      <img src="docs/img/screen-garden-forge.png" width="195" alt="SoundPlant Band RPG in Magma Forge: cavern stalactites, lava falls, turquoise and amethyst crystals, and iron-grate causeway"><br>
+      <sub><b>Magma Forge</b><br>Lava falls, crystals &amp; iron grates</sub>
     </td>
     <td align="center" valign="top" width="25%">
-      <img src="docs/img/screen-garden-fold.png" width="195" alt="The Garden with a fold glitch: the picture mirrored about a vertical axis in white and cyan"><br>
-      <sub><b>Glitch: fold</b><br>The picture folds on itself</sub>
+      <img src="docs/img/screen-garden-astral.png" width="195" alt="SoundPlant Band RPG in Astral Spire: ringed sunset planet, floating crystal palaces, and neon glass highway"><br>
+      <sub><b>Astral Spire</b><br>Floating palaces &amp; prismatic highway</sub>
     </td>
     <td align="center" valign="top" width="25%">
-      <img src="docs/img/screen-garden-tear.png" width="195" alt="The Garden with a tear glitch: bands of the picture shifted sideways"><br>
-      <sub><b>Glitch: tear</b><br>Bands slip sideways</sub>
+      <img src="docs/img/screen-garden-roll.png" width="195" alt="SoundPlant Band RPG slot-machine relic chest roll in Lantern City with magenta-to-turquoise gradient frame and sky pillar"><br>
+      <sub><b>Relic Chest Roll</b><br>1–3× mechanical slot-machine reels</sub>
     </td>
     <td align="center" valign="top" width="25%">
-      <img src="docs/img/screen-garden-blocky.png" width="195" alt="The Garden with a blocky-blur glitch: the whole picture in large pixels"><br>
-      <sub><b>Glitch: blocky</b><br>The picture drops to large pixels</sub>
+      <img src="docs/img/screen-garden-camp.png" width="195" alt="SoundPlant Band RPG Campfire Rest: all eight track bards resting around a glowing campfire in Deepwood"><br>
+      <sub><b>Campfire Rest</b><br>All eight bards gather when stopped</sub>
     </td>
   </tr>
 </table>

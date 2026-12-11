@@ -68,10 +68,10 @@ COLD = {
     "dsp/bench.c": [],
     "dsp/synth.c": ["tp_text_i", "tp_text_par", "tp_info_par", "tp_text", "slot_picture", "slot_info", "tp_slot_of",
                     "synth_note_off", "synth_duck_trigger", "synth_all_off",
-                    "sound_default", "synth_init", "synth_prepare",
+                    "sound_default", "synth_init",
                     "hz_text", "ms_text", "ratio_text", "synth_cut", "put_s", "put_i", "put_f1", "wt_res_ok",
                     "flora_prep", "flora_init", "flora_retrigger", "flora_chord_voices",
-                    "bus_prepare", "ins_alloc", "synth_slots_mark", "synth_slot_wait",
+                    "ins_alloc", "synth_slots_mark", "synth_slot_wait",
                     "wt_value", "tp_info", "preset_sound_at", "preset_first",
                     "preset_count", "preset_name_of", "preset_engine_of", "preset_role_of",
                     "synth_kit_slots", "synth_split_ready", "synth_slice_now",
@@ -81,22 +81,22 @@ COLD = {
                     "synth_slot_nb", "synth_split", "synth_kit_scratch", "synth_slots_ring",
                     "synth_bus_reset", "synth_sounding", "synth_voices_used", "synth_slice_at", "slc_newest",
                     # (the mod envelopes' set-up, once a block a track, and their targets' questions)
-                    "me_prepare", "me_coef", "menv_target_ok", "menv_target_par", "menv_targets", "menv_def",
+                    "me_coef", "menv_target_ok", "menv_target_par", "menv_targets", "menv_def",
                     "menv_defaults",
-                    # (once a block: MOD VIEW's values, the shared LFO's chunks; the chord studio's intervals, once a note)
-                    "mod_publish", "glfo_prepare", "tt_iv"],
+                    # (once a block: MOD VIEW's values; the chord studio's intervals, once a note)
+                    "mod_publish", "tt_iv"],
     # (the effects' coefficients, when a knob moves; the pages' pictures and texts)
     "dsp/efx.c": ["efx_char_coefs", "efx_char_picture", "efx_char_hz", "efx_knob_name", "efx_list_name", "ch_lp_hz",
                   "ch_pivot_hz", "ch_alpha", "ch_tape_hz", "ch_smp_hz", "ch_smp_rate", "efx_send_nums", "efx_nums",
                   "efx_delay_secs", "fx_delay_fb", "efx_knob_word", "efx_rv_ring",
                   # (a slot's block, its decisions: what moves, the coefficients when they change; the
                   # effects' loops are their own functions)
-                  "slot_moving", "efx_slot_run",
+                  "slot_moving",
                   # (and the memory's and the lines' bookkeeping, a block's or a change's at most)
                   "rv_reset", "efx_rumble_secs", "efx_meets", "efx_send_reset", "efx_delay_width", "efx_mark", "efx_need",
                   "spu_top", "efx_send_awake", "efx_big_awake",
                   "efx_lfo_hz", "efx_fit", "efx_clear_step", "efx_delay_len", "efx_delay_blocks",
-                  "dl_reset", "efx_send_run", "efx_op_coef", "efx_insert", "efx_slot_want", "rv_clear",
+                  "dl_reset", "efx_op_coef", "efx_slot_want", "rv_clear",
                   "spu_derive", "ins_nums", "big_run"],
     "seq/pattern.c": ["pattern_init", "patterns_init", "lane_alloc", "lane_clear", "lane_count", "lane_pool_set",
                       "lane_pool_free", "step_clear_locks", "pattern_clear_locks", "step_set_notes",
@@ -154,7 +154,18 @@ RAM_INLINE = ["fx_states", "zero16"]
 # and a synth note's start (a drum hit's, with every model's set-up inlined, came to ~15 KB: left out): the code a chord change runs once, cold in the XIP cache when
 # it does (on the FM-1, 2026-10-19: the blocks where notes start took twice the others). RAMTEXT is 32 KB for them
 # (and some of the kit's voices, until 2026-10-23)
-RAM_SETS = {"dsp/fx.c": (RAM_DSP, RAM_INLINE, False), "dsp/synth.c": (["synth_note_on"], [], True)}
+# Hot per-sample DSP loops in zero-wait-state SRAM (.c1_text.dsp, LZMA-packed in flash by boot_pack):
+# keeps both cores off XIP flash cache during voice & master rendering and saves ~3-4 KB of flash.
+# Tuple: (o2_ram_fns, inline_fns, minsize_ram_fns)
+RAM_SETS = {
+    "dsp/fx.c": (RAM_DSP, RAM_INLINE, []),
+    "dsp/synth.c": (
+        ["osc_add", "fl_analog_run", "fl_chord_run", "fl_fm_run", "fl_wt_run",
+         "flt_channel", "out_mono", "out_stereo", "hb_up", "low_cut"],
+        [],
+        ["synth_note_on"],
+    ),
+}
 RAM_UNITS = list(RAM_SETS)
 RAM_SECTION = ".c1_text.dsp"
 ROOTS = re.compile(r"^(?:\w+_irq|fm1_fault_c|fm1_fatal_common|core2_job)$")
@@ -253,16 +264,18 @@ def share_math(ir, cold):
     return ir
 
 
-def ram_place(ir, names, inl, groups, made, size_ram=False):
+def ram_place(ir, names, inl, groups, made, size_names=()):
     """place the named definitions and their RAM-only callees into section .c1_text.dsp; callees that are ALSO called
     from XIP (or explicitly in inl) are marked alwaysinline so RAM code never calls across the 4 MB gap into XIP,
-    without duplicating RAM-only helpers into every call site. When size_ram is True (synth_note_on: once per note,
-    never per sample), the placed RAM functions also get minsize+optsize to save SRAM and flash."""
+    without duplicating RAM-only helpers into every call site. Functions in size_names (e.g. synth_note_on: once per
+    note, never per sample) get minsize+optsize; hot per-sample loops in names keep -O2 in zero-wait-state SRAM."""
     extra, size_extra = {}, {}
+    all_roots = list(names) + list(size_names)
+    size_root_set = set(size_names)
     funcs, glob = ir_bodies(ir)
     refs = {n: set(re.findall(r"call [^@\n]*@\"?([\w.]+)\"?\(", b)) & set(funcs) for n, (_, b) in funcs.items()}
     named_in_glob = {r for v in glob.values() for r in re.findall(r"@\"?([\w.]+)", v)}
-    closure = set(n for n in names if n in funcs)
+    closure = set(n for n in all_roots if n in funcs)
     todo = list(closure)
     while todo:
         for c in refs.get(todo.pop(), ()):
@@ -276,11 +289,20 @@ def ram_place(ir, names, inl, groups, made, size_ram=False):
     xip_reach |= set(xtodo)
     while xtodo:
         for c in refs.get(xtodo.pop(), ()):
-            if c not in xip_reach and c not in names:
+            if c not in xip_reach and c not in all_roots:
                 xip_reach.add(c)
                 xtodo.append(c)
-    inl = (set(inl) | (closure & xip_reach) - set(names)) & set(funcs)
+    inl = (set(inl) | (closure & xip_reach) - set(all_roots)) & set(funcs)
     place_in_ram = (closure - inl) & set(funcs)
+    # Only size_names (and callees reached solely from size_names, not from hot -O2 names) get minsize
+    hot_closure = set(n for n in names if n in funcs)
+    htodo = list(hot_closure)
+    while htodo:
+        for c in refs.get(htodo.pop(), ()):
+            if c not in hot_closure and not c.startswith("llvm."):
+                hot_closure.add(c)
+                htodo.append(c)
+    size_only = (place_in_ram - hot_closure) if size_root_set else set()
 
     def nxt_id():
         return 1 + max([int(x) for x in groups] + list(made.values()) + list(extra.values()) + list(size_extra.values()))
@@ -294,7 +316,7 @@ def ram_place(ir, names, inl, groups, made, size_ram=False):
                 extra[g] = nxt_id()
             line = line.replace(f" #{g} ", f" #{extra[g]} ", 1)
         elif n in place_in_ram:
-            if size_ram:
+            if n in size_only:
                 g = re.search(r" #(\d+) ", line).group(1)
                 if g not in size_extra:
                     size_extra[g] = nxt_id()

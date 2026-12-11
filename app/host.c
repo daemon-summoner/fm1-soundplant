@@ -867,46 +867,29 @@ int app_expect(const char *what, int *got)
         *got = (int)(cc_out_last >> 8 & 0xFFu);
     else if (!strcmp(what, "ccd2"))
         *got = (int)(cc_out_last & 0xFFu);
-    else if (!strncmp(what, "gact", 4) || !strncmp(what, "gwilt", 5)) {   /* gactN, gwiltN: the garden's lantern N */
-        int n = atoi(what + (what[1] == 'a' ? 4 : 5)) - 1;
+    else if (!strncmp(what, "gact", 4) || !strncmp(what, "gvis", 4)) {   /* gactN, gvisN: bard N activity / visibility */
+        int n = atoi(what + 4) - 1;
         if (n < 0 || n >= GD_N)
             return 0;
-        *got = what[1] == 'a' ? (int)gd_act(&gdn, n) : gdn.wilt[n];
+        *got = what[1] == 'a' ? (int)gd_act(&gdn, n) : gdn.b[n].vis;
     }
-    else if (!strcmp(what, "gmodes"))                /* standing waves sounding on the plate */
-        *got = gd_modes(&gdn);
-    else if (!strcmp(what, "gseeds"))                /* seeds on the plate */
-        *got = gd_seeds(&gdn);
-    else if (!strcmp(what, "grest"))                 /* seeds lying on a nodal line */
-        *got = gd_resting(&gdn);
-    else if (!strcmp(what, "gbloom"))                /* blooms grown past a seed's start */
-        *got = gd_blooms(&gdn);
-    else if (!strcmp(what, "gdying"))                /* blooms withering after a scene change */
-        *got = gd_dying(&gdn);
-    else if (!strcmp(what, "gjolt"))                 /* the harmony's unrest (0..255) */
-        *got = gdn.jolt;
-    else if (!strcmp(what, "gtrim"))                 /* tracks whose wave the voice guard trimmed (bits) */
-        *got = gdn.trim;
-    else if (!strcmp(what, "gwt"))                   /* a scene change's wither timer (255 .. 0) */
-        *got = gdn.wt;
-    else if (!strcmp(what, "grip")) {                /* delay ripples alive */
-        *got = 0;
-        for (int j = 0; j < GD_NR; j++)
-            *got += gdn.rp[j].amp != 0;
-    }
-    else if (!strcmp(what, "ghaze"))
-        *got = gdn.haze;
-    else if (!strcmp(what, "gwind"))
-        *got = gdn.wind;
-    else if (!strcmp(what, "gglitch"))
-        *got = gdn.g_kind;
-    else if (!strcmp(what, "gsame")) {              /* 1: the state is what it was at the last look (less the clocks and cursors that move with every look) */
+    else if (!strcmp(what, "gwave"))
+        *got = gdn.wave;
+    else if (!strcmp(what, "gworld"))
+        *got = gdn.world;
+    else if (!strcmp(what, "genemies"))
+        *got = gd_active_enemies(&gdn);
+    else if (!strcmp(what, "grelics"))
+        *got = gd_relics_total(&gdn);
+    else if (!strcmp(what, "groll"))
+        *got = gdn.roll.active;
+    else if (!strcmp(what, "gsame")) {              /* 1: the state is what it was at the last look */
         static uint32_t mark;
         uint32_t h = gd_hash_state(&gdn);
         *got = h == mark;
         mark = h;
     }
-    else if (!strcmp(what, "gseedsame")) {          /* 1: the genes' seed is what it was at the last look */
+    else if (!strcmp(what, "gseedsame")) {          /* 1: the adventure seed is what it was at the last look */
         static uint32_t seed_mark;
         *got = gdn.seed == seed_mark;
         seed_mark = gdn.seed;

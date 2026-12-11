@@ -50,3 +50,5 @@ static const uint8_t *res_kits(uint32_t *len) { return res_section(RES_TAG('K', 
 static const uint8_t *res_cards(uint32_t *len) { return res_section(RES_TAG('H', 'L', 'P', '1'), len); }
 /* the factory presets (dsp/synth.c presets_res_get) */
 static const uint8_t *res_presets(uint32_t *len) { return res_section(RES_TAG('P', 'R', 'S', '1'), len); }
+/* the Bard RPG 4-bpp sprite pack (app/garden.c) */
+static const uint8_t *res_rpg(uint32_t *len) { return res_section(RES_TAG('R', 'P', 'G', '1'), len); }

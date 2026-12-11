@@ -1910,11 +1910,6 @@ static void render_sub(uint32_t n, uint32_t at)
         if (synth_tap[0].p)
             tap_c2(n);                                    /* (its tracks: in c2_trk, whole only when it did not fail) */
 #endif
-    } else {
-        zerof(c2_l, n);
-        zerof(c2_r, n);
-        zerof(c2_s1, n);
-        zerof(c2_s2, n);
     }
     ps = plat_cycles();                                   /* (the detail: what follows to the mix, PD_GAPS) */
     for (i = ws_a; i < ws_n - ws_b; i++)                  /* any both gave back */
@@ -1930,10 +1925,12 @@ static void render_sub(uint32_t n, uint32_t at)
     pt = plat_cycles();
     eng_pd[PD_GAPS] += pt - ps;
     ps = pt;                                              /* (ps: the detail's laps) */
-    add_in(mel_l, c2_l, n);
-    add_in(mel_r, c2_r, n);
-    add_in(s1, c2_s1, n);
-    add_in(s2, c2_s2, n);
+    if (on2 && ws_a > 0) {
+        add_in(mel_l, c2_l, n);
+        add_in(mel_r, c2_r, n);
+        add_in(s1, c2_s1, n);
+        add_in(s2, c2_s2, n);
+    }
     PD_LAP(PD_C2SUM, ps);
     synth_bus_join(SY, mel_l, mel_r, s1, s2, n);          /* (the buses split across the cores: their stages, once both
                                                            * are in) */
@@ -1998,13 +1995,18 @@ float engine_glfo_now(void) { return synth_glfo_now(SY); }
  * back when the LFO lets go of it. The conductor's TP_P1 picks the sound: 0 every key, 1..11 that key. Pitch is
  * not here: s_drum adds it to the hit's tuning */
 static struct { int16_t p; uint8_t base, last; } gk[NTRK][NDRUM + 1];   /* (the kit's character: slot NDRUM) */
+static uint8_t gk_any;
 static void glfo_kits(void)
 {
     const uint8_t *g = epar[AUX_BRAIN];
     static const uint8_t DPD[NGD] = {DP_CUT, DP_RES, 0xFF, DP_PAN, DP_VOLUME, DP_SEND1, DP_SEND2, 0xFF};
     int route = (g[TP_LX] & 15) | (g[TP_LX2] & 15) << 4, dest = g[TP_LDEST] % NGD, snd = g[TP_P1];
     int on = g[TP_LTYPE] != 0 && g[TP_LTYPE] <= NGS;
-    float off = synth_glfo_now(SY) * fm_clampf(((float)g[TP_LAMT] - 64.0f) * (127.0f / 63.0f), -127.0f, 127.0f);
+    float off;
+    uint8_t any = 0;
+    if (!on && !gk_any)
+        return;
+    off = synth_glfo_now(SY) * fm_clampf(((float)g[TP_LAMT] - 64.0f) * (127.0f / 63.0f), -127.0f, 127.0f);
     for (int t = 0; t < NTRK; t++)
         for (int k = 0; k <= NDRUM; k++) {
             int want = -1;
@@ -2022,6 +2024,7 @@ static void glfo_kits(void)
             }
             if (want < 0)
                 continue;
+            any = 1;
             if (!gk[t][k].p || epar[t][want] != gk[t][k].last) {   /* (fresh, or written since: its new base) */
                 gk[t][k].p = (int16_t)(want + 1);
                 gk[t][k].base = epar[t][want];
@@ -2031,6 +2034,7 @@ static void glfo_kits(void)
                 epar[t][want] = gk[t][k].last = (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v);
             }
         }
+    gk_any = any;
 }
 static int glfo_kit_semis(int trk, int sound)            /* the shared LFO on a kit's pitch: semitones for a hit */
 {

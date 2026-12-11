@@ -1245,14 +1245,14 @@ __attribute__((noinline)) void efx_phaser(efx_phaser_t *f, const float *p, const
         xr = ar * t + yr2 - ar * yr3;
         yr2 = t;
         yr3 = xr;
-        zl = fm_flush(xl);
-        zr = fm_flush(xr);
+        zl = xl;
+        zr = xr;
         ol[i] += 0.5f * (inl[i] + xl);
         orr[i] += 0.5f * (inr[i] + xr);
     }
     f->xl = xl0; f->yl[0] = yl0; f->yl[1] = yl1; f->yl[2] = yl2; f->yl[3] = yl3;
     f->xr = xr0; f->yr[0] = yr0; f->yr[1] = yr1; f->yr[2] = yr2; f->yr[3] = yr3;
-    f->al = al; f->ar = ar; f->zl = zl; f->zr = zr;
+    f->al = al; f->ar = ar; f->zl = fm_flush(zl); f->zr = fm_flush(zr);
     f->fb = efb;
 }
 
@@ -1631,15 +1631,22 @@ static void do_lush(efx_reverb_t *f, const float *pc, const float *x, float *ol,
         }
         u->lfo = ph1 >= 1.0f ? ph1 - 1.0f : ph1;
     }
+    {
+    float lp = u->lp, hold = u->hold, dmp0 = u->dmp[0], dmp1 = u->dmp[1], fb0 = u->fb[0], fb1 = u->fb[1];
+    float prev0 = u->prev[0], prev1 = u->prev[1], cur0 = u->cur[0], cur1 = u->cur[1];
+    uint32_t base = u->base;
+    int32_t quiet = u->quiet;
+    unsigned phase = u->phase;
+    const float om_damp = 1.0f - damp;
     for (i = 0; i < m; i++) {
         float yl, yr;
-        u->lp += lpk * (x[i] - u->lp);
-        if (!u->phase) {
-            u->hold = u->lp;
+        lp += lpk * (x[i] - lp);
+        if (!phase) {
+            hold = lp;
         } else {                              /* a tick */
-            const uint32_t b = u->base;
+            const uint32_t b = base;
             int32_t wz = 0;
-            float s = 0.5f * (u->hold + u->lp), a, c, mo, l0, r0;
+            float s = 0.5f * (hold + lp), a, c, mo, l0, r0;
             if (t == run) {                   /* (a run's end: the addresses from the base on) */
                 int32_t o[LU_NP];
                 for (l = 0; l < NLU; l++) {
@@ -1689,7 +1696,7 @@ static void do_lush(efx_reverb_t *f, const float *pc, const float *x, float *ol,
             LU_AP(LU_IN3, 0.625f, s);
             LU_AP(LU_IN4, 0.625f, s);
             /* the left half: the right's end in */
-            a = s + dec * u->fb[1];
+            a = s + dec * fb1;
             mo = (lfl += dlfl);
             {
                 float d = lu_rdf(&rd.r, off[LU_MAPL], (mv ? lf[LU_MAPL] : (float)u->len[LU_MAPL]) + mo), v = a + 0.7f * d;
@@ -1698,12 +1705,12 @@ static void do_lush(efx_reverb_t *f, const float *pc, const float *x, float *ol,
             }
             LU_WR(LU_DL1, a);
             a = LU_RL(LU_DL1);
-            u->dmp[0] += (1.0f - damp) * (a - u->dmp[0]);
-            a = u->dmp[0] * dec;
+            dmp0 += om_damp * (a - dmp0);
+            a = dmp0 * dec;
             LU_AP(LU_APL, 0.5f, a);
             LU_WR(LU_DL2, a);
             /* the right half: the left's end in */
-            c = s + dec * u->fb[0];
+            c = s + dec * fb0;
             mo = (lfr += dlfr);
             {
                 float d = lu_rdf(&rd.r, off[LU_MAPR], (mv ? lf[LU_MAPR] : (float)u->len[LU_MAPR]) + mo), v = c + 0.7f * d;
@@ -1712,30 +1719,30 @@ static void do_lush(efx_reverb_t *f, const float *pc, const float *x, float *ol,
             }
             LU_WR(LU_DR1, c);
             c = LU_RL(LU_DR1);
-            u->dmp[1] += (1.0f - damp) * (c - u->dmp[1]);
-            c = u->dmp[1] * dec;
+            dmp1 += om_damp * (c - dmp1);
+            c = dmp1 * dec;
             LU_AP(LU_APR, 0.5f, c);
             LU_WR(LU_DR2, c);
-            u->fb[0] = LU_RL(LU_DL2);
-            u->fb[1] = LU_RL(LU_DR2);
+            fb0 = LU_RL(LU_DL2);
+            fb1 = LU_RL(LU_DR2);
             /* Dattorro's taps (his sample counts, scaled) */
             l0 = mv ? lu_sum_m(&rd, 0, sc)
                     : LU_TAP(0) + LU_TAP(1) - LU_TAP(2) + LU_TAP(3) - LU_TAP(4) - LU_TAP(5) - LU_TAP(6);
             r0 = mv ? lu_sum_m(&rd, 7, sc)
                     : LU_TAP(7) + LU_TAP(8) - LU_TAP(9) + LU_TAP(10) - LU_TAP(11) - LU_TAP(12) - LU_TAP(13);
-            u->prev[0] = u->cur[0];
-            u->prev[1] = u->cur[1];
-            u->cur[0] = l0 * 0.45f;                 /* (0.6 was a little loud beside the dry: Charles) */
-            u->cur[1] = r0 * 0.45f;
+            prev0 = cur0;
+            prev1 = cur1;
+            cur0 = l0 * 0.45f;                 /* (0.6 was a little loud beside the dry: Charles) */
+            cur1 = r0 * 0.45f;
             if (shm > 0.0f)                         /* (shimmer's line: the output, for its heads) */
-                wz |= spu_wr(w, n, b, SH_OFF, (u->cur[0] + u->cur[1]) * 0.5f);
-            u->base = b ? b - 1u : n - 1u;
-            u->quiet = (wz == 0 && !any) ? u->quiet + 2 : 0;
+                wz |= spu_wr(w, n, b, SH_OFF, (cur0 + cur1) * 0.5f);
+            base = b ? b - 1u : n - 1u;
+            quiet = (wz == 0 && !any) ? quiet + 2 : 0;
             t++;
         }
-        yl = u->phase ? 0.5f * (u->prev[0] + u->cur[0]) : u->cur[0];
-        yr = u->phase ? 0.5f * (u->prev[1] + u->cur[1]) : u->cur[1];
-        u->phase ^= 1u;
+        yl = phase ? 0.5f * (prev0 + cur0) : cur0;
+        yr = phase ? 0.5f * (prev1 + cur1) : cur1;
+        phase ^= 1u;
         tl += tlk * (yl - tl);
         tr += tlk * (yr - tr);
         th += thk * (tl - th);
@@ -1743,15 +1750,26 @@ static void do_lush(efx_reverb_t *f, const float *pc, const float *x, float *ol,
         ol[i] += (tl - th) * RV_WET;
         orr[i] += (tr - thr) * RV_WET;
     }
+    u->lp = fm_flush(lp);
+    u->hold = hold;
+    u->dmp[0] = fm_flush(dmp0);
+    u->dmp[1] = fm_flush(dmp1);
+    u->fb[0] = fb0;
+    u->fb[1] = fb1;
+    u->prev[0] = prev0;
+    u->prev[1] = prev1;
+    u->cur[0] = cur0;
+    u->cur[1] = cur1;
+    u->base = base;
+    u->quiet = quiet;
+    u->phase = (uint8_t)phase;
+    }
     if (mv) {                                 /* (there: whole samples again) */
         u->scale = sc;
         if (sc == sct && u->pre == pc[4])
             for (l = LU_IN1; l < NLU; l++)
                 u->len[l] = (int32_t)(LU_LEN[l] * sc);
     }
-    u->lp = fm_flush(u->lp);
-    u->dmp[0] = fm_flush(u->dmp[0]);
-    u->dmp[1] = fm_flush(u->dmp[1]);
     u->tl = fm_flush(tl);
     u->th = fm_flush(th);
     u->tr = fm_flush(tr);

@@ -264,14 +264,60 @@ void fx_process_lag(fxslot_t *f, const float *in, float *out_l, float *out_r, ui
         f->live = in[o] != 0.0f;
     if (f->type == EF_OFF || !fx_has(f, f->type, f->mode) || f->clr)
         return;                                /* (no memory, or its memory not yet clear: silent) */
+    /* Settled delay/reverb fast path: avoid chopping a 256-sample block into 8x32 calls to do_lush/do_reverb/do_delay */
+    if (!out && f->lv >= 1.0f && (f->type == EF_REVERB || (f->type == EF_DELAY && f->e.delay.cur == f->e.pt[0]))) {
+        int settled = 1;
+        for (int i = 0; i < 6; i++)
+            if (fm_fabsf(f->e.pt[i] - f->e.pc[i]) > 1e-6f * (fm_fabsf(f->e.pt[i]) + 1.0f)) {
+                settled = 0;
+                break;
+            }
+        if (settled) {
+            const int hp_on = f->hpv > 0, lp_on = f->lpv < 127;
+            for (int i = 0; i < 6; i++)
+                f->e.pc[i] = f->e.pt[i];
+            if (!hp_on && !lp_on) {
+                int any = 0;
+                for (o = 0; o < n; o++)
+                    any |= in[o] != 0.0f;
+                efx_send_run(&f->e, f->type, in, out_l, out_r, (int)n, any, lag);
+                return;
+            }
+            float hps = f->hps, lps = f->lps;
+            const float hpc = f->hpc, lpc = f->lpc;
+            for (o = 0; o < n; o += 2 * SUB) {
+                float x[2 * SUB];
+                int m = (int)(n - o < 2 * SUB ? n - o : 2 * SUB), i, any = 0;
+                for (i = 0; i < m; i++) {
+                    float v = in[o + i];
+                    any |= v != 0.0f;
+                    if (hp_on) {
+                        hps += hpc * (v - hps);
+                        v -= hps;
+                    }
+                    if (lp_on) {
+                        lps += lpc * (v - lps);
+                        v = lps;
+                    }
+                    x[i] = v;
+                }
+                efx_send_run(&f->e, f->type, x, out_l + o, out_r + o, m, any, lag);
+            }
+            f->hps = fm_flush(hps);
+            f->lps = fm_flush(lps);
+            return;
+        }
+    }
     for (o = 0; o < n; o += SUB) {
         float x[2 * SUB];
         int m = (int)(n - o < SUB ? n - o : SUB), i, any = 0;
         const int hp_on = f->hpv > 0, lp_on = f->lpv < 127;
         float hps = f->hps, lps = f->lps;
         const float hpc = f->hpc, lpc = f->lpc;
-        for (i = 0; i < 6; i++)
-            f->e.pc[i] += (f->e.pt[i] - f->e.pc[i]) * GLIDE;
+        for (i = 0; i < 6; i++) {
+            float d = f->e.pt[i] - f->e.pc[i];
+            f->e.pc[i] = fm_fabsf(d) <= 1e-6f * (fm_fabsf(f->e.pt[i]) + 1.0f) ? f->e.pt[i] : f->e.pc[i] + d * GLIDE;
+        }
         for (i = 0; i < m; i++) {
             float v = in[o + i];
             any |= v != 0.0f;
@@ -965,13 +1011,13 @@ static inline void biq_block(const biq_t *q, biqs_t *st, float *x, uint32_t n)
         x2 = x1;
         x1 = in;
         y2 = y1;
-        y1 = fm_flush(y);
+        y1 = y;
         x[i] = y;
     }
     st->x1 = x1;
     st->x2 = x2;
-    st->y1 = y1;
-    st->y2 = y2;
+    st->y1 = fm_flush(y1);
+    st->y2 = fm_flush(y2);
 }
 /* one biquad over a block, transposed direct form II (its states z1, z2 in x1, x2): the Master Bus's tone bands */
 static inline void tdf2_block(const biq_t *q, biqs_t *st, float *x, uint32_t n)
@@ -981,12 +1027,12 @@ static inline void tdf2_block(const biq_t *q, biqs_t *st, float *x, uint32_t n)
     uint32_t i;
     for (i = 0; i < n; i++) {
         const float in = x[i], y = b0 * in + z1;
-        z1 = fm_flush(b1 * in - a1 * y + z2);
+        z1 = b1 * in - a1 * y + z2;
         z2 = b2 * in - a2 * y;
         x[i] = y;
     }
-    st->x1 = z1;
-    st->x2 = z2;
+    st->x1 = fm_flush(z1);
+    st->x2 = fm_flush(z2);
 }
 /* the same for a first-order band (b0, b1, a1: a shelf): the state z1 in x1 */
 static inline void tdf1_block(const biq_t *q, biqs_t *st, float *x, uint32_t n)
@@ -996,10 +1042,10 @@ static inline void tdf1_block(const biq_t *q, biqs_t *st, float *x, uint32_t n)
     uint32_t i;
     for (i = 0; i < n; i++) {
         const float in = x[i], y = b0 * in + z1;
-        z1 = fm_flush(b1 * in - a1 * y);
+        z1 = b1 * in - a1 * y;
         x[i] = y;
     }
-    st->x1 = z1;
+    st->x1 = fm_flush(z1);
 }
 /* a soft clip with no exp and no divide (the Master Bus's saturation and exciter): tanh's slope at 0, level (1.0) from 1.5 */
 static inline float sat3(float x)
@@ -1282,9 +1328,9 @@ static inline float master_tail(master_t *m, float *mel_l, float *mel_r, float *
                  * a 100 Hz sidechain HPF so deep 808 kicks don't choke the highs */
                 float dl = s, dr = sr;
                 if (sc_hpf) {
-                    scy0 = fm_flush(0.9858f * (scy0 + s - scx0));
+                    scy0 = 0.9858f * (scy0 + s - scx0);
                     scx0 = s;
-                    scy1 = fm_flush(0.9858f * (scy1 + sr - scx1));
+                    scy1 = 0.9858f * (scy1 + sr - scx1);
                     scx1 = sr;
                     dl = scy0;
                     dr = scy1;
@@ -1376,7 +1422,7 @@ static inline float master_tail(master_t *m, float *mel_l, float *mel_r, float *
                                                    * it as it is but for the hold's count, the program's memory and the ring) */
                     if (++hold_n >= MST_LB)
                         hold_n = 0;
-                    ld = fm_flush(ld - ld * MST_LD_DN);
+                    ld -= ld * MST_LD_DN;
                     gring[la_pos] = 32768u;
                     g = 1.0f;
                 } else {
@@ -1398,7 +1444,7 @@ static inline float master_tail(master_t *m, float *mel_l, float *mel_r, float *
                         if (lf > h)
                             lf = h;
                     }
-                    ld = fm_flush(lf < 0.97f ? ld + (1.0f - ld) * MST_LD_UP : ld - ld * MST_LD_DN);
+                    ld = lf < 0.97f ? ld + (1.0f - ld) * MST_LD_UP : ld - ld * MST_LD_DN;
                     fq = (int32_t)(lf * 32768.0f);                /* (rounded down: never above the followed gain) */
                     gsum += fq - (int32_t)gring[(la_pos - MST_LW) & (MST_LA - 1)];
                     gring[la_pos] = (uint16_t)fq;
@@ -1442,8 +1488,8 @@ static inline float master_tail(master_t *m, float *mel_l, float *mel_r, float *
     m->lev_c = pass == 2 ? lev1 : lev;
     m->comp_sc_x[0] = scx0;
     m->comp_sc_x[1] = scx1;
-    m->comp_sc_y[0] = scy0;
-    m->comp_sc_y[1] = scy1;
+    m->comp_sc_y[0] = fm_flush(scy0);
+    m->comp_sc_y[1] = fm_flush(scy1);
     m->ce = ce;
     m->pa[0] = pa_b;
     m->pa[1] = pa_l;
@@ -1472,7 +1518,7 @@ static inline float master_tail(master_t *m, float *mel_l, float *mel_r, float *
     m->po_run = (uint8_t)(pass == 2 ? po_run1 : po_run);
     m->po_cr = (uint8_t)po_cr;
     m->lf = lf;
-    m->ld = ld;
+    m->ld = fm_flush(ld);
     m->hold_cur = hold_cur;
     m->hold_prev = hold_prev;
     m->hold_n = hold_n;
@@ -1501,28 +1547,43 @@ void master_process(master_t *m, float *perc_l, float *perc_r, float *mel_l, flo
         float pump = m->pump, pump_tgt = m->pump_tgt, pg = m->pg, pg_step = m->pg_step;
         int pcr = m->pcr;
         const int mel_only = m->duck_mel;
-        for (i = 0; i < n; i++) {
-            float pp, ml = mel_l[i], mr = mel_r[i];   /* (both read first: a caller may pass one buffer for both) */
-            gp = glide1(gp, tgp);
-            gm = glide1(gm, tgm);
-            if (pcr == 0) {
-                if (pump_tgt > pump) {            /* rise to the hit's depth ... */
-                    pump = a_up * pump + (1.0f - a_up) * pump_tgt;
-                    if (pump_tgt - pump < 0.05f)
-                        pump_tgt = 0.0f;          /* ... then let go: the release swells back */
-                } else {
-                    pump = fm_flush(a_down * pump);
+        if (gp == tgp && gm == tgm && pump == 0.0f && pump_tgt == 0.0f && pg == 1.0f && pg_step == 0.0f) {
+            if (gp == 1.0f && gm == 1.0f) {
+                for (i = 0; i < n; i++) {
+                    mel_l[i] += perc_l[i];
+                    mel_r[i] += perc_r[i];
                 }
-                if (pump > pmax)
-                    pmax = pump;
-                pg_step = (fm_db2lin(-pump) - pg) * (1.0f / MST_CR);
-                pcr = MST_CR;
+            } else {
+                for (i = 0; i < n; i++) {
+                    mel_l[i] = perc_l[i] * gp + mel_l[i] * gm;
+                    mel_r[i] = perc_r[i] * gp + mel_r[i] * gm;
+                }
             }
-            pcr--;
-            pg += pg_step;
-            pp = mel_only ? gp : gp * pg;
-            mel_l[i] = perc_l[i] * pp + ml * gm * pg;
-            mel_r[i] = perc_r[i] * pp + mr * gm * pg;
+            pcr = (pcr - (int)n) & (MST_CR - 1);
+        } else {
+            for (i = 0; i < n; i++) {
+                float pp, ml = mel_l[i], mr = mel_r[i];   /* (both read first: a caller may pass one buffer for both) */
+                gp = glide1(gp, tgp);
+                gm = glide1(gm, tgm);
+                if (pcr == 0) {
+                    if (pump_tgt > pump) {            /* rise to the hit's depth ... */
+                        pump = a_up * pump + (1.0f - a_up) * pump_tgt;
+                        if (pump_tgt - pump < 0.05f)
+                            pump_tgt = 0.0f;          /* ... then let go: the release swells back */
+                    } else {
+                        pump = fm_flush(a_down * pump);
+                    }
+                    if (pump > pmax)
+                        pmax = pump;
+                    pg_step = (fm_db2lin(-pump) - pg) * (1.0f / MST_CR);
+                    pcr = MST_CR;
+                }
+                pcr--;
+                pg += pg_step;
+                pp = mel_only ? gp : gp * pg;
+                mel_l[i] = perc_l[i] * pp + ml * gm * pg;
+                mel_r[i] = perc_r[i] * pp + mr * gm * pg;
+            }
         }
         m->pump = pump;
         m->pump_tgt = pump_tgt;
@@ -1590,9 +1651,9 @@ void master_process(master_t *m, float *perc_l, float *perc_r, float *mel_l, flo
             for (i = 0; i < n; i++) {
                 float mid = mel_l[i], side = mel_r[i], l, r;
                 /* 1. 2-stage (12 dB/oct) Mono-Sub + Mid/Side stereo spread */
-                slp = fm_flush(slp + km * (side - slp));
+                slp += km * (side - slp);
                 float sh1 = side - slp;
-                slp2 = fm_flush(slp2 + km * (sh1 - slp2));
+                slp2 += km * (sh1 - slp2);
                 float side_w = (sh1 - slp2) * wd;
                 /* 2. Sub-bass harmonic exciter (skipped when disabled): the group's input summed here, the harmonics
                  * computed at the group's end */
@@ -1632,17 +1693,18 @@ void master_process(master_t *m, float *perc_l, float *perc_r, float *mel_l, flo
                 }
                 /* 4. Asymmetric analog transformer / tape saturation + DC blocker */
                 float ul = fm_clampf(l * spre, -1.6f, 1.6f), ur = fm_clampf(r * spre, -1.6f, 1.6f);
-                float yl = sat3(ul + k2 * ul * ul - k3 * ul * ul * ul);
-                float yr = sat3(ur + k2 * ur * ur - k3 * ur * ur * ur);
-                dcy0 = fm_flush(0.996f * (dcy0 + yl - dcx0));
+                const float ul2 = ul * ul, ur2 = ur * ur;
+                float yl = sat3(ul + ul2 * (k2 - k3 * ul));
+                float yr = sat3(ur + ur2 * (k2 - k3 * ur));
+                dcy0 = 0.996f * (dcy0 + yl - dcx0);
                 dcx0 = yl;
-                dcy1 = fm_flush(0.996f * (dcy1 + yr - dcx1));
+                dcy1 = 0.996f * (dcy1 + yr - dcx1);
                 dcx1 = yr;
                 mel_l[i] = dcy0 * spost;
                 mel_r[i] = dcy1 * spost;
             }
-            m->bus_side_lp = slp;
-            m->bus_side_lp2 = slp2;
+            m->bus_side_lp = fm_flush(slp);
+            m->bus_side_lp2 = fm_flush(slp2);
             m->bus_sub_lp = sublp;
             m->bus_sub_dcx = sdx;
             m->bus_sub_dcy = sdy;
@@ -1657,8 +1719,8 @@ void master_process(master_t *m, float *perc_l, float *perc_r, float *mel_l, flo
             m->bus_q = (uint8_t)bq;
             m->bus_dcx[0] = dcx0;
             m->bus_dcx[1] = dcx1;
-            m->bus_dcy[0] = dcy0;
-            m->bus_dcy[1] = dcy1;
+            m->bus_dcy[0] = fm_flush(dcy0);
+            m->bus_dcy[1] = fm_flush(dcy1);
         }
     }
     tk[1 + MP_SLOT] = master_clock();

@@ -13,6 +13,7 @@ written by the installer after an update and read in place. Its sections:
   KIT1  the factory drum kits (tools/gen_kits.py: app/pages.c & app/ui.c read them)
   HLP1  the button help cards (app/pages.c & app/ui.c read them)
   PRS1  the factory presets (tools/gen_presets.py: dsp/synth.c reads them)
+  RPG1  the Bard RPG 4-bpp sprites (tools/gen_rpg.py: app/garden.c reads them)
 The payload (little-endian): u32 magic "LRS1", u16 count, u16 0; count entries of u32 tag, u32 offset (from the
 payload's start), u32 length; the sections, each 4-aligned. Deterministic: the same bytes every run.
 
@@ -30,6 +31,7 @@ import gen_909res  # noqa: E402
 import gen_font  # noqa: E402
 import gen_kits  # noqa: E402
 import gen_presets  # noqa: E402
+import gen_rpg  # noqa: E402
 import gen_wavetables  # noqa: E402
 import make_demo_songs  # noqa: E402
 
@@ -117,8 +119,8 @@ CARDS = [
      "Left a low-pass, right a high-pass. KNOB 4: resonance."),
     ("B_GLO", None, "Mix", "Black keys mute the sound, SEL held: wet only. Hold: solo.",
      "A kit's key held: white keys its sounds. SEL: projects."),
-    ("B_HOME", ["P_GARDEN"], "Garden", "A plant for each track: a hit rings it, mute wilts it.",
-     "KNOB 1 sets the glitches, KNOB 2 the seed."),
+    ("B_HOME", ["P_GARDEN"], "Garden", "Your 8 tracks battle as a Bard Band across 6 worlds.",
+     "SEL picks a world, rolls a chest, or resets quest."),
     ("B_HOME", None, "Arrange", "White keys are scenes, black keys mute notes.",
      "Hold HOME: REC undo, PLAY redo, KNOB 3 morph, white 1 to 3 loads."),
     ("B_SEL", ["P_CHARACTER", "P_INSERT", "P_FX1", "P_FX2", "P_MASTER2"], "Effects",
@@ -193,6 +195,7 @@ def payload():
         ("KIT1", kits_blob()),
         ("HLP1", cards_blob()),
         ("PRS1", gen_presets.blob()),
+        ("RPG1", gen_rpg.blob()),
     ]
     head = 8 + 12 * len(sections)
     out, at, table = b"", head, b""
