@@ -49,14 +49,14 @@ wait 100
 tap HOME
 turn SELECT 2
 expect page Garden
-# Pick STYLE = acid, then PLANT ALL to generate a full live evolving acid scene
+# Pick STYLE = synthwave, then ROLL BEAT to generate a full live Beat Machine template
 tap SEL
 row STYLE
-turn ALGO 3 30
-row PLANT ALL
+turn ALGO 5 30
+row ROLL BEAT
 tap SEL
 wait 100
-# Adjust ENERGY, EVOLVE, CHORDS, BLOOM knobs while playing
+# Adjust ENERGY, POCKET, CHORDS, BLOOM knobs while playing
 spin K1 16
 spin K2 20
 spin K3 2
@@ -65,10 +65,10 @@ tap PLAY
 bars 2
 wait 40
 shot garden_perform.png
-# Plant a second roll, rewind History with PRESET encoder, then FREEZE ALL and GROW SONG
+# Roll a second beat, rewind History with PRESET encoder, then FREEZE ALL and GROW SONG
 tap PLAY
 tap SEL
-row PLANT ALL
+row ROLL BEAT
 tap SEL
 wait 60
 turn PRESET -1
@@ -93,7 +93,7 @@ tap SEL
 wait 60
 wait 100
 # Per-track Flora specialized synth personalities via EDIT -> SEL -> SYNTH TYPE + source-aware LFO
-# After acid GROW SONG, Track 2 is acid 303 (type 1); cycle through wtable, fm 2-op, chord, modal, grain
+# After house GROW SONG, Track 2 is FL_ANALOG (0); cycle through acid 303, wtable, fm 2-op, chord, modal, grain
 expect trk 2
 tap EDIT
 expect page Engine
@@ -102,7 +102,7 @@ wait 60
 shot flora_acid303.png
 tap SEL
 row SYNTH TYPE
-turn ALGO 1 30
+turn ALGO 2 30
 tap SEL
 expect par2.1 1
 wait 60

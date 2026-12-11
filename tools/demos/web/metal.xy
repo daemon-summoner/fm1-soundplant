@@ -151,7 +151,7 @@ knob 1 d11.decay 127
 knob 1 d2.send2 16
 knob 1 d5.send2 26
 knob 1 level 102
-preset 2 metal_chug flora
+preset 2 indus_bass flora
 param 2 oct 2
 knob 2 brain 2
 knob 2 pan 64
@@ -167,7 +167,7 @@ knob 3 send1 2
 knob 3 send2 8
 knob 3 level 102
 knob 3 cut 58
-preset 4 power_wall flora
+preset 4 rage_saw flora
 param 4 oct 2
 knob 4 brain 2
 knob 4 pan 74
@@ -176,7 +176,7 @@ knob 4 send2 14
 knob 4 level 84
 knob 4 vmode poly
 knob 4 cut 60
-preset 5 emo_sparkle flora
+preset 5 clean_gtr flora
 param 5 oct 2
 knob 5 brain 2
 knob 5 pan 52
@@ -191,7 +191,7 @@ knob 6 send1 20
 knob 6 send2 72
 knob 6 level 62
 knob 6 cut 54
-preset 7 shred_solo flora
+preset 7 solo_saw flora
 param 7 oct 2
 knob 7 brain 2
 knob 7 pan 64

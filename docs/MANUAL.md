@@ -4,7 +4,7 @@ SoundPlant turns your M-VAVE FM-1 into an OP-XY-inspired generative pocket groov
 
 SoundPlant has three engines. **Flora** is the synth on every melodic track. It has six sound sources (analog and 303, wavetable, 2-op FM, chord, modal, and sample with slice and grain), a second generator, a sub oscillator, a wavefolder and seven filter models. **Kit** is an 11-key drumline, and **MIDI** plays outside gear. Write patterns of up to 256 steps and give each step its own tricks and knob settings. Let the conductor lead the band through a chord progression, throw in effects and glitches as it plays, and weave two patterns into a third. Then mix it all and arrange your scenes into a song.
 
-Next to the sequencer, SoundPlant can write for you. Every track has a generator (seed, turing, euclid or contour) with a timbre motion of its own, the Chord Studio plays whole chord progressions from the keys, and the Garden is a perform desk with ENERGY, EVOLVE, CHORDS and BLOOM knobs. It can plant a whole scene, grow a four-scene song, and keep your last eight generations so you can go back.
+Next to the sequencer, SoundPlant 2.0 is a **9-Genre Algorithmic Beat Machine** and **6-stage Roguelike 8-Bard RPG**. Every track has a generator (seed, turing, euclid or contour) with a timbre motion of its own, the Chord Studio plays whole chord progressions from the keys, and the Garden combines a live Beat Machine deck (ENERGY, POCKET, CHORDS and BLOOM knobs + instant mute/roll/lock/fill/swap/break keys) with a pixel-art Band RPG. It can load 9 genre templates (Full Template or Groove-Only), roll variations, grow a four-scene song, and keep your last eight generations so you can rewind anytime.
 
 SoundPlant is made for instant inspiration and deep control. Generate a full evolving scene or a four-scene song in one press, perform it live from the Garden, go back to an earlier generation when lightning strikes, freeze your favorites into editable patterns, and polish them with locks, Weave, Throws, the Glitch Lab and the two send effects.
 
@@ -116,7 +116,7 @@ Demo. It plays from the FM-1 itself and leaves your three projects alone (see Sa
 - A **song** is a chain of scenes, each played for a number of bars.
 - An **engine** is the way a track makes its sound. There are three: **Flora**, the synth, which has six sources
   (analog, wavetable, fm, chord, modal and sample), the **kit** drumline, and **midi** for outside gear.
-- A **preset** is a sound to load. 53 come with SoundPlant, all of them Flora sounds, and 64 are your own.
+- A **preset** is a sound to load. **216** studio Flora presets come with SoundPlant, alongside **25** built-in drum kits, 64 user presets and 8 user kits.
 - A **player** sets what the keys do on a track: arp, strum, hold or random.
 - The **conductor** is an aux track that sets the key, scale and chords for the other tracks. It plays its own
   chords, or takes them from a track's notes.
@@ -523,7 +523,7 @@ Press **EDIT**. SoundPlant has three engines, and ENGINE on a track's **SEL** li
 - **Kit** is the drumline: eleven drum keys on one track, each with its own drum model (see [Kit](#kit)).
 - **MIDI** plays an outside synth and makes no sound of its own (see [MIDI](#midi)).
 
-Turn **PRESETS** to step through the 53 factory presets and then your 64 user presets. All 53 factory presets are Flora sounds. The message tells you what the sound is for and where you are in that role, for example "BASS 3/13". The roles are bass, lead, keys, pluck, bell, stab, brass, pad, voice, chord, fx and loop, and a user preset shows "PRESET". Press **SEL** for the sound's list:
+Turn **PRESETS** to step through the **216 factory presets** and then your 64 user presets. All 216 factory presets are Flora sounds. The message tells you what the sound is for and where you are in that role, for example "BASS 3/36". The roles are bass, lead, keys, pluck, bell, stab, brass, pad, voice, chord, fx and loop, and a user preset shows "PRESET". Press **SEL** for the sound's list:
 
 - **CATEGORY** narrows the factory presets to all, bass, lead, chord, pluck, pad, keys or fx. Lead also holds the brass, chord holds the stabs, pluck holds the bells, pad holds the voices, and fx holds the loops and drum sounds.
 - **PRESET** picks a preset by name.
@@ -756,19 +756,11 @@ The x models and clang use up to twice as much of the FM-1's time as a voice of 
 On every sound page of a drum track, press a black key to choose the key the knobs edit. On **EDIT**'s pages, the white keys then put that key on the bar's steps, just as on Steps. Tap a white key to add the key to that step, tap again to take it off, and the white keys light where it plays. That way you can shape a sound and write it without leaving the page. To lock a knob on a step, hold its white key and turn the knob, and the key goes on the step if it wasn't there already. To clear the lock, hold **SEL** and turn the knob. To play the kit on the white keys instead, hold **EDIT**, or record.
 Turn **SELECT** for the Sound page, and once more for the Sends page, which has the shown key's sends to FX I and FX II. The Sound page has the model, random (a variation on every hit), pan, and volume in dB, and you set the play mode on its **SEL** list: one-shot, gated, loop, or choke group 1 to 3. When you change a key's model, the new model starts from its own knob settings. COPY DRUM copies the drum on the key shown, and PASTE DRUM puts it on another key, in this kit or another. It copies the model, knobs, envelope, filter and sends, which makes it a quick way to start two snares tuned apart. On **ENV**, the **SEL** list has the sound's filter type (SOUND FILTER) and the kit's bus filter (KIT FILTER, on or off) on all four pages.
 
-You can load and save whole kits. On a kit track, **EDIT**'s **SEL** list has **KIT** and **SAVE KIT**. Use KIT to load a whole kit onto the track. You get its eleven keys with all their settings, plus the kit's envelope, filter, LFO and inserts, while the track's level, pan, player and MIDI OUT stay as they are. SoundPlant comes with eleven kits:
+You can load and save whole kits. On a kit track, **EDIT**'s **SEL** list has **KIT** and **SAVE KIT**. Use KIT to load a whole kit onto the track. You get its eleven keys with all their settings, plus the kit's envelope, filter, LFO and inserts, while the track's level, pan, player and MIDI OUT stay as they are. SoundPlant 2.0 comes with **25 built-in kits** (**SoundPlant** plus **24 studio & genre kits** stored in `res.bin`):
 
-- **SoundPlant** is the kit a new project starts with.
-- **Nylon** is a hard-hitting studio all-rounder built from the x models, with a tight, punchy kick and a cracking snare.
-- **Trap 808** is a dark trap kit, with a chest-punch kick, a razor snare and rolling hats.
-- **Neuro DnB** is for drum and bass at 174 BPM, with a snappy, high-tuned kick and a break snare.
-- **Club 909** is peak-time warehouse 909, with 9W9's circuits and cymbals.
-- **Glitch IDM** is a razor-sharp micro-kit of folded and crushed sophie and clang, for hyperpop and IDM.
-- **Metal Punch** has a clicky double-kick attack, an explosive snare, crisp cymbals and deep toms.
-- **Rage Synth** is overdriven, industrial and heavy, with synthetic percussion throughout.
-- **Acid House** has the sampled 909's punch, with driven analog claps and crisp house percussion.
-- **Lofi Dust** has a deep, warm boom, a crunchy vinyl snare and tight brushed hats.
-- **Electro 808** has a booming Detroit 808 kick, a snappy 808 snare, a cowbell and a laser zap.
+- **SoundPlant** is the default kit a new project starts with.
+- **Core Genre Kits**: **Nylon** (studio all-rounder), **House 909** (deep/melodic 909), **DnB Break** (172 BPM snappy break), **Lofi Dust** (warm dusty boom-bap), **Trap 808** (dark trap chest-punch 808), **Synthwave** (80s Linn/gated stadium), **Glitch IDM** (folded Sophie/clang micro-kit), **Atmo Perc** (organic pulse & wood/rim), **Hyperpop** (overdriven synthetic punch), **8-Bit Chip** (crushed NES/Game Boy pulse & LFSR noise).
+- **Expanded Studio & Sub-Genre Kits**: **Club 909**, **Electro 808**, **Deep House**, **UK Garage**, **Drill 808**, **Boom Bap**, **Acid 909**, **Industrial**, **Liquid DnB**, **Ambient Dub**, **GameBoy DMG**, **Italo Disco**, **Minimal**, and **Jazz Brush**.
 
 SoundPlant is tuned to C: kick G1, snare G3, low tom C3, high tom G3, conga C4, string C3, fm C5. The other kits keep its layout of keys: kick, snare, closed hat, open hat, clap, low tom, high tom, a percussion hit, a shaker or noise, a cymbal, ride or pluck, and a bell, FM blip or zap, with the two hats sharing choke group 1. That way a pattern plays the same parts on every kit.
 
@@ -1213,16 +1205,16 @@ can't start, the header says why: NEEDS 2 SCENES (no other scene exists yet), PL
 
 ### The Garden Perform Desk & Generative Suite
 
-Turn **SELECT** twice from Arrange (under **HOME**) to open the Garden. It turns your eight tracks into the **SoundPlant Band RPG**, an infinite pixel-art musical RPG visualizer driven live by every note you play. The page also steers the generators of all your tracks at once, and can plant a whole scene or build a four-scene song for you. A single track's generator lives on its own Gen pages, described under [Generators](#generators).
+Turn **SELECT** twice from Arrange (under **HOME**) to open the Garden. It combines a **9-Genre Algorithmic Beat Machine** with the **SoundPlant Band RPG**, a stage-by-stage pixel-art musical roguelike driven live by every note you play. A single track's generator lives on its own Gen pages, described under [Generators](#generators).
 
-<img src="img/screen-garden.png" width="210" alt="The Garden: eight pixel-art track bards fighting on Coral Coast at sunset above the four knobs ENERGY, EVOLVE, CHORDS and BLOOM"> <img src="img/screen-garden-history.png" width="210" alt="The Garden rewound to the third of four saved generations: H3/4 at the top right">
+<img src="img/screen-garden.png" width="210" alt="The Garden: eight pixel-art track bards fighting on Coral Coast at sunset above the four knobs ENERGY, POCKET, CHORDS and BLOOM"> <img src="img/screen-garden-history.png" width="210" alt="The Garden rewound to the third of four saved generations: H3/4 at the top right">
 
 Read the RPG battlefield like this:
 
 - **Eight dynamic track bards.** Every unmuted track fields a bard tinted in its track colour (from the active theme) with its own XP bar along the bottom strip. Each bard's class, sprite and signature attack dynamically match that track's engine or Flora synth type: **Drum** tracks unleash seismic ground fissures, **Acid** tracks lob bubbling acid puddles that burn over time, **Wavetable** tracks fire piercing laser beams (widening with filter cutoff), **FM** tracks (and MIDI tracks) strike with forked chain lightning, **Chord** tracks cast party-buff shockwaves and floating notes, **Modal** tracks loose homing musical arrows, **Sample/Slice/Grain** tracks throw returning boomerang discs, and **Analog** tracks send piercing crescent waves. Muting a track makes its bard stride offstage; soloing brings that bard to center stage; stopping playback gathers the active party around a warm **Campfire Rest**.
-- **Six architectural worlds.** The adventure marches through six distinct worlds — **Deepwood** (sunlit emerald forest with glowing mushrooms), **Coral Coast** (sunset ocean, sailboat and palm boardwalk), **Lantern City** (half-timbered medieval townhouses, castle spires and cobblestones), **River Valley** (alpine peaks, waterfalls and a full-width wooden bridge), **Magma Forge** (cavern stalactites, lava falls, turquoise/amethyst crystals and iron grates), and **Astral Spire** (ringed planet, floating crystal palaces and prismatic glass highway). In `auto` mode the world advances every two waves or when you switch scenes; you can also lock any world from **SEL**.
-- **Organic waves, bosses & Party REPEL.** Each wave spawns distinct enemy archetypes — hopping Slimes, darting ranged Wisps (whose shots your frontline bards **PARRY!**), steady heavy Golems, and a unique world **Boss** every 5 waves (Ancient Ent, Reef Wyrm, Clock King, River Hydra, Magma Titan, Void Seraph) with a top HP bar. Wave HP adapts to your band's live measured DPS so every battle stays lively. If enemies press too close, your frontline unleashes a **REPEL!** shockwave that blasts encroaching foes back across the screen.
-- **Relic Chests & infinite incremental scaling.** Defeated enemies and bosses drop glowing chests that trigger a choreographed **1–3× mechanical slot-machine roll** with scrolling drum reels and a magenta-to-turquoise border. Rolls grant and upgrade **7 visualized relics** (Orbit Blades, Synth Fairy, Sky Thunder, Solar Ring, Multishot +1, Crit Nova, Echo Phantom). Damage and live HUD DPS scale infinitely with 3-byte big numbers (`K`, `M`, `B`, `T`, `QA` … `E45+`), and every 30 waves triggers an **Ascension** (`×10` power and upgraded metallic bard gear & crowns).
+- **Stage-by-stage Roguelike Run across six worlds.** In `auto` mode the adventure progresses sequentially like a roguelike run — **1-1..1-3 Boss (Deepwood)** → **2-1..2-3 Boss (Coral Coast)** → **3-1..3-3 Boss (Lantern City)** → **4-1..4-3 Boss (River Valley)** → **5-1..5-3 Boss (Magma Forge)** → **6-1..6-3 Boss (Astral Spire)** → **LOOP 2!** (`L2 1-1`, Ascension `×10` scaling). Each stage takes two brisk waves plus a unique **Stage Boss** (Ancient Ent, Reef Wyrm, Clock King, River Hydra, Magma Titan, Void Seraph), drops a boss relic chest, flashes **STAGE CLEAR!**, and transitions via a cyan/magenta **Portal Warp**. You can also lock any single world from **SEL → WORLD**.
+- **Organic waves & Party REPEL.** Each wave spawns distinct enemy archetypes — hopping Slimes, darting ranged Wisps (whose shots your frontline bards **PARRY!**), steady heavy Golems, and Stage Bosses with a top HP bar. Wave HP adapts to your band's live measured DPS so every battle stays lively. If enemies press too close, your frontline unleashes a **REPEL!** shockwave that blasts encroaching foes back across the screen.
+- **Relic Chests & infinite incremental scaling.** Defeated enemies and bosses drop glowing chests that trigger a choreographed **1–3× mechanical slot-machine roll** with scrolling drum reels and a magenta-to-turquoise border. Rolls grant and upgrade **7 visualized relics** (Orbit Blades, Synth Fairy, Sky Thunder, Solar Ring, Multishot +1, Crit Nova, Echo Phantom). Damage and live HUD DPS scale infinitely with 3-byte big numbers (`K`, `M`, `B`, `T`, `QA` … `E45+`), and clearing all 6 worlds increments your Loop & Ascension rank (`×10` power and upgraded metallic bard gear & crowns).
 
 With MOTION set to still in Setup, the battlefield freezes completely in place without mutating state.
 
@@ -1232,29 +1224,39 @@ In large type the battlefield canvas is shorter (`240×82`) while the header, HU
 
 The knobs:
 
-- **KNOB 1** sets ENERGY. Turn it up and the generators play more hits and the band marches faster. Turn it down and they thin out. It starts in the middle.
-- **KNOB 2** sets EVOLVE, which is how much the generators change as they play: how fast a Turing register mutates and how far a Euclid rhythm drifts. At 0 it reads "freeze" and nothing changes by itself. It starts in the middle.
-- **KNOB 3** sets CHORDS. Past "manual" it plays a loop of four chords of its own (pop, minor, dorian, neosoul, lydian, acid, ambient or jazz), in the conductor's key and scale, one chord for every CHORD RATE (2 bars at first). The tracks that follow the conductor follow the chords, and the active chord is named in the top HUD bar beside the world name. At "manual" you play the chords.
-- **KNOB 4** sets BLOOM. Turn it up to open the cutoff of every melodic track, push their FX I and FX II sends, and widen drum/chord shockwaves. Turn it back to 0 to let go.
+- **KNOB 1** sets **ENERGY**. Turn it up and the generators play more hits and the band marches faster. Turn it down and they thin out.
+- **KNOB 2** sets **POCKET**. Adjusts the live rhythmic feel / groove swing across the beat machine in real time.
+- **KNOB 3** sets **CHORDS**. Past "manual" it plays a loop of four chords of its own (pop, minor, dorian, neosoul, lydian, acid, ambient or jazz), in the conductor's key and scale, one chord for every CHORD RATE (2 bars at first). The tracks that follow the conductor follow the chords, and the active chord is named in the top HUD bar beside the world name. At "manual" you play the chords.
+- **KNOB 4** sets **BLOOM**. Turn it up to open the cutoff of every melodic track, push their FX I and FX II sends, and widen drum/chord shockwaves. Turn it back to 0 to let go.
+
+The live Beat Machine keyboard on Garden:
+
+- **BLACK 1–8**: Mute or unmute Tracks 1–8 live.
+- **WHITE 1–8**: **Tap** to re-roll just that track's pattern in-genre; **Hold (350 ms)** to lock or unlock that track (marked by a gold pip in the HUD) so **ROLL BEAT** keeps it untouched.
+- **WHITE 9**: **FILL NOW** — triggers an immediate drum fill / transition into the next bar.
+- **WHITE 10**: **SWAP SOUND** — cycles the selected track through curated in-genre sounds (4 alternate drum kits per genre on Track 1, 3 curated Flora presets per melodic role).
+- **WHITE 11**: **BREAK / DROP** — toggles between a stripped-back breakdown and full drop.
+- **WHITE 12**: **ROLL BEAT** — rolls fresh patterns across all unlocked tracks in the active style.
 
 Turn **PRESETS** to go back through your generations (below). With no generations saved yet, it steps through the CHORDS instead.
 
-The **SEL** list has four groups. Under "generate":
+The **SEL** list has four groups. Under "beat machine":
 
-- STYLE picks the kind of music to plant: any, house, techno, acid, ambient, dnb, synthwave, lofi or idm.
-- PLANT ALL plants a scene in that style, with new seeds every time you choose it. It puts a generator on T1 to T6, and mutes the ones that should rest. A resting track still has its generator, so unmuting it brings in music at once. It gives every track that isn't a kit a Flora synth type to suit the style, T7 and T8 included, and it sets ENERGY, EVOLVE, BLOOM, CHORDS and CHORD RATE to match. It keeps each plant light enough for the FM-1: when a style's usual synth types would add up to more than the processor can render at once, the chord and layer tracks plant a lighter type (a wavetable in place of FM chords, for example), and the bass keeps its sound. The generators go on playing, so the scene keeps changing. It changes the current scene's mutes and your synth types. To get the old ones back, go back one step in HISTORY.
-- PLANT STATIC plants a scene in the same way and then freezes every generator into real steps, so you can edit what it made.
-- GROW SONG builds a whole song. It plants a scene, freezes it into three patterns of different energy (P1 sparse, P2 the core groove, P3 the peak), turns every generator off and writes scenes 1 to 4 and a looping song: S1 an intro of two bars on P1, S2 the groove for four bars on P2, S3 a two-bar break on P1 with T1 and T2 muted, and S4 the peak for four bars on P3. Song mode is on and the song is set to its first slot. **It replaces patterns P1 to P3 of the tracks it plants, scenes 1 to 4 and the whole song.** Hold **HOME** and press **REC** straight away and the song, the scenes and the weaves come back, but the patterns don't.
-- FREEZE ALL freezes every running generator into the pattern the track plays now, steps and timbre locks both, and turns the generator off.
+- **STYLE** picks the genre template: `any`, `house`, `dnb`, `lofi`, `trap`, `synthwave`, `idm`, `atmo`, `hyperpop`, or `chiptune`.
+- **LOAD MODE** chooses between **full template** (loads the genre's curated tempo, kit, Flora presets, sends, Gullfoss-style master polish, and patterns) and **groove only** (rolls fresh genre rhythms and melodies while keeping your current kits and synth patches untouched).
+- **ROLL BEAT** generates a fresh groove in the chosen style across all unlocked tracks, with new seeds every time.
+- **COMMIT STEPS** rolls and immediately freezes every generator into editable steps so you can tweak them in **SEQ**.
+- **GROW SONG** builds a complete 4-scene song (P1 sparse, P2 core groove, P3 peak across S1 Intro → S2 Groove → S3 Break → S4 Peak) wired straight into Song Mode. **It replaces patterns P1 to P3 of the planted tracks, scenes 1 to 4 and the whole song.** Hold **HOME** and press **REC** straight away and the song, the scenes and the weaves come back, but the patterns don't.
+- **FREEZE ALL** freezes every running generator into the pattern the track plays now, steps and timbre locks both, and turns the generator off.
 
-Under "history":
+Under "perform", you also find **FILL NOW**, **BREAK / DROP**, and **SWAP SOUND** (matching W9–W11). Under "history":
 
-- HISTORY shows where you are in your saved generations ("H3/8"), or "empty". Turn **ALGORITHM** on it to step through them. SoundPlant keeps the last 8, in memory only. A new one is saved before and after every plant, grow, re-seed and freeze, and every 4 bars while a generator plays with EVOLVE above 0. A generation that is the same as the last one isn't saved twice. Nothing is saved with the project, and NEW PROJECT clears them. A generation holds every track's generator settings, its Turing register, its synth type and the mutes. A Turing register longer than 16 steps comes back with only its first 16. Going back to one doesn't stop the playback, so you can hear an old generation as it was. When you find one you want to keep, choose FREEZE ALL.
-- RE-SEED ALL rolls new seeds for every track with a generator.
-- ANCHOR ALL remembers where every generator is now, and SNAP BACK ALL goes back to that (and BLOOM back to 0).
-- CHORD RATE sets how long each chord of CHORDS lasts: 1, 2, 4 or 8 bars.
+- **HISTORY** shows where you are in your saved generations ("H3/8"), or "empty". Turn **ALGORITHM** on it to step through them. SoundPlant keeps the last 8, in memory only, saved automatically before and after every roll, grow, and freeze.
+- **EVOLVE** sets how much generators mutate automatically over time (0 = freeze).
+- **ANCHOR ALL** remembers where every generator is now, and **SNAP BACK ALL** returns to that anchor (and BLOOM back to 0).
+- **CHORD RATE** sets how long each chord of CHORDS lasts: 1, 2, 4 or 8 bars.
 
-Under "visuals", **WORLD** picks the RPG backdrop (`auto`, `deepwood`, `coast`, `city`, `valley`, `forge`, or `astral`), **ROLL CHEST** triggers an instant 1–3× mechanical slot-machine relic roll, **RESET QUEST** restarts the adventure from Wave 1 and clears relics, and **QUEST SEED** (0 to 99) varies the RNG seed for enemy spawns, crits, and relic rolls. All four only affect the RPG visualizer and are session-only (not saved with the project). The last group, "other", has RANDOMIZE SOUNDS and ALL NOTES OFF.
+Under "visuals", **WORLD** picks the RPG backdrop (`auto` roguelike run, or lock `deepwood`, `coast`, `city`, `valley`, `forge`, or `astral`), **ROLL CHEST** triggers an instant 1–3× mechanical slot-machine relic roll, **RESET QUEST** restarts the run from Stage `1-1` and clears relics, and **QUEST SEED** (0 to 99) varies the RNG seed for spawns, crits, and relic rolls. All four only affect the RPG visualizer and are session-only (not saved with the project). The last group, "other", has **RANDOMIZE SOUNDS** and **ALL NOTES OFF**.
 
 ## The aux tracks
 
@@ -1424,17 +1426,7 @@ Turn **SELECT** for more pages:
   different. The CC for it is 14. Behind the EQ curve, a faint line draws the sound leaving the FM-1: the last 22
   milliseconds of the master output, started at the same point of the wave each time, so a steady tone holds still
   instead of scrolling. It is a flat line when nothing sounds.
-  **Boutique master bus** is a finishing stage for the whole mix. It sits after Master FX and before the compressor, and
-  it has five flavors: clean, boutique, analog glue, club punch and tape warmth. Each one is a tone curve, a wider
-  stereo image above about 150 Hz with the bass kept mono, a little weight added to the sub bass, a snap on the
-  transients, a soft saturation, and a gentle compressor that works even with COMP at 0. Turn COMP up and your
-  setting leads, while the flavor still sets the attack and the release. Boutique is the one a new project starts
-  on: a deep low end, a scooped low-mid and some air on top. Analog glue is softer and rounder, club punch is the
-  forward one with the hardest snap, and tape warmth is a head bump with a darker top and the most even-harmonic
-  warmth. Clean is the bypass. The **SEL** list on Master EQ and on Master out has two rows for it. BUS FLAVOR
-  picks the flavor with **ALGORITHM**, and BUS A/B switches between "A bypass", the mix without the stage, and "B
-  active", the mix with it, so you can hear what it does. **PRESETS** on either page steps through the flavors and
-  switches B on. A project from before the stage existed loads with boutique on, so it sounds a little different.
+  **Boutique master bus (Gullfoss-style 4-band auto-sweetener)** is a finishing stage for the whole mix. It sits after Master FX and before the compressor, and it has five flavors: clean, boutique, analog glue, club punch and tape warmth. Each active flavor pairs a 4-band Mid/Side EQ curve — deep sub warmth, a 290–315 Hz low-mid de-mud carve, a smooth **3.5–4.0 kHz harshness silk dip** across both Mid and Side to tame edgy hi-hats and snares without dulling the mix, and an airy high shelf up at 11.8–12.5 kHz — with mono-safe stereo widening above 150 Hz, gentle transient snap, soft harmonic saturation, and a musical bus compressor. Beat Machine templates and the flagship Night Club demo also auto-engage dynamic **Polish** (`52`) alongside it for instant mix-ready clarity. Boutique is the default flavor on a new project; Analog glue is softer and rounder; Club punch is tight and forward; Tape warmth adds head bump and even-harmonic warmth; Clean is the bypass. The **SEL** list on Master EQ and Master out has **BUS FLAVOR** and **BUS A/B** ("A bypass" vs "B active"), and **PRESETS** on either page cycles the flavors.
 - Master FX has one effect on the whole mix (see [Effects](#effects)).
 - Master filter has DJ filters on the drums, on the synths and on the whole mix (below).
 - Master out sets the drums' level, the melodic tracks' level, the compressor and the pump. On these pages, the **SEL** list shows their knobs, page by page. It also has BUS FLAVOR and BUS A/B (see Boutique master bus, above), what the pump follows, its release and accent, and the master level.
@@ -1620,7 +1612,7 @@ To load another project, hold **HOME** and press white key 1 to 3. The song stop
 SoundPlant asks first: **SEL** is yes and **HOME** is no. A slot with no project says so, and nothing changes. You can
 also pick LOAD PROJECT on **GLO**'s **SEL** list and turn **ALGORITHM** to the slot.
 
-**Demo songs.** After Project 3, LOAD PROJECT lists the songs built into the FM-1, as Demo: and the song's name (in large type, with less room, just the name). A demo
+**Demo song.** After Project 3, LOAD PROJECT lists SoundPlant 2.0's flagship built-in demo (`Demo: Night Club`, an upgraded 88-bar 126 BPM House showcase with refreshed 2.0 sounds and Scene 6/7/8 drum fills — trimmed to one built-in song to keep extra flash headroom for presets and features). A demo
 loads like a project, with the same question first if you have unsaved changes, but it has no slot of its own. It never
 touches your three projects or your presets, and SoundPlant never saves it by itself, so after a change the header
 keeps saying "unsaved". Turning the FM-1 off and on opens the project you saved or loaded last, not a demo. To keep a

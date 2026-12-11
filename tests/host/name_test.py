@@ -21,7 +21,10 @@ SKIP_EXT = {".png", ".pyc", ".gif", ".jpg", ".webp", ".wav", ".apng"}
 CREDIT_FILES = {
     "README.md": 12,
     "LICENSING.md": 8,
-    "docs/firmware-hub-submission.md": 35,
+    "docs/firmware-hub-submission.md": 45,
+    "app/fm1.toml": 72,
+    "firmware.json": 12,
+    "fmhub.json": 5,
 }
 # the one section besides the credit that may name the parent: the README's comparison with it
 COMPARE_HEADING = {"README.md": "## What makes SoundPlant different"}

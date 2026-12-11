@@ -151,7 +151,7 @@ knob 1 d11.decay 127
 knob 1 d2.send2 16
 knob 1 d5.send2 26
 knob 1 level 102
-preset 2 fold_bass flora
+preset 2 hyper_bass flora
 param 2 oct 2
 knob 2 brain 2
 knob 2 pan 64
@@ -159,7 +159,7 @@ knob 2 send1 6
 knob 2 send2 6
 knob 2 level 104
 knob 2 cut 58
-preset 3 dx7_slap flora
+preset 3 funk_slap flora
 param 3 oct 2
 knob 3 brain 2
 knob 3 pan 74
@@ -174,7 +174,7 @@ knob 4 send1 26
 knob 4 send2 22
 knob 4 level 78
 knob 4 vmode legato
-preset 5 acid_stab flora
+preset 5 tech_stab flora
 param 5 oct 2
 knob 5 brain 2
 knob 5 pan 82

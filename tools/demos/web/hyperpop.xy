@@ -169,7 +169,7 @@ knob 3 level 80
 knob 3 vmode poly
 knob 3 cut 90
 knob 3 r 24
-preset 4 glitch_bit flora
+preset 4 hyper_gltch flora
 param 4 oct 2
 knob 4 brain 2
 knob 4 pan 76
@@ -177,7 +177,7 @@ knob 4 send1 26
 knob 4 send2 18
 knob 4 level 80
 knob 4 vmode legato
-preset 5 wt_shred flora
+preset 5 hyper_saw flora
 param 5 oct 2
 knob 5 brain 2
 knob 5 pan 44

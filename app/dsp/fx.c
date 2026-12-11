@@ -684,7 +684,6 @@ static void comp_coefs(master_t *m)
     }
 }
 
-static const biq_t BEQ_FLAT = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f};     /* (a band that is not run: master_process skips it) */
 static void bus_coefs(master_t *m)
 {
     uint8_t was = m->bus_active;
@@ -694,70 +693,70 @@ static void bus_coefs(master_t *m)
         return;
     }
     if (m->bus_flavor == MB_BOUTIQUE) {
-        /* Refined Flagship Boutique Bus: Club Punch sub/smack/tightness + Analog Glue width/silk/refinement
-         * 3-band mastering curve: deep 55 Hz sub, -2.1 dB mud carve, +2.6 dB 10.5 kHz air (band 2 is flat in every flavor) */
-        biq_shelf1(&m->beq[0], 55.0f, 2.6f, 0);
-        biq_peak(&m->beq[1], 310.0f, -2.1f, 1.0f);
-        m->beq[2] = BEQ_FLAT;
-        biq_shelf1(&m->beq[3], 10500.0f, 2.6f, 1);
+        /* Gullfoss-style Flagship Auto-Sweetener & Tamer: clean 58 Hz weight, -2.0 dB 300 Hz mud carve for natural
+         * clarity, -1.2 dB 3.6 kHz silk harshness dip (Mid+Side), and gentle +0.9 dB 12.5 kHz air above hat glare */
+        biq_shelf1(&m->beq[0], 58.0f, 2.0f, 0);
+        biq_peak(&m->beq[1], 300.0f, -2.0f, 0.95f);
+        biq_peak(&m->beq[2], 3600.0f, -1.2f, 0.85f);
+        biq_shelf1(&m->beq[3], 12500.0f, 0.9f, 1);
         m->bus_o1 = 0x9;
-        m->bus_kmono = onepole_k(150.0f);
-        m->bus_width = 1.52f;
-        m->bus_ex_drv = 3.1f;
-        m->bus_ex_mix = 0.25f;
-        m->bus_snap = 0.40f;
-        m->bus_spre = 1.68f;
-        m->bus_spost = 0.65f;
-        m->bus_k2 = 0.032f; /* ultra-clean subtle even silk: zero mid-bass bloat */
-        m->bus_k3 = 0.095f; /* tight transparent peak rounding */
-    } else if (m->bus_flavor == MB_GLUE) {
-        /* Analog Glue: Pultec weight + low-mid mud carve + silky 10.5 kHz air + Neve transformer sat */
-        biq_shelf1(&m->beq[0], 68.0f, 1.8f, 0);
-        biq_peak(&m->beq[1], 290.0f, -1.4f, 0.95f);
-        m->beq[2] = BEQ_FLAT;
-        biq_shelf1(&m->beq[3], 10500.0f, 2.6f, 1);
-        m->bus_o1 = 0x9;
-        m->bus_kmono = onepole_k(130.0f);
-        m->bus_width = 1.32f;
-        m->bus_ex_drv = 2.4f;
-        m->bus_ex_mix = 0.14f;
-        m->bus_snap = 0.16f;
-        m->bus_spre = 1.48f;
-        m->bus_spost = 0.72f;
-        m->bus_k2 = 0.085f;
-        m->bus_k3 = 0.055f;
-    } else if (m->bus_flavor == MB_PUNCH) {
-        /* Club Punch: deep sub weight + boxiness scoop + forward air + sub exciter + transient smack + hot clip */
-        biq_shelf1(&m->beq[0], 58.0f, 2.8f, 0);
-        biq_peak(&m->beq[1], 320.0f, -2.0f, 1.0f);
-        m->beq[2] = BEQ_FLAT;
-        biq_shelf1(&m->beq[3], 8200.0f, 3.0f, 1);
-        m->bus_o1 = 0x9;
-        m->bus_kmono = onepole_k(155.0f);
-        m->bus_width = 1.46f;
-        m->bus_ex_drv = 3.2f;
-        m->bus_ex_mix = 0.28f;
-        m->bus_snap = 0.42f;
-        m->bus_spre = 1.72f;
-        m->bus_spost = 0.64f;
-        m->bus_k2 = 0.055f;
-        m->bus_k3 = 0.115f;
-    } else {
-        /* Tape Warmth: Studer 78 Hz head bump + warm presence + smooth HF silk + rich tube/tape even harmonics */
-        biq_peak(&m->beq[0], 78.0f, 2.8f, 0.82f);
-        biq_peak(&m->beq[1], 2100.0f, 1.5f, 0.70f);
-        m->beq[2] = BEQ_FLAT;
-        biq_shelf1(&m->beq[3], 12500.0f, -2.0f, 1);
-        m->bus_o1 = 0x8;
-        m->bus_kmono = onepole_k(115.0f);
-        m->bus_width = 1.22f;
+        m->bus_kmono = onepole_k(140.0f);
+        m->bus_width = 1.24f;
         m->bus_ex_drv = 2.6f;
         m->bus_ex_mix = 0.18f;
-        m->bus_snap = 0.06f;
-        m->bus_spre = 1.75f;
-        m->bus_spost = 0.64f;
-        m->bus_k2 = 0.165f;
-        m->bus_k3 = 0.105f;
+        m->bus_snap = 0.18f;
+        m->bus_spre = 1.48f;
+        m->bus_spost = 0.72f;
+        m->bus_k2 = 0.048f; /* silky warm 2nd harmonic sweetness */
+        m->bus_k3 = 0.072f; /* smooth transparent peak rounding */
+    } else if (m->bus_flavor == MB_GLUE) {
+        /* Analog Glue: Pultec weight + low-mid de-mud + silky 4 kHz smoothness + airy 12.5 kHz sheen */
+        biq_shelf1(&m->beq[0], 65.0f, 1.6f, 0);
+        biq_peak(&m->beq[1], 290.0f, -1.5f, 0.90f);
+        biq_peak(&m->beq[2], 4000.0f, -1.0f, 0.85f);
+        biq_shelf1(&m->beq[3], 12500.0f, 0.7f, 1);
+        m->bus_o1 = 0x9;
+        m->bus_kmono = onepole_k(130.0f);
+        m->bus_width = 1.20f;
+        m->bus_ex_drv = 2.2f;
+        m->bus_ex_mix = 0.12f;
+        m->bus_snap = 0.12f;
+        m->bus_spre = 1.38f;
+        m->bus_spost = 0.76f;
+        m->bus_k2 = 0.078f;
+        m->bus_k3 = 0.050f;
+    } else if (m->bus_flavor == MB_PUNCH) {
+        /* Club Punch: deep sub + boxiness scoop + 3.5 kHz snare/saw tamer + clean 11.8 kHz air (no 8 kHz glare) */
+        biq_shelf1(&m->beq[0], 56.0f, 2.4f, 0);
+        biq_peak(&m->beq[1], 315.0f, -2.1f, 1.0f);
+        biq_peak(&m->beq[2], 3500.0f, -1.3f, 0.90f);
+        biq_shelf1(&m->beq[3], 11800.0f, 1.2f, 1);
+        m->bus_o1 = 0x9;
+        m->bus_kmono = onepole_k(150.0f);
+        m->bus_width = 1.24f;
+        m->bus_ex_drv = 2.9f;
+        m->bus_ex_mix = 0.22f;
+        m->bus_snap = 0.26f;
+        m->bus_spre = 1.56f;
+        m->bus_spost = 0.69f;
+        m->bus_k2 = 0.052f;
+        m->bus_k3 = 0.088f;
+    } else {
+        /* Tape Warmth: Studer 78 Hz head bump + gentle de-mud + velvety 3.2 kHz silk + smooth HF roll-off */
+        biq_peak(&m->beq[0], 78.0f, 2.4f, 0.82f);
+        biq_peak(&m->beq[1], 310.0f, -1.0f, 0.85f);
+        biq_peak(&m->beq[2], 3200.0f, -0.8f, 0.80f);
+        biq_shelf1(&m->beq[3], 11500.0f, -2.2f, 1);
+        m->bus_o1 = 0x8;
+        m->bus_kmono = onepole_k(115.0f);
+        m->bus_width = 1.18f;
+        m->bus_ex_drv = 2.4f;
+        m->bus_ex_mix = 0.15f;
+        m->bus_snap = 0.05f;
+        m->bus_spre = 1.62f;
+        m->bus_spost = 0.68f;
+        m->bus_k2 = 0.145f;
+        m->bus_k3 = 0.085f;
     }
     if (!was) {
         static const biqs_t rest;
@@ -1632,6 +1631,8 @@ void master_process(master_t *m, float *perc_l, float *perc_r, float *mel_l, flo
                         tdf1_block(q, &m->beqs[1][b], mel_r, n);
                 } else {
                     tdf2_block(q, &m->beqs[0][b], mel_l, n);
+                    if (b == 2)
+                        tdf2_block(q, &m->beqs[1][b], mel_r, n);
                 }
             }
             const float km = m->bus_kmono, wd = m->bus_width, ed = m->bus_ex_drv, em = m->bus_ex_mix, sn = m->bus_snap;

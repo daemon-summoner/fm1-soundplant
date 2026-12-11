@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/img/readme-hero.svg" width="840" alt="SoundPlant — generative groovebox firmware for the M-VAVE FM-1. Eight cyan-to-purple bioluminescent plants sway on a plucked string under the SoundPlant logo.">
+  <img src="docs/img/hero-20.png" width="880" alt="SoundPlant 2.0 — Powerhouse fork with 9-Genre Algorithmic Beat Machine, Unified Flora Super-Synth (216 presets, 25 kits), and 6-Stage Roguelike 8-Bard Band RPG for the M-VAVE FM-1.">
 </p>
 
 <div align="center">
@@ -16,8 +16,8 @@ SoundPlant is a fork of LOOM-8 by Charles Vestal (https://github.com/charlesvest
 </p>
 
 <p align="center">
-  <b>Turn the $50 M-VAVE FM-1 into an OP-XY-inspired generative pocket groovebox.</b><br>
-  Eight tracks, with one unified <b>Flora</b> synth engine playing every track's voices from a shared 16-voice pool, a 4-mode live <b>Generative Suite</b>, a 9-style <b>Scene &amp; 4-Scene Song Generator</b>, an <b>8-slot History Time Machine</b>, a <b>Garden Perform Desk</b> powered by an 8-bard pixel-art <b>Band RPG</b> visualizer, and a sequencer of up to 256 steps with locks, conditions, weave, throws, and USB / Bluetooth / TRS MIDI.
+  <b>SoundPlant 2.0 — Turn the $50 M-VAVE FM-1 into a 9-genre Algorithmic Beat Machine, Unified Super-Synth, and Incremental 8-Bard RPG.</b><br>
+  Eight tracks powered by one unified <b>Flora</b> super-synth (<b>216 factory Flora presets</b>, <b>25 built-in drum kits</b>, shared 16-voice pool), a one-tap <b>9-Genre Algorithmic Beat Machine</b> (load Full Templates or Groove-Only, lock tracks, fire live Fills, Sound Swaps &amp; Breaks), a 4-mode <b>Generative Suite</b>, <b>Chord Studio</b>, 24-key <b>Glitch Lab</b>, a <b>Gullfoss-style 4-band Boutique Master Bus</b>, a <b>Garden Perform Desk</b> running a <b>6-stage Roguelike 8-Bard Band RPG</b>, and a sequencer of up to 256 steps with locks, conditions, weave, throws, 10-channel USB audio, and Bluetooth / TRS MIDI.
 </p>
 
 ---
@@ -27,18 +27,22 @@ SoundPlant is a fork of LOOM-8 by Charles Vestal (https://github.com/charlesvest
 <table>
   <tr>
     <td valign="middle" width="370">
-      <img src="docs/img/readme-demo.png" width="350" alt="Live capture of SoundPlant firmware running in the flora cyan-to-purple theme: Garden Perform Desk 8-Bard Band RPG across Coral Coast, Lantern City slot-machine chest roll, and Astral Spire, plus Flora synth worlds and Arrange.">
+      <img src="docs/img/readme-demo.png" width="350" alt="Live animated 2.0 capture of SoundPlant firmware running in the flora cyan-to-purple theme: Garden Beat Machine 8-Bard RPG across Coral Coast, Lantern City 3x mechanical slot-machine relic roll, Astral Spire, Flora synth worlds, and Arrange.">
     </td>
     <td valign="middle">
       <b>Real 44.1 kHz firmware, captured straight from the FM-1 engine.</b><br><br>
-      Watch the <b>Garden Perform Desk</b> turn your eight tracks into a live pixel-art <b>Band RPG</b> across Coral Coast, Lantern City (with mechanical slot-machine relic rolls), and Astral Spire, then jump into <b>Flora's</b> bespoke synth views and <b>Arrange</b>.<br><br>
+      Roll a complete track in <b>9 curated genres</b> from the <b>Garden Beat Machine</b>, perform live mutes, track locks, drum fills, sound swaps and drops straight from the keyboard, watch your 8 tracks battle stage-by-stage through a <b>6-world Roguelike Bard RPG</b> with bosses and <b>3× slot-machine relic rolls</b>, then dive into <b>Flora's</b> bespoke synth worlds or commit everything into editable steps.<br><br>
       <ul>
-        <li><b>No hardware needed:</b> <a href="https://daemon-summoner.github.io/fm1-soundplant/emu/">Launch the Live Browser Emulator</a> — now with <b>Big Screen / Studio Split mode</b> and a <b>Laptop Hold/Latch Dock</b> for every chorded gesture.</li>
-        <li><b>Have an FM-1?</b> <a href="https://daemon-summoner.github.io/fm1-soundplant/install/">Install via Web MIDI</a> in 60 seconds, or read the <a href="docs/MANUAL.md">Manual</a>.</li>
+        <li><b>No hardware needed:</b> <a href="https://daemon-summoner.github.io/fm1-soundplant/emu/">Launch the Live Browser Emulator</a> — with <b>Big Screen / Studio Split mode</b> and a <b>Laptop Hold/Latch Dock</b> for every chorded gesture.</li>
+        <li><b>Have an FM-1?</b> <a href="https://daemon-summoner.github.io/fm1-soundplant/install/">Install v2.0 via Web MIDI</a> in 60 seconds, load the upgraded <b>Demo: Night Club</b>, or read the <a href="docs/MANUAL.md">Manual</a>.</li>
       </ul>
     </td>
   </tr>
 </table>
+
+<p align="center">
+  <img src="docs/img/showcase-20.png" width="840" alt="SoundPlant 2.0 6-screen live showcase: Stage 2-1 Coral Coast RPG, Lantern City 3x Relic Roll, 9-Genre Beat Machine menu, Flora Wavetable synth, Flora 4-Voice Chord engine, and Stage 1-1 Deepwood House.">
+</p>
 
 <p align="center">
   <img src="docs/img/readme-meters.svg" width="840" alt="Eight level meters in SoundPlant's cyan-to-purple palette, moving on damped springs with falling peak caps.">
@@ -46,69 +50,69 @@ SoundPlant is a fork of LOOM-8 by Charles Vestal (https://github.com/charlesvest
 
 ## What makes SoundPlant different
 
-SoundPlant keeps LOOM-8's groovebox: eight tracks, step tricks and parameter locks, players, weave, throws, a conductor for chords, scenes and a song, and MIDI over USB, Bluetooth and the TRS jack. It changes what sits on top of it: one deep synth instead of many separate ones, generators you can edit afterwards, and a Garden screen that turns your live tracks into an 8-bard musical RPG.
+SoundPlant 2.0 keeps everything great about **LOOM-8** — eight tracks, 256-step patterns, step tricks, parameter locks, Players, Weave, Throws, Conductor, Scenes, Song Mode, and 10-channel USB / Bluetooth / TRS MIDI — and supercharges it into a **two-in-one powerhouse**: a deep **9-genre Algorithmic Beat Machine & Unified Super-Synth** on top of a **6-stage Roguelike 8-Bard Band RPG**.
 
 ### Compared with LOOM-8
 
 <table>
-  <tr><th align="left"></th><th align="left">LOOM-8 0.25 (its README and manual)</th><th align="left">SoundPlant</th></tr>
+  <tr><th align="left"></th><th align="left">LOOM-8 0.25</th><th align="left">SoundPlant 2.0</th></tr>
   <tr>
     <td valign="top"><b>Sound engines</b></td>
-    <td valign="top">Fourteen: nine synths (knit, rayon, jacquard, bellows, cane, voile, lace, tartan, acid), a sample player, a break slicer, a grain cloud, a drum kit and MIDI out.</td>
-    <td valign="top">Three: <b>Flora</b>, <b>Kit</b> and <b>MIDI</b>. Flora folds analog and 303, wavetable, 2-op FM, chord, modal, and sample, slice and grain into one voice with a second generator, a sub oscillator, a wavefolder and seven filter models. Nine starting points under <code>EDIT → SEL → SYNTH TYPE</code> switch a track between them without touching its FX, sends, LFO or generator.</td>
+    <td valign="top">Fourteen separate single-purpose engines (nine synths, sampler, slicer, grain, drum kit, MIDI).</td>
+    <td valign="top">Three unified engines: <b>Flora</b>, <b>Kit</b>, and <b>MIDI</b>. Flora fuses Analog/303, Wavetable, 2-op FM, 4-voice Chord, 6-material Modal, and Sample/Slice/Grain into one layered super-synth with <b>Gen 2</b>, sub oscillator, wavefolder, and 7 filter models. Switch personalities via <code>EDIT → SEL → SYNTH TYPE</code> without wiping FX, sends, LFO, or generators.</td>
   </tr>
   <tr>
-    <td valign="top"><b>Factory sounds</b></td>
-    <td valign="top">169 presets and 64 of your own.</td>
-    <td valign="top">53 Flora presets, 11 drum kits (the default and ten new ones) and 64 of your own: fewer sounds, each one a full Flora patch.</td>
+    <td valign="top"><b>Factory library</b></td>
+    <td valign="top">169 presets and 64 user slots.</td>
+    <td valign="top"><b>216 curated Flora presets</b> (spanning House, DnB, LoFi, Trap, Synthwave, IDM, Ambient, Hyperpop, Chiptune &amp; studio staples) + <b>25 built-in drum kits</b> (SoundPlant + 24 genre/studio kits) + 64 user presets &amp; 8 user kits — stored in <code>res.bin</code> with zero app-flash bloat.</td>
   </tr>
   <tr>
-    <td valign="top"><b>Voices</b></td>
-    <td valign="top">Its manual describes no shared pool and no overload handling.</td>
-    <td valign="top">One shared 16-voice pool (at most 6 a track). The overload guard counts what each voice costs rather than how many there are, so light patches keep their polyphony, and it sheds the newest held notes first. Voices behind a low filter render at half rate.</td>
+    <td valign="top"><b>Beat Machine &amp; Generative</b></td>
+    <td valign="top">Chord conductor only.</td>
+    <td valign="top">Full <b>9-Genre Algorithmic Beat Machine</b> (House, DnB, LoFi, Trap, Synthwave, IDM, Atmo, Hyperpop, Chiptune) with <b>Full Template</b> or <b>Groove-Only</b> loading, live per-track re-roll/lock keys, Fill/Swap/Break/Roll keys, 4-mode per-track <b>Gen Suite</b> (Seed, Turing, Euclid, Contour), Timbre Gen, <b>Chord Studio</b>, <b>Grow Song</b>, and an <b>8-slot Time Machine</b>.</td>
   </tr>
   <tr>
-    <td valign="top"><b>Generative</b></td>
-    <td valign="top">A conductor that moves the song through a progression.</td>
-    <td valign="top">The conductor, plus a four-mode Gen Suite on every track (Seed, Turing, Euclid, Contour), Timbre Gen for cutoff, shaper, decay and pan, Chord Studio, nine styles with <b>Plant All</b> and <b>Grow Song</b>, and an 8-slot Time Machine that keeps your last generations.</td>
+    <td valign="top"><b>Performing &amp; Live Remix</b></td>
+    <td valign="top">Momentary Throws.</td>
+    <td valign="top">Throws + <b>24-key MIDI Glitch Lab</b> (with reverse &amp; bake) + <b>Garden Beat Machine Deck</b> (<code>ENERGY</code>, <code>POCKET</code>, <code>CHORDS</code>, <code>BLOOM</code> macros + instant keyboard performance controls).</td>
   </tr>
   <tr>
-    <td valign="top"><b>Performing</b></td>
-    <td valign="top">Throws.</td>
-    <td valign="top">Throws, a 24-key Glitch Lab with reverse and bake, and the <b>Garden Perform Desk</b>: four macros (ENERGY, EVOLVE, CHORDS, BLOOM) over every track at once.</td>
+    <td valign="top"><b>Master Bus</b></td>
+    <td valign="top">Master EQ, filter, and compressor.</td>
+    <td valign="top">All of the above, plus a <b>Gullfoss-style 4-band Boutique Master Bus</b> (5 flavors + A/B bypass, 290 Hz de-mud carve, <b>3.5–4.0 kHz harshness silk dip</b> across Mid &amp; Side, airy top shelf) paired with auto-engaged dynamic <b>Polish</b>.</td>
   </tr>
   <tr>
-    <td valign="top"><b>Master</b></td>
-    <td valign="top">Master EQ, master filter and a compressor.</td>
-    <td valign="top">The same, plus the <b>Boutique master bus</b>: a finishing stage with five flavours (clean, boutique, analog glue, club punch, tape warmth) and an A/B switch.</td>
+    <td valign="top"><b>Voices &amp; DSP Engine</b></td>
+    <td valign="top">Fixed engine budgets; standard clock.</td>
+    <td valign="top">Shared <b>16-voice pool</b> with cost-weighted overload guard, half-rate dark voices, SRAM-hot DSP path, dual-core FX/master split, and optional <b>396 MHz</b> mode (~38–63% real-device CPU on full 5–6 track arrangements with zero dropouts).</td>
   </tr>
   <tr>
-    <td valign="top"><b>Screen</b></td>
-    <td valign="top">The firmware's own pages.</td>
-    <td valign="top">The same pages redrawn as anti-aliased vector graphics (knob rings, level meters with falling peak caps, curves, a gliding cursor), and a <b>Garden</b> powered by an 8-bard pixel-art <b>Band RPG</b> across six worlds (see <a href="#the-garden-state-by-state">below</a>).</td>
+    <td valign="top"><b>Visuals &amp; RPG</b></td>
+    <td valign="top">Standard groovebox pages.</td>
+    <td valign="top">Anti-aliased vector UI across every page + a <b>6-Stage Roguelike 8-Bard Band RPG</b> with stage bosses, Portal Warp transitions, 1–3× mechanical slot-machine relic rolls, Party REPEL waves, and infinite Loop 2+ scaling.</td>
   </tr>
   <tr>
     <td valign="top"><b>In the browser</b></td>
-    <td valign="top">Emulator, Backup, Presets, Samples and Export pages.</td>
-    <td valign="top">The same set, plus a <b>Project</b> page for editing a backup's tempo, steps, scenes and song.</td>
+    <td valign="top">Emulator, Backup, Presets, Samples, Export.</td>
+    <td valign="top">The full suite, plus a <b>Project Editor</b> for editing tempo, steps, scenes, MIDI import/export, and songs in your browser.</td>
   </tr>
 </table>
 
 ### Compared with the rest of the Firmware Hub
 
-The [Firmware Hub](https://thefirmwarehub.com/) lists more than four hundred FM-1 firmwares (its catalog, 7 December 2026), so there is no single thing SoundPlant does that nothing else does. Generation alone is not new there: the Hub flags dozens of firmwares as generative, from ambient machines to grooveboxes such as PERF-1 and Makohai. For a 909-and-303 box there is X0X, for a QY70-style arranger Polly, for a chord instrument CoralFlower, for a live looping groovebox SLOOP. What SoundPlant puts together in one firmware is this:
+The [Firmware Hub](https://thefirmwarehub.com/) hosts hundreds of FM-1 firmwares — specialized 909/303 boxes (X0X), arrangers (Polly), chord toys (CoralFlower), loopers (SLOOP), and standalone generative engines (PERF-1, Makohai). **SoundPlant 2.0** brings the full studio groovebox, instant beat maker, and playable incremental RPG together in one cohesive instrument:
 
-- **The generators are editing tools, not the whole performance.** Roll a pattern with any of four generators, listen, then **Freeze to Pattern** (or **Plant Static** for a whole scene) and the result is ordinary steps, with locks, conditions, weave and song mode. The Time Machine takes back a roll you liked.
-- **One deep synth on every melodic track.** A layered voice (two generators, a sub oscillator, a wavefolder, seven filters, source-aware LFO targets) on every track instead of a separate engine per track, and a voice pool that spends the chip's time on the voices that cost the most.
-- **A screen that plays along.** The Garden turns each active track into a pixel-art bard whose class follows its engine and Flora synth type, battling endless waves across six architectural worlds with relics, slot-machine chest rolls, and a campfire rest when stopped. Rendered in pure-integer scanline bands, the RPG costs the audio nothing measurable on a real FM-1.
-- **Engineered on the device.** Speed-ups are measured on a real FM-1, not only in the simulator: dark voices render at half rate, the effects and the master chain share the second core, the overload guard steps down on a missed block, and the output stage costs about one percent of the audio budget.
-- **A studio in the browser.** The emulator plays the real firmware, and the Project, Presets, Samples and Export pages edit and render what you made without installing anything.
+- **Instant beat maker that grows into a full DAW-grade sequencer.** Load any of **9 genre templates** (or roll **Groove-Only** over your own sounds), jam live with one-tap track re-rolls, track locks, fills, sound swaps, and breaks — then hit **COMMIT STEPS** or **GROW SONG** to turn the jam into real 256-step patterns with parameter locks, tricks, weave, and Song Mode.
+- **216 Flora presets + 25 drum kits in your pocket.** Every melodic track runs the same deep 6-world super-synth (two generators, sub, wavefolder, 7 filter models including 303 diode & formant, 23 LFO targets), backed by 25 built-in 909/x/Sophie/Clang drum kits.
+- **Mix-ready sound right out of the headphone jack.** The **Gullfoss-style Boutique Master Bus** and dynamic **Polish** automatically tame hi-hat/snare harshness and carve low-mid mud while keeping bass punchy and highs silky across all 9 genres.
+- **A real roguelike RPG powered by your music.** Your eight tracks march stage-by-stage (`1-1` through `6-3 Boss → LOOP 2!`) through 6 architectural worlds, unlocking stackable visual relics via 1–3× mechanical slot-machine rolls and scaling infinitely — rendered in pure-integer scanline bands with zero measurable audio hit.
+- **Measured on real FM-1 hardware.** Full 6-track arrangements (like the upgraded **Demo: Night Club** and live 9-genre Beat Machine sessions) cruise at **38–63% average CPU** with **0 missed blocks** and **0 crashes**.
 
 <table>
   <tr>
     <td valign="top" width="50%">
       <img src="docs/img/readme-card-flora.svg" width="390" alt="Flora unified synth"><br>
-      <b>One powerhouse synth on every melodic track.</b> Stack <b>6 Gen 1 worlds</b> (Analog/303, Wavetable, 2-OP FM, 4-voice Chord, 6-material Modal physical modeling, Sample/Slice/Grain) with <b>Gen 2</b> (analog, sub, noise, X-Mod, chip), <b>7 filter models</b> (incl. 303 diode ladder and formant), wavefolder, and <b>23 source-aware continuous LFO targets</b> — plus an 11-sound drum kit &amp; MIDI out. 53 factory presets + 64 user slots.
+      <b>One powerhouse super-synth on every melodic track.</b> Stack <b>6 Gen 1 worlds</b> (Analog/303, Wavetable, 2-OP FM, 4-voice Chord, 6-material Modal physical modeling, Sample/Slice/Grain) with <b>Gen 2</b> (analog, sub, noise, X-Mod, chip), <b>7 filter models</b> (incl. 303 diode ladder and formant), wavefolder, and <b>23 source-aware continuous LFO targets</b> — backed by <b>216 factory Flora presets</b>, <b>25 built-in drum kits</b>, 64 user presets, and 8 user kits.
     </td>
     <td valign="top" width="50%">
       <img src="docs/img/readme-card-visuals.svg" width="390" alt="6 bespoke synth UIs"><br>
@@ -118,21 +122,21 @@ The [Firmware Hub](https://thefirmwarehub.com/) lists more than four hundred FM-
   <tr>
     <td valign="top" width="50%">
       <img src="docs/img/readme-card-gen.svg" width="390" alt="4-mode Gen Suite"><br>
-      <b>Per-track multi-mode generative music engine.</b> Run <b>Seed</b> (role-aware groove &amp; phrase grammar), <b>Turing</b> (locked or mutating shift register), <b>Euclid</b> (polyrhythms with auto-drift), or <b>Contour</b> (melodic paths with chord gravity) on any track — layered with <b>Timbre Gen</b> (16-step generative cutoff, shaper, decay &amp; pan automation) and <b>1-press Freeze to Pattern</b>.
+      <b>Per-track multi-mode generative music engine.</b> Run <b>Seed</b> (genre-idiomatic groove, kick-locked 808s, gliding Reese &amp; motif grammar), <b>Turing</b> (locked or mutating shift register), <b>Euclid</b> (polyrhythms with auto-drift), or <b>Contour</b> (melodic paths with chord gravity) on any track — layered with <b>Timbre Gen</b> (16-step generative cutoff, shaper, decay &amp; pan automation) and <b>1-press Freeze to Pattern</b>.
     </td>
     <td valign="top" width="50%">
-      <img src="docs/img/readme-card-garden.svg" width="390" alt="Garden Perform Desk"><br>
-      <b>An 8-bard musical RPG you perform.</b> Every unmuted track sends a pixel-art bard into battle whose class and signature attack follow its engine or Flora synth type, leveling up infinitely across six architectural worlds with relics, Party REPEL waves, and mechanical slot-machine chest rolls — paired with 4 global macros: <b>ENERGY</b>, <b>EVOLVE</b>, <b>CHORDS</b> (auto-progression conductor), and <b>BLOOM</b>.
+      <img src="docs/img/readme-card-garden.svg" width="390" alt="Garden Beat Machine & RPG Deck"><br>
+      <b>9-Genre Beat Machine + 6-Stage Roguelike Bard RPG.</b> Every unmuted track sends a pixel-art bard into a stage-by-stage roguelike run (<code>1-1</code> → <code>6-3 Boss</code> → <code>LOOP 2!</code>) with Portal Warps, Party REPEL waves, and 1–3× mechanical slot-machine relic rolls — paired with 4 global macros (<b>ENERGY</b>, <b>POCKET</b>, <b>CHORDS</b>, <b>BLOOM</b>) and one-touch Beat Machine performance keys.
     </td>
   </tr>
   <tr>
     <td valign="top" width="50%">
       <img src="docs/img/readme-card-history.svg" width="390" alt="8-slot Time Machine"><br>
-      <b>Never miss a magical random generation again.</b> SoundPlant silently snapshots your last <b>8 generations</b> (seeds, exact Turing shift registers, Flora types &amp; mutes) before every roll and automatically every 4 bars while evolving. Turn <b>PRESET</b> on Garden to rewind/scrub <code>H1/8–H8/8</code> live without stopping playback, then hit <b>FREEZE ALL</b> to lock it forever.
+      <b>Never miss a magical random generation again.</b> SoundPlant silently snapshots your last <b>8 generations</b> (seeds, exact Turing shift registers, Flora types &amp; mutes) before every roll and automatically every 4 bars while evolving. Turn <b>PRESET</b> on Garden to rewind/scrub <code>H1/8–H8/8</code> live without stopping playback, then hit <b>COMMIT STEPS</b> / <b>FREEZE ALL</b> to lock it forever.
     </td>
     <td valign="top" width="50%">
-      <img src="docs/img/readme-card-grow.svg" width="390" alt="9 styles & Grow Song"><br>
-      <b>Instant scene or full 4-scene song in one press.</b> Pick from <b>9 styles</b> (<code>any</code>, <code>house</code>, <code>techno</code>, <code>acid</code>, <code>ambient</code>, <code>dnb</code>, <code>synthwave</code>, <code>lofi</code>, <code>idm</code>) and choose <b>PLANT ALL</b> (live evolving scene), <b>PLANT STATIC</b> (editable baked scene), or <b>GROW SONG</b> — generating a linked <b>Intro → Groove → Break → Peak</b> arrangement wired straight into Song Mode.
+      <img src="docs/img/readme-card-grow.svg" width="390" alt="9 genres & Grow Song"><br>
+      <b>Instant beat or 4-scene song in one press.</b> Pick from <b>9 core genres</b> (<code>house</code>, <code>dnb</code>, <code>lofi</code>, <code>trap</code>, <code>synthwave</code>, <code>idm</code>, <code>atmo</code>, <code>hyperpop</code>, <code>chiptune</code> + <code>any</code>), choose <b>Full Template</b> or <b>Groove-Only</b> load mode, roll beats live with <b>ROLL BEAT</b>, or fire <b>GROW SONG</b> to build a linked <b>Intro → Groove → Break → Peak</b> arrangement wired straight into Song Mode.
     </td>
   </tr>
   <tr>
@@ -142,17 +146,17 @@ The [Firmware Hub](https://thefirmwarehub.com/) lists more than four hundred FM-
     </td>
     <td valign="top" width="50%">
       <img src="docs/img/readme-card-weave.svg" width="390" alt="Weave & live throws"><br>
-      <b>Cross-pollinate and remix live.</b> <b>Weave</b> crosses two patterns bar by bar, step by step, or one's rhythm with the other's notes — and 24 momentary <b>Throws</b> (stutters, echoes, tape-stops, builds on drums or mel) fire and record on the fly. A track's pump LFO can duck to any kit's kicks.
+      <b>Cross-pollinate and remix live.</b> <b>Weave</b> crosses two patterns bar by bar, step by step, or one's rhythm with the other's notes — and 24 momentary <b>Throws</b> (stutters, echoes, tape-stops, builds on drums or mel) plus the <b>24-key Glitch Lab</b> fire and record on the fly. A track's pump LFO can duck to any kit's kicks.
     </td>
   </tr>
   <tr>
     <td valign="top" width="50%">
-      <img src="docs/img/readme-card-effects.svg" width="390" alt="Send FX & master bus"><br>
-      <b>Dual inserts, send FX &amp; master polish.</b> Two insert slots per track, two send-effect buses (including Lush plate, Shimmer, and the PlayStation's reverbs among its modes), a mixer with EQ, master filter, and a compressor/clipper on the master.
+      <img src="docs/img/readme-card-effects.svg" width="390" alt="Send FX & Gullfoss-style master bus"><br>
+      <b>Dual inserts, send FX &amp; Gullfoss-style master polish.</b> Two insert slots per track, two send-effect buses (including Lush plate, Shimmer, and the PlayStation's reverbs among its modes), a mixer with EQ, DJ master filters, sidechain pump, and a <b>4-band Boutique Master Bus</b> (290 Hz de-mud, 3.5–4.0 kHz harshness silk dip, airy top shelf) paired with dynamic <b>Polish</b> and a true-peak limiter.
     </td>
     <td valign="top" width="50%">
       <img src="docs/img/readme-card-midi.svg" width="390" alt="USB, BLE & TRS MIDI"><br>
-      <b>Hardware &amp; wireless connectivity.</b> Full MIDI over <b>USB</b>, <b>Bluetooth</b> (own BLE stack), and the <b>TRS jack</b>, a MIDI channel for every track, multi-channel USB audio, plus built-in accessibility via <a href="https://charlesvestal.github.io/fm1-reader/">FM-1 Screen Reader</a> and Large Type mode.
+      <b>Hardware &amp; wireless connectivity.</b> Full MIDI over <b>USB</b>, <b>Bluetooth</b> (own BLE stack), and the <b>TRS jack</b>, a MIDI channel for every track, <b>10-channel USB audio</b> (stereo master + 8 individual tracks), plus built-in accessibility via <a href="https://charlesvestal.github.io/fm1-reader/">FM-1 Screen Reader</a> and Large Type mode.
     </td>
   </tr>
   <tr>
@@ -228,9 +232,19 @@ Real captures from the running FM-1 firmware in SoundPlant's default cyan-to-pur
   </tr>
 </table>
 
-### The Garden, state by state
+### The Garden Beat Machine & Roguelike Band RPG
 
-The Garden page turns your eight tracks into the **SoundPlant Band RPG**: an infinite incremental pixel-art adventure driven directly by your music. Each unmuted track fields a bard tinted in its track colour whose class and signature attack dynamically match its engine or Flora synth type — **Drum** seismic fissures, **Acid** lobbed bubbling puddles, **Wavetable** piercing beams, **FM** forked lightning, **Chord** party-buff shockwaves, **Modal** homing musical arrows, **Sample** boomerang discs, and **Analog** crescent waves. Muted tracks stride offstage; soloed tracks step to the spotlight; stopping playback gathers the band around a cozy campfire. Enemies advance organically with per-archetype movement until encroaching foes trigger a **Party REPEL!** counter-wave, and defeating enemies and bosses drops treasure chests that spin a **1–3× mechanical slot-machine roll** for 7 stackable visual relics (Orbit Blades, Synth Fairy, Sky Thunder, Solar Ring, Multishot, Crit Nova, Echo Phantom) with infinite big-number scaling (`K → M → B → T → QA → E45+`) and Ascensions every 30 waves.
+The Garden page doubles as a **one-handed 9-Genre Beat Machine** and the **SoundPlant Band RPG** — a stage-by-stage incremental roguelike driven directly by your live music.
+
+| Control on Garden | What it does |
+| --- | --- |
+| **KNOB 1–4** | **ENERGY** (hit density & march pace) · **POCKET** (live swing/groove feel) · **CHORDS** (auto progression) · **BLOOM** (filter cutoff + FX swells) |
+| **BLACK 1–8** | Live mute / unmute Tracks 1–8 on the fly |
+| **WHITE 1–8** | **Tap** to re-roll that track's pattern in-genre · **Hold (0.35s)** to lock/unlock it (gold HUD pip) |
+| **WHITE 9–12** | **W9** Instant Fill · **W10** Swap Sound (cycles 4 genre kits / curated Flora patches) · **W11** Break / Drop · **W12** Roll Beat |
+| **SEL Menu** | Pick **STYLE** (9 genres + `any`), **LOAD MODE** (`full template` or `groove only`), **COMMIT STEPS**, **GROW SONG**, **FREEZE ALL**, or RPG options |
+
+Each unmuted track fields a pixel-art bard tinted in its track colour whose class and signature attack match its engine or Flora synth type — **Drum** seismic fissures, **Acid** bubbling puddles, **Wavetable** piercing beams, **FM** forked lightning, **Chord** party-buff shockwaves, **Modal** homing arrows, **Sample** boomerang discs, and **Analog** crescent waves. Your party fights sequentially through a **6-stage roguelike run** (`1-1` Deepwood → `2-1` Coral Coast → `3-1` Lantern City → `4-1` River Valley → `5-1` Magma Forge → `6-1` Astral Spire), clearing two snappy waves and a unique **Stage Boss** per world, triggering a **1–3× mechanical slot-machine relic roll** and cyan/magenta **Portal Warp** between worlds, and looping infinitely into **`LOOP 2!` (`L2 1-1`, ×10 scaling, Ascensions)** with 7 stackable visual relics and big-number damage (`K → M → B → T → QA → E45+`). Stopping playback gathers the party around a cozy campfire.
 
 <table>
   <tr>
@@ -280,6 +294,10 @@ Every button, knob and key of the FM-1 on one poster: what each does, what holdi
 </p>
 
 ## Sound &amp; physics inside
+
+<p align="center">
+  <img src="docs/img/readme-hero.svg" width="840" alt="SoundPlant generative physics art: eight cyan-to-purple bioluminescent cantilever plants swaying on a plucked d'Alembert string.">
+</p>
 
 <p align="center">
   <img src="docs/img/readme-scope.svg" width="840" alt="An oscilloscope sweeping real factory WAV samples from rising zero crossings with live log-frequency spectrum bars.">

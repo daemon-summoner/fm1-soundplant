@@ -59,7 +59,8 @@ COLD = {
                  "fx_memory", "fx_tempo", "fx_other", "fx_awake", "master_max", "master_effect",
                  "master_regrow", "master_need", "slot_mode", "master_tempo", "master_gr_db",
                  "master_pump_db", "master_clip_depth", "master_key", "master_group_on",
-                 "master_filters_block", "mf_plan", "mf_coefs", "mf_tan"],
+                 "master_filters_block", "mf_plan", "mf_coefs", "mf_tan",
+                 "bus_coefs", "master_set_bus", "biq_peak", "biq_shelf1"],
     "dsp/sample.c": ["smp_user_scan", "fact_init", "smp_bank_crc", "smp_name",
                      "smp_entry", "smp_user_bytes", "smp_user_attach", "cuts_ok",
                      "cuts_edit"],   # (the samples page's, the boot's)
@@ -71,7 +72,7 @@ COLD = {
                     "sound_default", "synth_init",
                     "hz_text", "ms_text", "ratio_text", "synth_cut", "put_s", "put_i", "put_f1", "wt_res_ok",
                     "flora_prep", "flora_init", "flora_retrigger", "flora_chord_voices",
-                    "ins_alloc", "synth_slots_mark", "synth_slot_wait",
+                    "bus_prepare", "ins_alloc", "synth_slots_mark", "synth_slot_wait",
                     "wt_value", "tp_info", "preset_sound_at", "preset_first",
                     "preset_count", "preset_name_of", "preset_engine_of", "preset_role_of",
                     "synth_kit_slots", "synth_split_ready", "synth_slice_now",
@@ -91,12 +92,12 @@ COLD = {
                   "efx_delay_secs", "fx_delay_fb", "efx_knob_word", "efx_rv_ring",
                   # (a slot's block, its decisions: what moves, the coefficients when they change; the
                   # effects' loops are their own functions)
-                  "slot_moving",
+                  "slot_moving", "efx_slot_run",
                   # (and the memory's and the lines' bookkeeping, a block's or a change's at most)
                   "rv_reset", "efx_rumble_secs", "efx_meets", "efx_send_reset", "efx_delay_width", "efx_mark", "efx_need",
                   "spu_top", "efx_send_awake", "efx_big_awake",
                   "efx_lfo_hz", "efx_fit", "efx_clear_step", "efx_delay_len", "efx_delay_blocks",
-                  "dl_reset", "efx_op_coef", "efx_slot_want", "rv_clear",
+                  "dl_reset", "efx_send_run", "efx_op_coef", "efx_insert", "efx_slot_want", "rv_clear",
                   "spu_derive", "ins_nums", "big_run"],
     "seq/pattern.c": ["pattern_init", "patterns_init", "lane_alloc", "lane_clear", "lane_count", "lane_pool_set",
                       "lane_pool_free", "step_clear_locks", "pattern_clear_locks", "step_set_notes",
@@ -140,7 +141,7 @@ COLD = {
                   "ext_tempo", "fill_slices", "resolve_set", "tonal", "weave_at", "step_off",
                   # (the generators' and the glitch lab's button-press work, and the Perform Desk's picture of the next
                   # bar: the UI's calls, never the audio's)
-                  "seq_chord_gen_prog", "seq_gen_style_seed", "seq_gen_bake_pat", "seq_glitch_bake", "seq_gen_preview",
+                  "seq_chord_gen_prog", "seq_gen_style_seed", "seq_gen_reroll_track", "gen_config_track", "seq_gen_bake_pat", "seq_glitch_bake", "seq_gen_preview",
                   "seq_gen_grow_song", "seq_gen_chord_name", "seq_gen_hist_push", "seq_gen_hist_step",
                   "seq_gen_hist_restore"],
 }

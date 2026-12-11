@@ -312,7 +312,17 @@ enum { GC_RISE, GC_FALL, GC_ARCH, GC_PEND, GC_STAB, GC_CALL, NGEN_CONTOUR };
 enum { GT_OFF, GT_CUT, GT_DECAY, GT_TIMBRE, GT_SHAPER, GT_PAN, GT_ALL, NGEN_TIMBRE };
 enum { GM_STEP, GM_SMOOTH, GM_BAR, GM_ACCENT, NGEN_MOTION };
 enum { HP_MANUAL, HP_POP, HP_MINOR, HP_DORIAN, HP_NEOSOUL, HP_LYDIAN, HP_ACID, HP_AMBIENT, HP_JAZZ, NPROG };
-enum { GST_ANY, GST_HOUSE, GST_TECHNO, GST_ACID, GST_AMBIENT, GST_DNB, GST_SYNTHWAVE, GST_LOFI, GST_IDM, NGEN_STYLE };
+enum {
+    GST_ANY, GST_HOUSE, GST_DNB, GST_LOFI, GST_TRAP,
+    GST_SYNTHWAVE, GST_IDM, GST_ATMO, GST_HYPERPOP, GST_CHIPTUNE,
+    NGEN_STYLE
+};
+enum { GEN_FL_GROOVE_ONLY = 1u, GEN_FL_BREAK = 2u };
+#define GEN_LOCK(g)   ((g).rsv[0])    /* bit t = track t locked against global template re-rolls */
+#define GEN_POCKET(g) ((g).rsv[1])    /* 1..127 live pocket/syncopation/ghost/hat-roll macro (0 -> 64) */
+#define GEN_FLAGS(g)  ((g).rsv[2])    /* GEN_FL_* (groove-only load mode, live break/drop toggle) */
+#define GEN_FILL(g)   ((g).rsv[3])    /* 1 = trigger live genre fill on current bar (auto-clears) */
+static inline int gen_pocket_val(const uint8_t rsv1) { return rsv1 ? (int)rsv1 : 64; }
 enum { GCMD_NONE, GCMD_RESEED, GCMD_ANCHOR, GCMD_SNAPBACK, GCMD_REINIT };
 
 extern const char *const GEN_MODE_N[NGEN_MODE];

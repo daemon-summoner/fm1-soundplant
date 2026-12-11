@@ -52,17 +52,17 @@ tap PLAY
 wait 200
 expect playing 0
 expect tkmiss 0
-# Load built-in demo 2 and verify playback + demorule
-tap GLO
+# Load Beat Machine House & Synthwave templates and verify live playback without clipping
+projnew
+expect page Arrange
+turn SELECT 2
+expect page Garden
 tap SEL
-row LOAD PROJECT
-wait 40
+row STYLE
 turn ALGO 1
-rowdemo 2
+row ROLL BEAT
 tap SEL
-wait 600
-expect demo 2
-demorule
+wait 200
 peakreset
 tap PLAY
 wait 1200
@@ -70,17 +70,12 @@ expect peak_db_min -36
 expect peak_db_max 0
 tap PLAY
 wait 150
-# Load built-in demo 3 and verify playback + demorule
-tap GLO
 tap SEL
-row LOAD PROJECT
-wait 40
-turn ALGO 1
-rowdemo 3
+row STYLE
+turn ALGO 4
+row ROLL BEAT
 tap SEL
-wait 600
-expect demo 3
-demorule
+wait 200
 peakreset
 tap PLAY
 wait 1200

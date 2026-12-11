@@ -46,14 +46,21 @@ static uint8_t gdn_rr;
 
 static void garden_knob(int k, int32_t e)
 {
-    static const char *const NAME[4] = {"ENERGY", "EVOLVE", "PROG", "BLOOM"};
-    uint8_t *v = k == 0 ? &pats.gen.energy : k == 1 ? &pats.gen.evolve : k == 2 ? &pats.gen.prog : &pats.gen.bloom;
+    static const char *const NAME[4] = {"ENERGY", "POCKET", "PROG", "BLOOM"};
     char s[16];
     if (k == 2) {
-        *v = (uint8_t)clampi(*v + (e > 0 ? 1 : -1), 0, NPROG - 1);
-        say(NAME[k], GEN_PROG_N[*v % NPROG]);
+        pats.gen.prog = (uint8_t)clampi((int)pats.gen.prog + (e > 0 ? 1 : -1), 0, NPROG - 1);
+        say(NAME[k], GEN_PROG_N[pats.gen.prog % NPROG]);
         return;
     }
+    if (k == 1) {
+        int pk = clampi(gen_pocket_val(GEN_POCKET(pats.gen)) + (int)e * 2, 1, 127);
+        GEN_POCKET(pats.gen) = (uint8_t)pk;
+        s_cat(num_s((uint32_t)pk * 100u / 127u, s), "%");
+        say(NAME[k], s);
+        return;
+    }
+    uint8_t *v = k == 0 ? &pats.gen.energy : &pats.gen.bloom;
     *v = (uint8_t)clampi(*v + (int)e * 2, 0, 127);
     s_cat(num_s(*v * 100u / 127u, s), "%");
     say(NAME[k], s);
@@ -885,16 +892,28 @@ static void gx_draw_rpg(const gd_t *g, const uint8_t *rpg, uint32_t rpg_len, con
 
     gx_draw_fx(g, th, sx, dy0);
 
+    /* 9b. Stage-Clear Portal Warp Sweep (crisp translucent cyan/magenta transition between biomes) */
+    if (g->stage_warp >= 10u && g->stage_warp <= 18u) {
+        unsigned d = g->stage_warp >= 14u ? (unsigned)(g->stage_warp - 14u) : (unsigned)(14u - g->stage_warp);
+        unsigned a = 24u - d * 5u;
+        gx_rect_a(0, 12, 240, H - 17, d == 0u ? RGB(230, 255, 255) : gx_grad((int)(g->tick + d * 4u)), a, 1);
+    }
+
     /* 10. Slot-Machine Chest Roll Overlay */
     gx_draw_roll(g, yoff);
 
-    /* 11. Top HUD Bar (Wave, Boss HP or World/Toast, Chord/History, Big-Number DPS) */
+    /* 11. Top HUD Bar (Roguelike Stage X-Y / Loop, Boss HP or World/Toast, Genre/Break/Fill, Big-Number DPS) */
     if (vec_lo() < 12) {
         char buf[24], *e;
         const gd_enemy_t *boss = (g->en[0].alive && g->en[0].kind == EN_BOSS) ? &g->en[0] : 0;
+        unsigned stg = (unsigned)g->world + 1u, enc = ((g->wave > 0 ? g->wave - 1u : 0u) % 3u) + 1u;
         gx_rect_blend(0, 0, 240, 12, RGB(6, 7, 16), 21);
-        e = num_s(g->wave, s_cat(buf, "W"));
-        if (g->asc) num_s(g->asc, s_cat(e, " A"));
+        e = buf;
+        if (g->asc)
+            e = s_cat(num_s((uint32_t)g->asc + 1u, s_cat(e, "L")), " ");
+        e = num_s(stg, e);
+        *e++ = '-';
+        num_s(enc, e);
         gx_micro(4, 3, buf, GX_W_ACCENT[g->world]);
         if (boss) {
             int fill = vec_max(1, ((int)gd_num_ratio(boss->hp, boss->max_hp) * 60) >> 8);
@@ -903,6 +922,8 @@ static void gx_draw_rpg(const gd_t *g, const uint8_t *rpg, uint32_t rpg_len, con
             gx_rect(108, 4, fill, 4, RGB(255, 64, 118));
             gx_rect(108, 4, fill, 1, RGB(255, 178, 200));
         } else {
+            static const char *const GTAG[NGEN_STYLE] = {
+                "ANY", "HOUSE", "DNB", "LOFI", "TRAP", "SWAVE", "IDM", "ATMO", "HPOP", "CHIP"};
             const char *mid = !g->playing ? "CAMPFIRE REST" : g->toast_life ? g->toast : buf;
             uint16_t mc = !g->playing ? RGB(255, 210, 110) : g->toast_life ? gx_col_of(th, g->toast_col) : RGB(210, 224, 255);
             if (g->playing && !g->toast_life) {
@@ -910,16 +931,23 @@ static void gx_draw_rpg(const gd_t *g, const uint8_t *rpg, uint32_t rpg_len, con
                 s_cat(s_cat(e, " "), GD_W_NAME[g->world]);
             }
             gx_micro(!g->playing ? 78 : 44, 3, mid, mc);
-            if (hist_s && hist_s[0]) gx_micro(168, 3, hist_s, RGB(150, 170, 220));
+            if (GEN_FLAGS(pats.gen) & GEN_FL_BREAK)
+                gx_micro(154, 3, "BRK", RGB(255, 196, 64));
+            else if (GEN_FILL(pats.gen))
+                gx_micro(154, 3, "FIL", RGB(64, 240, 255));
+            else if (pats.gen.style > GST_ANY && pats.gen.style < NGEN_STYLE)
+                gx_micro(146, 3, GTAG[pats.gen.style], RGB(164, 214, 255));
+            if (hist_s && hist_s[0]) gx_micro(172, 3, hist_s, RGB(150, 170, 220));
         }
         gd_num_fmt(g->dps_show, buf);
         e = s_cat(buf + s_len(buf), "/S");
         gx_micro(237 - (int)(e - buf) * 4, 3, buf, RGB(40, 255, 178));
     }
 
-    /* 12. Bottom 8-Track Activity & XP Bar Strip */
+    /* 12. Bottom 8-Track Activity & XP Bar Strip (with gold Lock pip for GEN_LOCK tracks) */
     if (vec_hi() >= H - 6) {
         int sy0 = H - 5;
+        uint8_t lk = GEN_LOCK(pats.gen);
         gx_rect(0, sy0 - 1, 240, 6, RGB(6, 7, 16));
         for (int t = 0; t < GD_N; t++) {
             const gd_bard_t *b = &g->b[t];
@@ -930,6 +958,8 @@ static void gx_draw_rpg(const gd_t *g, const uint8_t *rpg, uint32_t rpg_len, con
                 int fill = vec_min(26, 2 + (int)((unsigned)b->xp * 18u / (b->xp_next ? b->xp_next : 10u)) + (b->atk >> 2));
                 gx_rect(x0, sy0, fill, 3, b->atk > 5 ? RGB(255, 255, 255) : c);
             }
+            if ((lk >> t) & 1u)
+                gx_rect(x0 + 23, sy0 - 1, 3, 2, RGB(255, 220, 72));
         }
     }
 }
@@ -1030,6 +1060,8 @@ static void draw_garden(void)
         h = hash_u(h, (uint32_t)an.still | (uint32_t)LARGE << 1 | (uint32_t)pats.gen.prog << 8 |
                       (uint32_t)(pats.gen.prog ? seq.brain_chord : 0u));
         h = hash_u(h, (uint32_t)gen_hist.count << 16 | (uint32_t)gen_hist.cursor << 24 | (uint32_t)garden_world);
+        h = hash_u(h, (uint32_t)GEN_LOCK(pats.gen) | ((uint32_t)GEN_FLAGS(pats.gen) << 8) |
+                      ((uint32_t)GEN_FILL(pats.gen) << 12) | ((uint32_t)pats.gen.style << 16));
         gdn_h = gd_sig(&gdn, h, deco);
     }
     if (!begin_main(gdn_h))

@@ -352,7 +352,7 @@ static const uint8_t BLACK_K[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
 #define KEY_BASE 53                                  /* F3 at octave 0 */
 enum { KM_NONE, KM_PLAY, KM_STEP, KM_SCENE, KM_MUTE, KM_PUNCH, KM_BRAIN, KM_SOUND,
        KM_TRACK, KM_SAVE, KM_SOLO, KM_SCALE, KM_ROUTE, KM_STEPSOUND, KM_IDLE, KM_WEAVE, KM_BARK,
-       KM_STEPCHORD, KM_CHORD, KM_GLITCH };   /* KM_IDLE: does nothing */   /* what a held key does */
+       KM_STEPCHORD, KM_CHORD, KM_GLITCH, KM_GDN };   /* KM_IDLE: does nothing */   /* what a held key does */
 
 #define TOUCH_LIT_MS 900u                            /* a knob last turned stays lit this long (the last of it a fade) */
 /* the input's and the screen's state */
@@ -479,6 +479,7 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_RO
        A_GEN_BAKE, A_GEN_RESEED, A_GEN_ANCHOR, A_GEN_SNAP, A_GEN_OCT, A_GEN_MOTION,
        A_GDN_STYLE, A_GDN_PLANT, A_GDN_PLANT_STATIC, A_GDN_GROW_SONG, A_GDN_FREEZE, A_GDN_HIST,
        A_GDN_RESEED, A_GDN_ANCHOR, A_GDN_SNAP, A_GDN_PRATE, A_GDN_WORLD, A_GDN_ROLL, A_GDN_RESET, A_GDN_VSEED,
+       A_GDN_MODE, A_GDN_SWAP, A_GDN_FILL, A_GDN_BREAK, A_GDN_UNLOCK, A_GDN_EVOLVE,
        A_FLORA_TYPE,
        A_CH_BRAIN, A_CH_LATCH, A_CH_OCT, A_CH_ASPD, A_CH_APAT, A_CH_GRAV,
        A_CH_GEN_PROG, A_CH_RETIME, A_CH_MUTATE, A_CH_RHYTHM, A_CH_CTYPE, A_CH_BARS, A_CH_SPICE, A_CH_SEED,
@@ -505,8 +506,9 @@ static const char ACTION_NAMES[] =
     "ADD LANE\0LEARN\0SHAPE\0TARGET TRACK\0TARGET PAGE\0TARGET KNOB\0LEARN TARGET\0FX I\0FX II\0OSC 1 LEVEL\0"
     "SWEEP TO\0LOAD PROJECT\0POLISH\0"
     "FREEZE TO PATTERN\0RE-SEED\0ANCHOR SNAPSHOT\0SNAP BACK\0OCTAVE\0TIMBRE MOTION\0"
-    "STYLE\0PLANT ALL\0PLANT STATIC\0GROW SONG\0FREEZE ALL\0HISTORY\0"
+    "STYLE\0ROLL BEAT\0COMMIT STEPS\0GROW SONG\0FREEZE ALL\0HISTORY\0"
     "RE-SEED ALL\0ANCHOR ALL\0SNAP BACK ALL\0CHORD RATE\0WORLD\0ROLL CHEST\0RESET QUEST\0QUEST SEED\0"
+    "LOAD MODE\0SWAP SOUND\0FILL NOW\0BREAK / DROP\0UNLOCK ALL\0EVOLVE\0"
     "SYNTH TYPE\0"
     "CONDUCTOR LOCK\0CHORD LATCH\0CHORD OCTAVE\0RIGHT ARP SPEED\0RIGHT ARP PAT\0CHORD GRAVITY\0"
     "GENERATE PROG\0RE-TIME PROG\0MUTATE PROG\0PROG TIMING\0PROG STYLE\0PROG BARS\0PROG SPICE\0PROG SEED\0"
@@ -591,6 +593,7 @@ static int pick_sets(int a)
     case A_MOD_TRK: case A_MOD_PG: case A_MOD_KNOB: case A_MOD_KIND: case A_MOD_TTRK: case A_MOD_TPG: case A_MOD_TKNOB:
     case A_K1LEVEL: case A_KSWTO: case A_LOOP_LEAD: case A_RISE: case A_TAIL: case A_TEMPO:
     case A_GEN_OCT: case A_GEN_MOTION: case A_GDN_STYLE: case A_GDN_HIST: case A_GDN_PRATE: case A_GDN_WORLD: case A_GDN_VSEED:
+    case A_GDN_MODE: case A_GDN_BREAK: case A_GDN_EVOLVE:
     case A_CH_BRAIN: case A_CH_LATCH: case A_CH_OCT: case A_CH_ASPD: case A_CH_APAT: case A_CH_GRAV:
     case A_CH_RHYTHM: case A_CH_CTYPE: case A_CH_BARS: case A_CH_SPICE: case A_CH_SEED:
     case A_GL_GATE: case A_GL_STAIR:
@@ -2996,15 +2999,11 @@ static void page_knobs(knob_t *k)
         kv(&k[0], "CORES", proj.one_core ? "one" : "two", 0, 0);
         break;
     case P_GARDEN: {
-        char ev[12];
+        int pk = gen_pocket_val(GEN_POCKET(pats.gen));
         kn(&k[0], "ENERGY", pats.gen.energy, 127);
         k[0].ctr = 1;
-        if (!pats.gen.evolve)
-            kv(&k[1], "EVOLVE", "freeze", 0, 127);
-        else {
-            num_i(pats.gen.evolve, ev);
-            kv(&k[1], "EVOLVE", ev, pats.gen.evolve, 127);
-        }
+        kn(&k[1], "POCKET", pk, 127);
+        k[1].ctr = 1;
         kname_m(&k[2], "CHORDS", GEN_PROG_N, pats.gen.prog, NPROG);
         kn(&k[3], "BLOOM", pats.gen.bloom, 127);
         break;
@@ -3526,15 +3525,19 @@ DRAW_FN void draw_tag(void)
             const felucca_font_t *nf;
             if (hd[0]) {
                 int32_t leave = nw - text_w(&FONT_S, hd) - 8;
-                nw = leave > 80 ? leave : 80;
+                nw = leave > 64 ? leave : 64;
                 if (nw > r - 6 - x)
                     nw = r - 6 - x;
             }
-            nf = text_w(&FONT_S, nm) <= nw ? &FONT_S : &FONT_XS;
+            nf = text_w(&FONT_S, nm) <= nw ? &FONT_S : text_w(&FONT_XS, nm) <= nw ? &FONT_XS : &LFONT_XS;
             x = text_fit(x, cap_y(0, TAG_H, nf), nf, nm, nw, K_TEXT) + 8;
         }
-        if (hd[0])
-            text_fit(x, cap_y(0, TAG_H, &FONT_S), &FONT_S, hd, r - 6 - x, K_DIM);
+        if (hd[0]) {
+            int32_t hw = r - 6 - x;
+            const felucca_font_t *hf = text_w(&FONT_S, hd) <= hw ? &FONT_S
+                                     : text_w(&FONT_XS, hd) <= hw ? &FONT_XS : &LFONT_XS;
+            text_fit(x, cap_y(0, TAG_H, hf), hf, hd, hw, K_DIM);
+        }
         cv_blit(0, TAG_Y);
         return;
     }
@@ -3729,7 +3732,7 @@ static void page_footer(char *t)
         s_cat(t, "KEYS play");
         break;
     case P_GARDEN:
-        s_cat(t, "PRESET history|SEL style, plant, song");
+        s_cat(t, "BLACK mute|W1-8 roll/lock|W9-12 fill/snd/brk/beat");
         break;
     case P_GEN: case P_GEN2:
         s_cat(t, "PRESET re-seed|SEL freeze, anchor");
@@ -4178,7 +4181,7 @@ static void proj_slot_text(int slot, char *t)     /* "Proj 2", "Proj 3 (open)", 
 }
 /* the kits (a kit track's SELECT list): the factory kits (SoundPlant, then tools/gen_kits.py's in res.bin KIT1), then the
  * user's (project.c user_kit_name) */
-#define NGKITS 10
+#define NGKITS 24
 #define NFKITS (1 + NGKITS)
 #define NKITS (NFKITS + NUSER_KITS)
 static const uint8_t *gkit_data(int k)
@@ -4486,12 +4489,25 @@ static void list_home(int keep)
 {
     static char scl_t[12], vs_t[8], ht_t[12];
     if (keep == P_GARDEN) {
-        list_head("generate");
+        static char ev_t[8];
+        list_head("beat machine");
         list_p(A_GDN_STYLE, GEN_STYLE_N[pats.gen.style % NGEN_STYLE]);
+        list_p(A_GDN_MODE, (GEN_FLAGS(pats.gen) & GEN_FL_GROOVE_ONLY) ? "groove only" : "full template");
         list_a(A_GDN_PLANT);
         list_a(A_GDN_PLANT_STATIC);
         list_a(A_GDN_GROW_SONG);
         list_a(A_GDN_FREEZE);
+        list_head("perform");
+        list_a(A_GDN_FILL);
+        list_p(A_GDN_BREAK, (GEN_FLAGS(pats.gen) & GEN_FL_BREAK) ? "breakdown" : "drop (full)");
+        list_a(A_GDN_SWAP);
+        list_a(A_GDN_UNLOCK);
+        if (!pats.gen.evolve)
+            s_cat(ev_t, "freeze");
+        else
+            num_s(pats.gen.evolve, ev_t);
+        list_p(A_GDN_EVOLVE, ev_t);
+        list_p(A_GDN_PRATE, GEN_PRATE_N[pats.gen.prog_rate & 3]);
         list_head("history");
         if (gen_hist.count) {
             char *e = num_s((uint32_t)gen_hist.cursor + 1u, s_cat(ht_t, "H"));
@@ -4502,7 +4518,6 @@ static void list_home(int keep)
         list_a(A_GDN_RESEED);
         list_a(A_GDN_ANCHOR);
         list_a(A_GDN_SNAP);
-        list_p(A_GDN_PRATE, GEN_PRATE_N[pats.gen.prog_rate & 3]);
         list_head("quest");
         list_p(A_GDN_WORLD, WORLD_NAME[garden_world % GW_N]);
         list_a(A_GDN_ROLL);

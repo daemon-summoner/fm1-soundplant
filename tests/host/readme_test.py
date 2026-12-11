@@ -45,7 +45,7 @@ NUMBER = re.compile(r"(?<![\w#.])-?\d+(?:\.\d+)?(?![\w.])")
 ANIMATION = {"animate", "animateTransform", "animateMotion", "set"}
 FACTS = (
     "flora",
-    "53 factory presets",
+    "216 factory flora presets",
     "a sequencer of up to 256 steps",
     "parameter locks",
     "analog/303, wavetable, 2-op fm, 4-voice chord, 6-material modal physical modeling, sample/slice/grain",

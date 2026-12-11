@@ -1966,6 +1966,9 @@ static void tk_predict(void)
         tk_route[k] = key_plays(k, &t, &n) ? TK_PACK(t, n) : 0;
     }
 }
+static void beat_reroll_track(int trk);
+static void beat_swap_sound(int trk);
+static void action_run(int a);
 static void key_down(int k)
 {
     int trk = sel_trk(), w = ordinal(WHITE_K, 16, k), b = ordinal(BLACK_K, 11, k), p = ui.page;
@@ -2227,6 +2230,32 @@ static void key_down(int k)
         punch_key(k, 1);
         return;
     }
+    if (p == P_GARDEN) {                         /* Beat Machine + RPG performance pad */
+        ui.kmode[k] = KM_IDLE;
+        if (an.still)
+            return;
+        if (b >= 0 && b < NTRK) {
+            track_select(b);
+            set_mute(b, !(seq.mute >> b & 1u));
+            say(seq.mute >> b & 1u ? "MUTED" : "UNMUTED", TRACK_NAME[b]);
+            return;
+        }
+        if (w >= 0 && w < NTRK) {
+            ui.kmode[k] = KM_GDN;
+            ui.knote[k] = (uint8_t)w;
+            track_select(w);
+            return;
+        }
+        if (w == 8) action_run(A_GDN_FILL);
+        else if (w == 9) action_run(A_GDN_SWAP);
+        else if (w == 10) {
+            GEN_FLAGS(pats.gen) ^= GEN_FL_BREAK;
+            mark_dirty();
+            say((GEN_FLAGS(pats.gen) & GEN_FL_BREAK) ? "BREAKDOWN" : "DROP!",
+                (GEN_FLAGS(pats.gen) & GEN_FL_BREAK) ? "kick+bass out" : "full beat");
+        } else if (w == 11) action_run(A_GDN_PLANT);
+        return;
+    }
     if (p >= P_MASTER) {                         /* (the master pages, Setup: the keys play) */
         keyboard_down(k);
         return;
@@ -2281,7 +2310,7 @@ static int key_plays(int k, int *tr, int *nt)
             return 0;
         if (p == P_GLFO && ((w >= 0 && w < NDRUM + 1) || (b >= 0 && b < NTRK)))
             return 0;
-        if (p == P_ARRANGE || p == P_SONG || p == P_MOD || p == P_WEAVE || p == P_THROWS)
+        if (p == P_ARRANGE || p == P_SONG || p == P_MOD || p == P_WEAVE || p == P_THROWS || p == P_GARDEN)
             return 0;
         if (steps_page(p) && trk == AUX_WEAVE)
             return 0;
@@ -2448,6 +2477,12 @@ UI_FN void key_up(int k)
             }
         } else                                   /* let go: that track leaves the solo (unless a double tap's) */
             ui.solo &= (uint16_t)~((1u << b) & ~ui.solo_lat);
+        break;
+    }
+    case KM_GDN: {                               /* Garden white keys 1-8: tap re-rolls track, hold locks/unlocks */
+        int t = ui.knote[k] & 0x7F;
+        if (!(ui.knote[k] & 0x80) && t < NTRK)
+            beat_reroll_track(t);
         break;
     }
     default:
@@ -2646,6 +2681,16 @@ UI_FN void holds(void)
         if ((ui.keys >> k & 1u) && ui.kmode[k] == KM_SOLO && ui.knote[k] < NTRK && !(ui.solo >> ui.knote[k] & 1u) &&
             now - ui.key_t[k] >= STEP_TAP_MS)        /* (more held: more soloed) */
             solo_begin(ui.knote[k]);
+    for (int k = 0; k < NKEYS; k++)               /* Garden white keys 1-8 held: toggle per-track GEN_LOCK */
+        if ((ui.keys >> k & 1u) && ui.kmode[k] == KM_GDN && !(ui.knote[k] & 0x80) && now - ui.key_t[k] >= 350u) {
+            int t = ui.knote[k] & 0x7F;
+            ui.knote[k] |= 0x80;
+            if (t < NTRK) {
+                GEN_LOCK(pats.gen) ^= (uint8_t)(1u << t);
+                mark_dirty();
+                say((GEN_LOCK(pats.gen) >> t & 1u) ? "LOCKED" : "UNLOCKED", TRACK_NAME[t]);
+            }
+        }
     for (int k = 0; k < NKEYS; k++)
         if ((ui.keys >> k & 1u) && ui.kmode[k] == KM_SCENE && now - ui.key_t[k] >= KEY_LONG_MS) {
             char q[32];
@@ -3823,6 +3868,152 @@ static void gen_hist_go(int delta)
         say("HISTORY", hb);
     }
 }
+/* ---- 9-Genre Beat Machine Templates (curated kits, 3 Flora preset indices/role, BPM, groove, bus) ---- */
+typedef struct {
+    uint8_t bpm, groove, kit, bus;
+    int8_t swing;
+    uint8_t ps[NTRK - 1][3];
+} beat_tpl_t;
+
+static const beat_tpl_t BEAT_TPL[9] = {
+    /* 0: HOUSE — House 909 (k=2) */
+    {124, GR_SWING, 2, MB_BOUTIQUE, 24, {
+        {3, 5, 9}, {27, 28, 43}, {46, 37, 39}, {47, 52, 20}, {57, 64, 36}, {15, 29, 44}, {66, 71, 28}}},
+    /* 1: DNB — DnB Break (k=3) */
+    {172, GR_SWING, 3, MB_PUNCH, 0, {
+        {7, 8, 0}, {33, 37, 29}, {17, 16, 19}, {49, 28, 20}, {64, 58, 60}, {6, 66, 67}, {71, 68, 66}}},
+    /* 2: LOFI — Lofi Dust (k=4) */
+    {82, GR_LAZY, 4, MB_TAPE, 42, {
+        {10, 0, 3}, {38, 31, 39}, {21, 54, 25}, {51, 40, 41}, {63, 44, 65}, {52, 53, 37}, {61, 31, 57}}},
+    /* 3: TRAP — Trap 808 (k=5) */
+    {140, GR_SWING, 5, MB_PUNCH, 8, {
+        {1, 2, 0}, {48, 41, 34}, {21, 14, 45}, {53, 49, 56}, {58, 59, 65}, {26, 40, 7}, {71, 48, 58}}},
+    /* 4: SYNTHWAVE — Synthwave (k=6) */
+    {112, GR_SWING, 6, MB_GLUE, 0, {
+        {4, 3, 0}, {30, 62, 57}, {47, 46, 40}, {16, 26, 15}, {57, 62, 25}, {69, 27, 37}, {69, 71, 30}}},
+    /* 5: IDM — Glitch IDM (k=7) */
+    {128, GR_SWING, 7, MB_GLUE, 12, {
+        {8, 9, 6}, {42, 51, 36}, {50, 49, 52}, {67, 19, 17}, {63, 60, 61}, {68, 24, 45}, {66, 69, 70}}},
+    /* 6: ATMO — Atmo Perc (k=8) */
+    {94, GR_SWING, 8, MB_TAPE, 0, {
+        {0, 10, 7}, {61, 59, 36}, {53, 49, 45}, {19, 21, 25}, {60, 65, 63}, {51, 42, 44}, {71, 57, 58}}},
+    /* 7: HYPERPOP — Hyperpop (k=9) */
+    {158, GR_SWING, 9, MB_PUNCH, 0, {
+        {11, 2, 6}, {32, 29, 42}, {18, 15, 14}, {50, 55, 56}, {61, 35, 57}, {17, 22, 67}, {70, 68, 71}}},
+    /* 8: CHIPTUNE — 8-Bit Chip (k=10) */
+    {144, GR_SWING, 10, MB_CLEAN, 0, {
+        {12, 13, 0}, {35, 56, 42}, {55, 22, 47}, {23, 24, 22}, {18, 56, 35}, {70, 69, 50}, {69, 70, 71}}},
+};
+
+static uint8_t beat_last_st = GST_HOUSE;
+static int beat_eff_style(void)
+{
+    int st = pats.gen.style % NGEN_STYLE;
+    return st > GST_ANY ? st : (beat_last_st > GST_ANY && beat_last_st < NGEN_STYLE ? beat_last_st : GST_HOUSE);
+}
+static int beat_apply_preset(int trk, int idx)
+{
+    if (idx < 0 || idx >= preset_count())
+        return 0;
+    load_preset_idx(trk, idx);
+    return 1;
+}
+UI_FN void kit_factory(int k, uint8_t *img);
+static void kit_apply(int trk, const uint8_t *img, int dev);
+static void beat_load_kit(int k)
+{
+    uint8_t img[KIT_LEN];
+    if (!is_drum(0))
+        return;
+    kit_factory(k % NFKITS, img);
+    kit_apply(0, img, 0);
+}
+static void beat_apply_sounds(int st, uint32_t seed, const uint8_t ftypes[NTRK])
+{
+    const beat_tpl_t *tp = &BEAT_TPL[(st - 1) % 9];
+    uint8_t lock = GEN_LOCK(pats.gen);
+    if (GEN_FLAGS(pats.gen) & GEN_FL_GROOVE_ONLY)
+        return;
+    set_tempo_x10((int)tp->bpm * 10);
+    set_groove_type(tp->groove);
+    pats.glitch.bus_flavor = tp->bus;
+    pats.glitch.bus_ab = 1;
+    engine_master_bus(tp->bus, 1);
+    if (proj.master[MS_POLISH] < 52) {
+        proj.master[MS_POLISH] = 52;
+        engine_master(MS_POLISH, 52);
+    }
+    if (!(lock & 1u))
+        beat_load_kit(tp->kit);
+    for (int t = 0; t < NTRK; t++) {
+        if ((lock >> t) & 1u)
+            continue;
+        tpat(t)->groove = tp->swing;
+        if (t == 0 || is_drum(t))
+            continue;
+        int idx = tp->ps[t - 1][(seed >> (t * 2)) % 3u];
+        if (!beat_apply_preset(t, idx) && ftypes[t] < NFL_TYPE)
+            apply_flora_type(t, ftypes[t]);
+    }
+}
+static void beat_swap_sound(int trk)
+{
+    int st = beat_eff_style();
+    const beat_tpl_t *tp = &BEAT_TPL[(st - 1) % 9];
+    if (trk == 0 && is_drum(0)) {
+        /* Per-genre curated alternate kits (1-based kit_factory indices across all 24 studio/genre kits) */
+        static const uint8_t ALT_K[9][3] = {
+            {13, 14, 11}, /* house: Deep House, UK Garage, Club 909 */
+            {19, 17, 18}, /* dnb: Liquid DnB, Acid 909, Industrial */
+            {16, 24, 13}, /* lofi: Boom Bap, Jazz Brush, Deep House */
+            {15, 12, 16}, /* trap: Drill 808, Electro 808, Boom Bap */
+            {22, 11, 12}, /* synthwave: Italo Disco, Club 909, Electro 808 */
+            {23, 18, 17}, /* idm: Minimal, Industrial, Acid 909 */
+            {20, 24, 23}, /* atmo: Ambient Dub, Jazz Brush, Minimal */
+            {18, 21, 15}, /* hyperpop: Industrial, GameBoy DMG, Drill 808 */
+            {21, 12, 22}, /* chiptune: GameBoy DMG, Electro 808, Italo Disco */
+        };
+        const uint8_t *ak = ALT_K[(st - 1) % 9];
+        uint8_t ks[4] = {tp->kit, ak[0], ak[1], ak[2]};
+        int cur = 0;
+        for (int i = 0; i < 4; i++)
+            if (name_is(kit_name(ks[i]), proj.trk[0].name))
+                cur = i;
+        int nxt = ks[(cur + 1) & 3];
+        beat_load_kit(nxt);
+        say("KIT", kit_name(nxt));
+        return;
+    }
+    if (trk >= 1 && trk < NTRK && !is_drum(trk)) {
+        int cur = -1;
+        for (int i = 0; i < 3; i++) {
+            int pi = tp->ps[trk - 1][i];
+            if (pi < preset_count() && name_is(preset_name_of(pi), proj.trk[trk].name))
+                cur = i;
+        }
+        int nxt = tp->ps[trk - 1][(cur + 1) % 3];
+        if (beat_apply_preset(trk, nxt))
+            say(TRACK_NAME[trk], preset_name_of(nxt));
+        else
+            preset_step(trk, 1);
+        return;
+    }
+    say_no("SWAP SOUND", "select track 1-8");
+}
+static void beat_reroll_track(int trk)
+{
+    static uint32_t t_roll = 19u;
+    if (trk < 0 || trk >= NTRK)
+        return;
+    gen_hist_snapshot();
+    t_roll = t_roll * 1664525u + 1013904223u + plat_ms() + (uint32_t)trk * 31u;
+    seq_gen_reroll_track(&seq, trk, t_roll);
+    if (seq.mute >> trk & 1u)
+        set_mute(trk, 0);
+    gen_hist_snapshot();
+    mark_dirty();
+    say("REROLL", TRACK_NAME[trk]);
+}
 static void gen_hist_auto_tick(void)             /* silently capture live evolving generations every 4 bars */
 {
     if (!playing() || !pats.gen.evolve)
@@ -3927,9 +4118,9 @@ UI_FN void presets(int32_t e)
         if (gen_hist.count > 0) {
             gen_hist_go(d);
         } else {
-            pats.gen.prog = (uint8_t)((pats.gen.prog + d + NPROG) % NPROG);
+            pats.gen.style = (uint8_t)((pats.gen.style + d + NGEN_STYLE) % NGEN_STYLE);
             mark_dirty();
-            say("CHORDS", GEN_PROG_N[pats.gen.prog]);
+            say("STYLE", GEN_STYLE_N[pats.gen.style]);
         }
         break;
     case P_MOD: {                                /* the lane picked: its next shape (round: step, linear, ease in,
@@ -4084,6 +4275,8 @@ static const lset_t LSET[] = {
     {&pats.gen.style, A_GDN_STYLE, LS_ROT | LS_DIRTY, NGEN_STYLE},
     {&pats.gen.prog_rate, A_GDN_PRATE, LS_CLAMP | LS_DIRTY, 3},
     {&garden_world, A_GDN_WORLD, LS_CLAMP, GW_N - 1},
+    {&pats.gen.rsv[2], A_GDN_MODE, LS_BIT | LS_DIRTY, GEN_FL_GROOVE_ONLY},
+    {&pats.gen.rsv[2], A_GDN_BREAK, LS_BIT | LS_DIRTY, GEN_FL_BREAK},
     {&pats.chord.brain_lock, A_CH_BRAIN, LS_BOOL | LS_DIRTY, 0},
     {&pats.chord.r_arp_spd, A_CH_ASPD, LS_CLAMP | LS_DIRTY, 3},
     {&pats.chord.r_arp_pat, A_CH_APAT, LS_ROT | LS_DIRTY, 6},
@@ -4249,6 +4442,10 @@ static void list_change_do(int32_t e)
             break;
         case A_GDN_VSEED:
             garden_seed = (uint8_t)clampi((int)garden_seed + (int)e, 0, 99);
+            break;
+        case A_GDN_EVOLVE:
+            pats.gen.evolve = (uint8_t)clampi((int)pats.gen.evolve + (int)accel(EN_ALGO, e), 0, 127);
+            mark_dirty();
             break;
         case A_CH_OCT:
             pats.chord.oct = (uint8_t)clampi((int)(pats.chord.oct <= 4 ? pats.chord.oct : 2) + d, 0, 4);
@@ -5710,10 +5907,11 @@ static void action_run(int a)
         gen_hist_snapshot();
         undo_arr();
         g_roll = g_roll * 1664525u + 1013904223u + plat_ms();
-        seq_gen_style_seed(&seq, st, g_roll, ftypes, &mute);
-        for (int t = 0; t < NTRK; t++)
-            if (ftypes[t] < NFL_TYPE && !is_drum(t))
-                apply_flora_type(t, ftypes[t]);
+        int concrete = st > GST_ANY ? st : (1 + (int)((g_roll >> 4) % (uint32_t)(NGEN_STYLE - 1)));
+        beat_last_st = (uint8_t)concrete;
+        seq_gen_style_seed(&seq, concrete, g_roll, ftypes, &mute);
+        pats.gen.style = (uint8_t)st;
+        beat_apply_sounds(concrete, g_roll, ftypes);
         seq.mute = mute;
         pats.scene[cur_scene()].mute = mute;
         if (a == A_GDN_PLANT_STATIC) {
@@ -5722,11 +5920,11 @@ static void action_run(int a)
                     seq_gen_bake_pat(&seq, t, cur_pat(t), 0, 1);
             gen_hist_snapshot();
             mark_dirty();
-            say("STATIC SCENE", GEN_STYLE_N[st]);
+            say("COMMITTED", GEN_STYLE_N[concrete]);
         } else {
             gen_hist_snapshot();
             mark_dirty();
-            say("PLANTED", GEN_STYLE_N[st]);
+            say((GEN_FLAGS(pats.gen) & GEN_FL_GROOVE_ONLY) ? "GROOVE" : "BEAT", GEN_STYLE_N[concrete]);
         }
         break;
     }
@@ -5737,17 +5935,18 @@ static void action_run(int a)
         gen_hist_snapshot();
         undo_arr();
         s_roll = s_roll * 1664525u + 1013904223u + plat_ms();
-        if (seq_gen_grow_song(&seq, st, s_roll, ftypes)) {
-            for (int t = 0; t < NTRK; t++)
-                if (ftypes[t] < NFL_TYPE && !is_drum(t))
-                    apply_flora_type(t, ftypes[t]);
+        int concrete = st > GST_ANY ? st : (1 + (int)((s_roll >> 4) % (uint32_t)(NGEN_STYLE - 1)));
+        beat_last_st = (uint8_t)concrete;
+        if (seq_gen_grow_song(&seq, concrete, s_roll, ftypes)) {
+            pats.gen.style = (uint8_t)st;
+            beat_apply_sounds(concrete, s_roll, ftypes);
             seq.song_on = 1;
             seq.song_pos = 0;
             seq.song_rep = 0;
             engine_scene(0, 0);
             gen_hist_snapshot();
             mark_dirty();
-            say("4-SCENE SONG", GEN_STYLE_N[st]);
+            say("4-SCENE SONG", GEN_STYLE_N[concrete]);
         }
         break;
     }
@@ -5798,6 +5997,19 @@ static void action_run(int a)
     case A_GDN_RESET:
         garden_reset_req = 1;
         say("QUEST", "reset");
+        break;
+    case A_GDN_SWAP:
+        beat_swap_sound(sel_trk());
+        break;
+    case A_GDN_FILL:
+        GEN_FILL(pats.gen) = 1u;
+        mark_dirty();
+        say("FILL NOW", GEN_STYLE_N[beat_eff_style()]);
+        break;
+    case A_GDN_UNLOCK:
+        GEN_LOCK(pats.gen) = 0u;
+        mark_dirty();
+        say("UNLOCKED", "all tracks");
         break;
     case A_ROT_FWD: act_rotate(1); say("ROTATED", "forward"); break;
     case A_CLEAR:

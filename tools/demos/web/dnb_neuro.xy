@@ -194,7 +194,7 @@ knob 6 send1 22
 knob 6 send2 72
 knob 6 level 68
 knob 6 cut 52
-preset 7 hard_sync flora
+preset 7 sync_scream flora
 param 7 oct 2
 knob 7 brain 2
 knob 7 pan 72

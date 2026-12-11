@@ -184,6 +184,37 @@ static void test_worlds_mute_still(void)
     check("reset quest restores Wave 1 and clears relics", g.wave == 1 && gd_relics_total(&g) == 0);
 }
 
+static void test_roguelike_run(void)
+{
+    gd_t g;
+    gd_in_t in;
+    open_rpg(&g, &in);
+    in.playing = 1;
+    /* Starts at Stage 1-1 Deepwood; song scene changes must NOT interrupt roguelike stage order */
+    in.scene = 4;
+    run(&g, &in, 2);
+    check("roguelike run starts in Stage 1 (Deepwood) independent of song scene", g.world == GD_W_FOREST && g.wave == 1);
+    /* Clear Wave 1 (1-1) -> stays in Deepwood on Wave 2 (1-2) */
+    memset(g.en, 0, sizeof g.en);
+    run(&g, &in, 1);
+    check("clearing 1-1 advances to 1-2 in Deepwood (not boss yet)", g.world == GD_W_FOREST && g.wave == 2 && g.en[0].kind != EN_BOSS);
+    /* Clear Wave 2 (1-2) -> spawns Stage 1 Boss (1-3) in Deepwood */
+    memset(g.en, 0, sizeof g.en);
+    run(&g, &in, 1);
+    check("clearing 1-2 spawns Stage 1 Boss (1-3) in Deepwood", g.world == GD_W_FOREST && g.wave == 3 && g.en[0].kind == EN_BOSS);
+    /* Clear Stage 1 Boss -> triggers stage_warp and warps into Stage 2 (Coral Coast, 2-1) */
+    memset(g.en, 0, sizeof g.en);
+    run(&g, &in, 1);
+    int warped = g.stage_warp > 0;
+    run(&g, &in, 32);
+    check("beating Stage 1 Boss warps sequentially into Stage 2 (Coral Coast)", warped && !g.stage_warp && g.world == GD_W_COAST && g.wave == 4);
+    /* Fast-forward through Stage 6 Boss -> loops back to Deepwood with Loop 2 (asc == 1) */
+    g.world = GD_W_ASTRAL, g.wave = 18;
+    memset(g.en, 0, sizeof g.en);
+    run(&g, &in, 35);
+    check("beating Stage 6 (Astral Spire) Boss wraps into Loop 2 Deepwood (asc=1)", g.world == GD_W_FOREST && g.asc == 1 && g.wave == 19);
+}
+
 int main(void)
 {
     printf("-- garden (SoundPlant Band RPG) unit tests\n");
@@ -192,6 +223,7 @@ int main(void)
     test_tug_of_war_and_repel();
     test_slot_roll_and_relics();
     test_worlds_mute_still();
+    test_roguelike_run();
     printf("%s\n", bad ? "GARDEN TESTS FAILED" : "garden tests passed");
     return bad ? 1 : 0;
 }

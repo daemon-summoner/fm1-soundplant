@@ -16,7 +16,10 @@ const char *const GEN_TIMBRE_N[NGEN_TIMBRE] = {"off", "cutoff", "decay", "timbre
 const char *const GEN_MOTION_N[NGEN_MOTION] = {"step", "smooth", "bar", "accent"};
 const char *const GEN_PROG_N[NPROG] = {"manual", "pop", "minor", "dorian", "neosoul", "lydian", "acid", "ambient", "jazz"};
 const char *const GEN_PRATE_N[4] = {"1 bar", "2 bars", "4 bars", "8 bars"};
-const char *const GEN_STYLE_N[NGEN_STYLE] = {"any", "house", "techno", "acid", "ambient", "dnb", "synthwave", "lofi", "idm"};
+const char *const GEN_STYLE_N[NGEN_STYLE] = {
+    "any", "house", "dnb", "lofi", "trap",
+    "synthwave", "idm", "atmo", "hyperpop", "chiptune"
+};
 
 const char *const CS_MODE_N[NCS_MODE] = {"off", "split mel", "split arp", "full chord"};
 const char *const CBANK_N[NCBANK] = {
@@ -105,6 +108,7 @@ void gen_store_init(gen_store_t *g)
     g->prog = HP_MANUAL;
     g->bloom = 0;
     g->prog_rate = 1;                 /* 2 bars */
+    GEN_POCKET(*g) = 64;              /* balanced pocket/syncopation */
 }
 
 void chord_cfg_init(chord_cfg_t *c)

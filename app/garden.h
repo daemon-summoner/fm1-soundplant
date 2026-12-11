@@ -292,7 +292,7 @@ typedef struct {
     uint32_t scroll;                                 /* scroll in 1/16 px */
     uint16_t wave, tick, lvl_base;
     int16_t momentum;                                /* -112..+128 (1/16 px shift) */
-    uint8_t world, waves_in_world, asc, shake, repel_cd, relics[GR_N];
+    uint8_t world, waves_in_world, asc, shake, repel_cd, stage_warp, relics[GR_N];
     uint8_t toast_life, toast_col;
     char toast[18];
     gd_num_t dmg_win, real_dps, dps_show;
@@ -530,15 +530,16 @@ static __attribute__((noinline)) void gd_start_roll(gd_t *g, int force_count, in
 static __attribute__((noinline)) void gd_spawn_wave(gd_t *g)
 {
     static const uint8_t COMPS[3][4] = {{EN_SLIME, EN_WISP, EN_GOLEM, 255}, {EN_SLIME, EN_SLIME, EN_WISP, EN_GOLEM}, {EN_WISP, EN_SLIME, EN_GOLEM, EN_WISP}};
-    int is_boss = (g->wave > 0 && (g->wave % 5u) == 0u);
+    int stage_w = (int)((g->wave - 1u) % 3u); /* 0 = X-1 Skirmish, 1 = X-2 Vanguard, 2 = X-3 Stage Boss */
+    int is_boss = (g->wave > 0 && stage_w == 2);
     int act_n = gd_active_bards(g);
     gd_num_t base = gd_base_dmg(g), est, ref, pool;
     if (act_n < 1)
         act_n = 1;
-    /* Adaptive HP calibrated against real measured DPS: ~10s per wave, ~22s per boss */
+    /* Snappy roguelike stage pacing (~6s wave 1, ~7.5s wave 2, ~12.5s Stage Boss = ~26s/stage) */
     est = gd_num_mul_q8(base, (uint32_t)act_n * (640u + (uint32_t)g->energy * 5u));
     ref = gd_num_gt(g->real_dps, est) ? gd_num_mul_q8(g->real_dps, 244u) : est;
-    pool = gd_num_mul_q8(ref, is_boss ? 5632u : 2688u);   /* x22 boss, x10.5 wave */
+    pool = gd_num_mul_q8(ref, is_boss ? 3200u : stage_w ? 1920u : 1536u);
     memset(g->en, 0, sizeof g->en);
     if (is_boss) {
         gd_enemy_t *e = &g->en[0];
@@ -766,7 +767,7 @@ static __attribute__((noinline)) void gd_first(gd_t *g, const gd_in_t *in)
     g->seed = keep_seed, g->wseed = keep_wseed, g->alive = keep_alive, g->user = keep_user;
     g->wave = 1, g->lvl_base = 1;
     g->world_mode = in->world_mode;
-    g->world = in->world_mode ? (uint8_t)((in->world_mode - 1u) % GD_NWORLD) : (uint8_t)(in->scene % GD_NWORLD);
+    g->world = in->world_mode ? (uint8_t)((in->world_mode - 1u) % GD_NWORLD) : 0u;
     g->scene = in->scene;
     for (int t = 0; t < GD_N; t++) {
         g->seen[t] = in->hit[t];
@@ -831,8 +832,6 @@ static __attribute__((noinline)) void gd_step(gd_t *g, const gd_in_t *in)
     g->world_mode = in->world_mode;
     if (in->world_mode)
         g->world = (uint8_t)((in->world_mode - 1u) % GD_NWORLD);
-    else if (in->scene != g->scene)
-        g->world = (uint8_t)(in->scene % GD_NWORLD), g->waves_in_world = 0;
     g->scene = in->scene;
     for (int t = 0; t < GD_N; t++)
         g->b[t].cls = in->cls[t] % GD_CLS_N;
@@ -857,7 +856,7 @@ static __attribute__((noinline)) void gd_step(gd_t *g, const gd_in_t *in)
         gd_start_roll(g, 0, 124, 90);
 
     if (playing)
-        g->scroll += (uint32_t)(10u + (in->energy >> 3));
+        g->scroll += (uint32_t)(10u + (in->energy >> 3) + (g->stage_warp ? 28u : 0u));
 
     /* Process track note hits -> dynamic bard attacks! */
     for (int t = 0; t < GD_N; t++) {
@@ -919,26 +918,57 @@ static __attribute__((noinline)) void gd_step(gd_t *g, const gd_in_t *in)
         }
     }
 
-    /* Update enemies: distinct per-archetype movement + Party REPEL shockwave! */
+    /* Update enemies: distinct per-archetype movement + roguelike stage-by-stage progression + Party REPEL! */
     if (playing) {
         g->momentum = (int16_t)((g->momentum * 15) >> 4);
-        if (!gd_active_enemies(g)) {
-            g->wave++;
-            g->lvl_base = (uint16_t)(1u + ((g->wave * 21u) >> 4));
-            if (g->wave % 30u == 1u && g->wave > 1u && g->asc < 99u) {
-                g->asc++;
-                gd_str_copy(g->toast, "ASCENSION UP!", (int)sizeof g->toast);
-                g->toast_col = 8, g->toast_life = 70;
-            }
-            if (!g->world_mode) {
-                if (++g->waves_in_world >= 2u) {
-                    g->waves_in_world = 0;
-                    g->world = (uint8_t)((g->world + 1u) % GD_NWORLD);
+        if (g->stage_warp) {
+            if ((g->stage_warp & 3u) == 0u)
+                gd_add_parts(g, 110 + (int)(gd_rng(g) & 31u), 76 + (int)((gd_rng(g) >> 6) & 15u), 2, 0, 5, 7);
+            if (--g->stage_warp == 14u) {
+                /* Midpoint portal flash: advance sequentially to the next biome (Stage 1..6 -> Loop +1) */
+                int looped = 0;
+                if (!g->world_mode) {
+                    if (g->world + 1u >= GD_NWORLD) {
+                        g->world = 0;
+                        looped = 1;
+                    } else {
+                        g->world++;
+                    }
+                } else if (((g->wave - 1u) % (3u * GD_NWORLD)) == 0u && g->wave > 1u) {
+                    looped = 1;
+                }
+                if (looped && g->asc < 99u) {
+                    g->asc++;
+                    char *dst = g->toast;
+                    dst[0] = 'L', dst[1] = 'O', dst[2] = 'O', dst[3] = 'P', dst[4] = ' ';
+                    int pos = gd_put_u(dst, 5, (uint32_t)g->asc + 1u);
+                    dst[pos++] = '!', dst[pos] = 0;
+                    g->toast_col = 8, g->toast_life = 76;
+                } else {
                     gd_str_copy(g->toast, GD_W_NAME[g->world], (int)sizeof g->toast);
                     g->toast_col = 9, g->toast_life = 68;
                 }
+                gd_add_ring(g, 120, 68, 6, 86, 12, 9);
+            } else if (!g->stage_warp) {
+                gd_spawn_wave(g);
             }
-            gd_spawn_wave(g);
+        } else if (!gd_active_enemies(g)) {
+            int beat_boss = (g->wave > 0 && (g->wave % 3u) == 0u);
+            if (beat_boss && g->roll.active) {
+                /* Let the Boss Jackpot chest roll finish before sprinting through the stage portal */
+            } else {
+                g->wave++;
+                g->lvl_base = (uint16_t)(1u + ((g->wave * 21u) >> 4));
+                if (beat_boss) {
+                    g->stage_warp = 28u;
+                    g->waves_in_world = 0;
+                    gd_str_copy(g->toast, "STAGE CLEAR!", (int)sizeof g->toast);
+                    g->toast_col = 8, g->toast_life = 28;
+                } else {
+                    g->waves_in_world = (uint8_t)((g->wave - 1u) % 3u);
+                    gd_spawn_wave(g);
+                }
+            }
         }
         {
             static const int8_t EN_ENT[4] = {42, 36, 18, 28}, EN_REP[4] = {124, 124, 92, 84};

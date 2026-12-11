@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "base" / "tools"))
 from boot_pack import FILTERS  # noqa: E402  (the decoder's LZMA settings: lc 1, lp 1, pb 1, an end marker)
 
-BUILTIN = ("trap", "dnb_neuro", "house")  # the 3 built-in firmware demos (LOAD PROJECT 1..3; all demorule-clean)
+BUILTIN = ("house",)  # 1 built-in firmware demo (Night Club; demorule-clean, frees ~4.5 KB in res.bin)
 
 SONG_LIMIT = 3584
 TOTAL_LIMIT = 10752

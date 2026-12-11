@@ -179,7 +179,7 @@ knob 4 send2 72
 knob 4 level 68
 knob 4 cut 50
 knob 4 r 56
-preset 5 trap_pluck flora
+preset 5 zap_pluck flora
 param 5 oct 2
 knob 5 brain 2
 knob 5 pan 74

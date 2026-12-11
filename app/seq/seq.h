@@ -539,6 +539,7 @@ int seq_gen_bake_pat(seq_t *s, int trk, int pat, int bar_off, int turn_off);
 #define SEQ_PLANT_PEAK_MAX 1200
 int seq_gen_plant_cost(const uint8_t ft[NTRK], int style, int last);
 int seq_gen_style_seed(seq_t *s, int style, uint32_t seed, uint8_t flora_types[NTRK], uint16_t *mute_out);
+void seq_gen_reroll_track(seq_t *s, int trk, uint32_t seed);
 int seq_gen_grow_song(seq_t *s, int style, uint32_t seed, uint8_t flora_types[NTRK]);
 void seq_gen_hist_init(gen_hist_t *h);
 void seq_gen_hist_push(gen_hist_t *h, const seq_t *s, const uint8_t flora_types[NTRK], uint16_t mute);

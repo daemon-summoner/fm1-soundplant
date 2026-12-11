@@ -159,7 +159,7 @@ knob 2 send1 0
 knob 2 send2 0
 knob 2 level 100
 knob 2 cut 52
-preset 3 hard_sync flora
+preset 3 sync_scream flora
 param 3 oct 2
 knob 3 brain 2
 knob 3 pan 64
@@ -176,7 +176,7 @@ knob 4 send1 24
 knob 4 send2 74
 knob 4 level 66
 knob 4 cut 52
-preset 5 wt_shred flora
+preset 5 hyper_saw flora
 param 5 oct 2
 knob 5 brain 2
 knob 5 pan 78

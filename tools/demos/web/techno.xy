@@ -163,7 +163,7 @@ knob 2 send1 16
 knob 2 send2 12
 knob 2 level 96
 knob 2 cut 52
-preset 3 acid_rat flora
+preset 3 acid_sqch flora
 param 3 oct 2
 knob 3 brain 2
 knob 3 pan 74
@@ -180,7 +180,7 @@ knob 4 send2 24
 knob 4 level 84
 knob 4 vmode poly
 knob 4 cut 72
-preset 5 acid_stab flora
+preset 5 tech_stab flora
 param 5 oct 2
 knob 5 brain 2
 knob 5 pan 82

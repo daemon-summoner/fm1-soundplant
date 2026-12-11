@@ -1184,11 +1184,53 @@ static void gen_eval_step(seq_t *s, int t, int step_i, int bar_i, int mutate_ok,
     out->is_kick = 0;
 
     if (g->mode == GEN_SEED) {
-        /* Mode 1: Pocket-Aware Groove Seed */
-        static const uint8_t KICK_W[16]  = {98, 6, 18, 16, 8, 10, 44, 14, 82, 10, 52, 18, 10, 12, 38, 22};
-        static const uint8_t BASS_W[16]  = {92, 18, 48, 36, 30, 22, 66, 28, 84, 20, 58, 42, 26, 24, 62, 34};
-        static const uint8_t CHORD_W[16] = {88, 6, 20, 54, 12, 8, 48, 20, 30, 10, 62, 18, 24, 10, 50, 16};
-        static const uint8_t LEAD_W[16]  = {76, 24, 58, 38, 68, 26, 54, 42, 72, 22, 60, 40, 64, 28, 56, 46};
+        /* Mode 1: 9-Genre Pocket-Aware Algorithmic Beat & Motif Engine
+         * Unified 11-slot kit bits: 0=kick 1=snare 2=chat 3=ohat 4=clap 5=ltom 6=htom 7=rim 8=shaker 9=ride 10=bell/zap */
+        typedef struct {
+            uint16_t kick[4];    /* 4 core 16-step kick skeletons */
+            uint16_t snare;      /* backbeat snare mask */
+            uint16_t clap;       /* clap / layer mask */
+            uint16_t ohat;       /* open-hat groove mask */
+            uint16_t ghost;      /* ghost snare / perc pocket mask */
+            uint16_t bass_m;     /* idiomatic bass rhythm mask */
+            uint16_t chord_m;    /* idiomatic chord rhythm mask */
+            uint8_t  hat_mode;   /* 0=8th+off 1=driving16 2=lofi-lazy 3=trap-roll 4=idm 5=atmo-sparse */
+            uint8_t  fill_mode;  /* 0=house-clap 1=dnb-amen 2=lofi-ghost 3=trap-roll 4=80s-tom 5=idm-zap 6=atmo 7=hpop 8=chip */
+        } gstyle_t;
+        /* Index 0..8 corresponds to GST_HOUSE(1)..GST_CHIPTUNE(9) */
+        static const gstyle_t GS[9] = {
+            /* 0: HOUSE — 4-on-floor, offbeat open hat, 3-3-2 chords & pumping bass */
+            {{0x1111u, 0x5111u, 0x9111u, 0x1151u}, 0x1010u, 0x1010u, 0x4444u, 0x8240u, 0x4449u, 0x4849u, 0, 0},
+            /* 1: DNB — 2-step / Amen / Roller breakbeats, fast hats & gliding Reese bass */
+            {{0x0401u, 0x0405u, 0x0441u, 0x0C01u}, 0x1010u, 0x0000u, 0x0040u, 0x8280u, 0x0401u, 0x0401u, 1, 1},
+            /* 2: LOFI — dusty J Dilla / boom-bap pocket, lazy hats & lush anticipated chords */
+            {{0x0481u, 0x4141u, 0x0409u, 0x4281u}, 0x1010u, 0x0000u, 0x4000u, 0x8200u, 0x0481u, 0x0441u, 2, 2},
+            /* 3: TRAP — half-time beat-3 snare+clap, 16th hat roll bursts & kick-locked 808 */
+            {{0x0441u, 0x4409u, 0x4841u, 0x0481u}, 0x0100u, 0x0100u, 0x0404u, 0x8020u, 0x4441u, 0x0101u, 3, 3},
+            /* 4: SYNTHWAVE — driving 80s rock/disco kick, big snare, 8th chug bass & 80s tom fills */
+            {{0x1111u, 0x4511u, 0x1141u, 0x5111u}, 0x1010u, 0x1000u, 0x4000u, 0x0000u, 0x5555u, 0x0101u, 1, 4},
+            /* 5: IDM — asymmetrical glitch kicks, displaced snares & crystalline perc */
+            {{0x0821u, 0x2209u, 0x4121u, 0x1241u}, 0x4810u, 0x0040u, 0x2080u, 0xA444u, 0x2849u, 0x0821u, 4, 5},
+            /* 6: ATMO — sparse organic pulse, brushed rim & wide breathing space */
+            {{0x0401u, 0x0001u, 0x0101u, 0x0041u}, 0x0000u, 0x0000u, 0x0000u, 0x1040u, 0x0001u, 0x0001u, 5, 6},
+            /* 7: HYPERPOP — frantic metallic kicks, layered clap+bell, octave 808 jumps */
+            {{0x0449u, 0x4451u, 0x0441u, 0x5449u}, 0x1010u, 0x1110u, 0x4404u, 0xA240u, 0x4449u, 0x4441u, 3, 7},
+            /* 8: CHIPTUNE — upbeat arcade pulse kick, crisp noise snare, bouncy octave bass & 16th arps */
+            {{0x1111u, 0x0509u, 0x4141u, 0x1149u}, 0x1010u, 0x0000u, 0x4040u, 0x8020u, 0x5555u, 0x1111u, 1, 8},
+        };
+        int st = s->P->gen.style;
+        if (st <= GST_ANY || st >= NGEN_STYLE)
+            st = 1 + (int)gen_mod(g->seed, (uint32_t)(NGEN_STYLE - 1));
+        const gstyle_t *gs = &GS[st - 1];
+        int pocket = gen_pocket_val(GEN_POCKET(s->P->gen)); /* 1..127 (64 = balanced) */
+        int brk = (GEN_FLAGS(s->P->gen) & GEN_FL_BREAK) != 0;
+        /* Live FILL NOW handshake: 1 = active through step 15 -> 2 on step 15 -> 0 at next bar beat 1 */
+        if (mutate_ok && b16 == 0 && GEN_FILL(s->P->gen) == 2u)
+            GEN_FILL(s->P->gen) = 0u;
+        int fill_live = GEN_FILL(s->P->gen) != 0u;
+        if (mutate_ok && b16 == 15 && GEN_FILL(s->P->gen) == 1u)
+            GEN_FILL(s->P->gen) = 2u;
+
         int role = g->p1 < NGEN_ROLE ? g->p1 : GR_BASS;
         int dens = gen_clampi((int)g->p2 + (((energy - 64) * 55) >> 6), 5, 100);
         int phrase = g->p3 < NGEN_PHRASE ? g->p3 : GP_AAAB;
@@ -1197,52 +1239,161 @@ static void gen_eval_step(seq_t *s, int t, int step_i, int bar_i, int mutate_ok,
                     : phrase == GP_ABAC ? (bar4 == 0 || bar4 == 2 ? 0 : bar4)
                     : phrase == GP_CALL ? (bar4 & 1)
                     : bar4;
-        int turnaround = (phrase == GP_AAAB || phrase == GP_ABAC) && bar4 == 3;
+        int turnaround = fill_live || ((phrase == GP_AAAB || phrase == GP_ABAC) && bar4 == 3);
         uint32_t seed_h = ((uint32_t)g->seed + 1u) * 0x9E3779B9u ^ ((uint32_t)role * 0x85EBCA6Bu) ^
-                          ((uint32_t)sub_bar * 0x27D4EB2Du);
+                          ((uint32_t)sub_bar * 0x27D4EB2Du) ^ ((uint32_t)st * 0x517CC1B7u);
         uint32_t r0 = st_hash(seed_h ^ (uint32_t)b16 * 0x165667B1u);
         uint32_t r1 = st_hash(r0 ^ 0xA5A55A5Au);
         if (phrase == GP_CALL && (bar4 & 1))
-            dens = gen_div(dens * 68, 100);
+            dens = gen_div(dens * 72, 100);
         if (turnaround && b16 >= 12)
-            dens = gen_clampi(dens + 24, 10, 100);
+            dens = gen_clampi(dens + 22, 10, 100);
 
         out->timbre_v = (uint8_t)((r1 >> 8) & 127u);
 
         if (role == GR_KICK) {
-            int thr = gen_div(KICK_W[b16] * dens, 65);
-            if ((int)gen_mod(r0, 100u) < thr) {
+            uint16_t kpat = gs->kick[(g->seed + (uint32_t)(sub_bar == 3 ? 1 : 0)) & 3u];
+            int kbit = (kpat >> b16) & 1u;
+            /* Live BREAK drops kick & heavy backbeat, leaving floating hats/shaker/rims for drop tension */
+            int in_fill = fill_live ? (b16 >= 8) : (turnaround && b16 >= 12);
+            int drop_kick = brk || (in_fill && gs->fill_mode != 0 && b16 >= 12);
+            /* Extra syncopated kick when pocket > 76 and step isn't on backbeat */
+            if (!kbit && !drop_kick && pocket > 76 && !((gs->snare >> b16) & 1u) && (b16 == 6 || b16 == 14 || b16 == 15))
+                kbit = (int)gen_mod(r0, 100u) < ((pocket - 64) * 3) / 4;
+            if (kbit && !drop_kick && (b16 == 0 || (int)gen_mod(r0, 100u) < gen_clampi(dens + 35, 35, 100))) {
                 out->is_kick = 1;
-                out->vel = (uint8_t)gen_clampi(((b16 & 3) == 0 ? 116 : 92) - gen_div((int)(r1 & 15u) * g->accent, 127), 40, 127);
+                out->vel = (uint8_t)gen_clampi(((b16 & 3) == 0 ? 118 : 96) - gen_div((int)(r1 & 15u) * g->accent, 127), 44, 127);
                 if (drum)
-                    out->kit_m |= 1u << 0; /* kick */
+                    out->kit_m |= 1u << 0;
                 else {
                     out->note[0] = (uint8_t)clamp_note(36 + oct_off);
                     out->nnote = 1;
                 }
             }
             if (drum) {
-                /* Full instant drum groove on a Kit track! */
-                if ((b16 == 4 || b16 == 12) && dens >= 20)
-                    out->kit_m |= 1u << 1; /* snare/clap on backbeat */
-                else if (turnaround && b16 >= 13 && gen_mod(r1, 100u) < (uint32_t)dens)
-                    out->kit_m |= 1u << (1 + (r1 >> 8 & 1u));
-                if ((b16 & 1) == 0 && dens >= 30 && gen_mod(r0 >> 8, 100u) < (uint32_t)(dens + 20))
-                    out->kit_m |= 1u << ((b16 & 3) == 2 && (r1 >> 12 & 3u) == 0 ? 3 : 2); /* closed / open hat */
-                else if ((b16 & 1) && dens >= 55 && gen_mod(r0 >> 16, 100u) < (uint32_t)dens)
-                    out->kit_m |= 1u << 2; /* 16th hat */
-                if (out->kit_m && !out->is_kick)
-                    out->vel = (uint8_t)gen_clampi((b16 == 4 || b16 == 12 ? 110 : 78) + gen_div((int)(r1 & 31u) * g->accent, 127) - 10, 32, 127);
+                /* 1. Backbeat Snare & Clap (skipped during BREAK, except build on bar 4) */
+                if (!brk) {
+                    if (((gs->snare >> b16) & 1u) && dens >= 16)
+                        out->kit_m |= 1u << 1;
+                    if (((gs->clap >> b16) & 1u) && dens >= 28 && (st != GST_HOUSE || (bar4 & 1) || pocket >= 48))
+                        out->kit_m |= 1u << 4;
+                }
+                /* 2. Pocket Ghost Snares / Rim / Shaker / Metallic Accents */
+                if (((gs->ghost >> b16) & 1u) && pocket >= 36 && (int)gen_mod(r0 >> 8, 100u) < gen_clampi(pocket + 12, 20, 96)) {
+                    if (st == GST_ATMO)
+                        out->kit_m |= (uint16_t)(1u << ((b16 & 4) ? 7 : 10)); /* organic rim / chime */
+                    else if (st == GST_HYPERPOP)
+                        out->kit_m |= (uint16_t)(1u << ((r1 & 1u) ? 10 : 7)); /* metallic clang / rim */
+                    else if (st == GST_IDM)
+                        out->kit_m |= (uint16_t)(1u << (7 + (int)gen_mod(r1 >> 6, 4u))); /* rim/noise/cym/zap */
+                    else if (st == GST_DNB || st == GST_LOFI)
+                        out->kit_m |= (uint16_t)(1u << ((r1 & 3u) == 0u ? 7 : 1)); /* ghost snare / rim */
+                    else
+                        out->kit_m |= (uint16_t)(1u << ((r1 & 1u) ? 8 : 7)); /* shaker / rim */
+                }
+                /* 3. Genre-Idiomatic Hi-Hat & Top Percussion Engine */
+                if (gs->hat_mode == 0) { /* HOUSE: offbeat open hat + crisp 16th closed hat + shaker */
+                    if (((gs->ohat >> b16) & 1u) && dens >= 24)
+                        out->kit_m |= 1u << 3;
+                    else if ((b16 & 1) == 0 && dens >= 32)
+                        out->kit_m |= 1u << 2;
+                    else if ((b16 & 1) && pocket >= 52 && (int)gen_mod(r0 >> 12, 100u) < pocket + 15)
+                        out->kit_m |= (uint16_t)(1u << ((r1 & 3u) == 0u ? 8 : 2));
+                    if (dens >= 78 && (b16 & 3) == 2 && (bar4 & 1))
+                        out->kit_m |= 1u << 9; /* house ride lift */
+                } else if (gs->hat_mode == 1) { /* DNB / SYNTHWAVE / CHIPTUNE: driving 8th/16th hats */
+                    if (((gs->ohat >> b16) & 1u) && dens >= 40)
+                        out->kit_m |= 1u << 3;
+                    else if ((b16 & 1) == 0 && dens >= 20)
+                        out->kit_m |= 1u << 2;
+                    else if ((b16 & 1) && pocket >= 44 && (int)gen_mod(r0 >> 12, 100u) < gen_clampi(dens + (pocket >> 1) - 16, 15, 95))
+                        out->kit_m |= (uint16_t)(1u << (st == GST_DNB && (r1 & 3u) == 0u ? 8 : 2));
+                    if (st == GST_DNB && dens >= 76 && (b16 & 1) == 0 && (bar4 >= 2))
+                        out->kit_m |= 1u << 9; /* DnB liquid ride */
+                } else if (gs->hat_mode == 2) { /* LOFI: warm laid-back 8th hats + occasional dusty shaker */
+                    if (((gs->ohat >> b16) & 1u) && pocket >= 56 && (bar4 & 1))
+                        out->kit_m |= 1u << 3;
+                    else if ((b16 & 1) == 0 && dens >= 22 && (int)gen_mod(r0 >> 10, 100u) < 88)
+                        out->kit_m |= 1u << 2;
+                    else if ((b16 == 3 || b16 == 11) && pocket >= 72)
+                        out->kit_m |= 1u << 8;
+                } else if (gs->hat_mode == 3) { /* TRAP / HYPERPOP: steady 8ths + iconic 16th hat roll bursts! */
+                    int roll_win = (b16 >= 5 && b16 <= 7) || (b16 >= 13 && b16 <= 15);
+                    int do_roll = roll_win && pocket >= 42 && (int)gen_mod(r0 >> 6, 100u) < gen_clampi(pocket + 18, 25, 98);
+                    if (((gs->ohat >> b16) & 1u) && !do_roll && dens >= 30)
+                        out->kit_m |= 1u << 3;
+                    else if ((b16 & 1) == 0 && dens >= 20)
+                        out->kit_m |= 1u << 2;
+                    else if (do_roll)
+                        out->kit_m |= 1u << 2; /* crisp 16th trap hat roll */
+                } else if (gs->hat_mode == 4) { /* IDM: polymetric stutter hats & clicks */
+                    if ((int)gen_mod(r0 >> 8, 100u) < gen_clampi(dens + (pocket >> 2), 20, 88))
+                        out->kit_m |= (uint16_t)(1u << ((b16 & 3) == 3 && (r1 & 1u) ? 3 : 2));
+                } else { /* ATMO: sparse airy shaker & shimmering cymbal */
+                    if ((b16 == 0 && (bar4 & 1) == 0) && dens >= 35)
+                        out->kit_m |= 1u << 9;
+                    if ((b16 == 4 || b16 == 12) && pocket >= 40)
+                        out->kit_m |= 1u << 8;
+                    if (b16 == 10 && (bar4 == 1 || bar4 == 3))
+                        out->kit_m |= 1u << 10;
+                }
+                /* 4. Genre-Specific Bar-4 / Live FILL NOW Turnaround Fills! */
+                if (in_fill) {
+                    switch (gs->fill_mode) {
+                    case 0: /* HOUSE: crisp 909 clap/snare build + open hat lift */
+                        if (b16 == 14 || b16 == 15) out->kit_m |= (1u << 4) | (1u << 1);
+                        if (b16 == 13) out->kit_m |= 1u << 3;
+                        break;
+                    case 1: /* DNB: classic Amen snare chop roll */
+                        if (b16 == 12 || b16 == 14 || b16 == 15) out->kit_m |= 1u << 1;
+                        if (b16 == 13) out->kit_m |= 1u << 7;
+                        break;
+                    case 2: /* LOFI: subtle dusty snare+rim double-tap */
+                        if (b16 == 14) out->kit_m |= 1u << 7;
+                        if (b16 == 15) out->kit_m |= 1u << 1;
+                        break;
+                    case 3: /* TRAP: rapid 16th snare+clap+hat burst */
+                        if (b16 >= 12) out->kit_m |= 1u << 2;
+                        if (b16 == 12 || b16 == 14 || b16 == 15) out->kit_m |= (1u << 1) | (1u << 4);
+                        break;
+                    case 4: /* SYNTHWAVE: iconic 80s descending high-tom -> low-tom -> snare+crash */
+                        if (b16 == 10 || b16 == 11) out->kit_m |= 1u << 6;
+                        if (b16 == 12 || b16 == 13) out->kit_m |= 1u << 5;
+                        if (b16 == 14 || b16 == 15) out->kit_m |= (1u << 1) | (b16 == 15 ? (1u << 9) : 0u);
+                        break;
+                    case 5: /* IDM: glitch scatter across zap/tom/snare */
+                        if (b16 >= 12) out->kit_m |= (uint16_t)(1u << (5 + (int)gen_mod(r1 >> 4, 6u)));
+                        break;
+                    case 6: /* ATMO: crystalline chime swell */
+                        if (b16 == 12 || b16 == 14) out->kit_m |= (1u << 10) | (1u << 8);
+                        break;
+                    case 7: /* HYPERPOP: chaotic metallic bell + double snare + zap */
+                        if (b16 >= 12) out->kit_m |= (1u << 10) | ((b16 & 1) ? (1u << 4) : (1u << 1));
+                        break;
+                    default: /* CHIPTUNE: retro arcade tom + laser zap turnaround */
+                        if (b16 == 12 || b16 == 13) out->kit_m |= 1u << 6;
+                        if (b16 == 14) out->kit_m |= 1u << 5;
+                        if (b16 == 15) out->kit_m |= (1u << 10) | (1u << 1);
+                        break;
+                    }
+                }
+                /* Dynamic velocity shaping: punchy backbeats, soft ghosts, humanized hats */
+                if (out->kit_m && !out->is_kick) {
+                    int is_bb = ((gs->snare | gs->clap) >> b16) & 1u;
+                    int is_ghost = !is_bb && ((gs->ghost >> b16) & 1u) && (out->kit_m & ((1u << 1) | (1u << 7)));
+                    int base_v = in_fill ? 106 : is_bb ? (st == GST_LOFI ? 96 : 114) : is_ghost ? 58 : (st == GST_LOFI ? 68 : 82);
+                    out->vel = (uint8_t)gen_clampi(base_v + gen_div(((int)(r1 & 31u) - 16) * (int)g->accent, 127), 28, 127);
+                }
             }
         } else if (role == GR_PERC) {
             int on_kick = (s->kick_pocket >> b16) & 1u;
-            int w = on_kick ? 22 : ((b16 & 1) ? 74 : 58);
-            int thr = gen_div(w * dens, 62);
+            int w = on_kick ? 18 : ((b16 & 1) ? 74 : 56);
+            int thr = gen_div(w * gen_clampi(dens + ((pocket - 64) >> 1), 10, 100), 62);
             if ((int)gen_mod(r0, 100u) < thr) {
-                int acc = (b16 == 4 || b16 == 12 || b16 == 10) ? 108 : 74;
+                int acc = (b16 == 4 || b16 == 12 || b16 == 10) ? 104 : 72;
                 out->vel = (uint8_t)gen_clampi(acc + gen_div(((int)(r1 & 31u) - 16) * (int)g->accent, 127), 24, 127);
                 if (drum) {
-                    static const uint8_t PERC_K[6] = {2, 3, 4, 5, 6, 7};
+                    static const uint8_t PERC_K[6] = {2, 3, 5, 7, 8, 10};
                     int s0 = PERC_K[gen_mod(r0 >> 12, 6u)];
                     out->kit_m |= (uint16_t)(1u << s0);
                     if (dens > 70 && gen_mod(r1, 100u) < 35u)
@@ -1256,37 +1407,82 @@ static void gen_eval_step(seq_t *s, int t, int step_i, int bar_i, int mutate_ok,
                 }
             }
         } else if (role == GR_BASS) {
-            int on_kick = (s->kick_pocket >> b16) & 1u;
-            int w = BASS_W[b16] + (on_kick ? 18 : 0);
-            int thr = (w * dens) >> 6;
-            if ((int)gen_mod(r0, 100u) < thr) {
-                int base = 36 + oct_off;
-                int root = gen_nearest_oct(ch[0], base);
-                int pick = (int)gen_mod(r0 >> 8, 100u);
-                int note = (b16 == 0 || pick < 52) ? root
-                         : pick < 72 ? gen_nearest_oct(ch[nch > 2 ? 2 : 0], root + 4)
-                         : pick < 88 ? root + 12
-                         : scale_step(root, key, sc, (pick & 1) ? -1 : 2);
-                note = clamp_note(note);
-                if (drum)
-                    out->kit_m = 1u << 0;
-                else {
-                    out->note[0] = (uint8_t)note;
-                    out->nnote = 1;
+            if (!brk) {
+                int on_kick = (s->kick_pocket >> b16) & 1u;
+                int bbit = (gs->bass_m >> b16) & 1u;
+                int chug16 = (st == GST_SYNTHWAVE || st == GST_CHIPTUNE) && pocket >= 76;
+                int hit = 0;
+                if (st == GST_TRAP || st == GST_HYPERPOP) {
+                    /* Kick-locked 808 + occasional high-pocket turnaround slide */
+                    hit = on_kick || (bbit && (int)gen_mod(r0, 100u) < gen_clampi(dens - 10, 20, 88)) ||
+                          (b16 == 14 && pocket >= 70 && (bar4 == 1 || bar4 == 3));
+                } else if (st == GST_SYNTHWAVE || st == GST_CHIPTUNE) {
+                    /* Driving 8th-note (or rolling 16th at high pocket) bassline */
+                    hit = (chug16 || bbit) && (b16 == 0 || (int)gen_mod(r0, 100u) < gen_clampi(dens + 28, 45, 98));
+                } else if (st == GST_ATMO) {
+                    hit = (b16 == 0) || (b16 == 8 && dens >= 65 && (bar4 & 1));
+                } else {
+                    int w = (bbit ? 88 : 16) + (on_kick ? 18 : 0) + ((pocket - 64) >> 2);
+                    hit = (b16 == 0) || ((int)gen_mod(r0, 100u) < gen_div(gen_clampi(w, 8, 100) * dens, 64));
                 }
-                int accent = (b16 == 0 || b16 == 6 || b16 == 10 || gen_mod(r1, 100u) < 25u);
-                out->vel = (uint8_t)gen_clampi((accent ? 116 : 84) + gen_div(((int)(r1 & 15u) - 8) * (int)g->accent, 127), 36, 127);
-                out->gate_q = (uint8_t)((r1 >> 16 & 3u) == 0 ? 4 : 2);
-                if ((r1 >> 20 & 7u) == 0 && b16 != 0)
-                    out->glide = 48; /* acid slide */
-                out->timbre_v = (uint8_t)(accent ? 110 : 48 + ((r1 >> 8) & 31u));
+                if (hit) {
+                    int base = 36 + oct_off;
+                    int root = gen_nearest_oct(ch[0], base);
+                    int pick = (int)gen_mod(r0 >> 8, 100u);
+                    int note = root;
+                    if (st == GST_SYNTHWAVE || st == GST_CHIPTUNE) {
+                        /* Iconic octave-bouncing 80s / NES bass */
+                        if ((b16 & 2) && (pocket >= 56 || st == GST_CHIPTUNE) && pick < 68)
+                            note = root + 12;
+                        else if (b16 >= 12 && pick < 45)
+                            note = gen_nearest_oct(ch[nch > 2 ? 2 : 0], root + 4);
+                    } else if (st == GST_TRAP || st == GST_HYPERPOP) {
+                        /* Booming root 808 with signature +12 octave slide on turnarounds */
+                        if ((b16 == 10 || b16 == 14) && pick < (st == GST_HYPERPOP ? 60 : 42)) {
+                            note = root + 12;
+                            out->glide = 52;
+                        } else if (b16 != 0 && pick < 22) {
+                            note = scale_step(root, key, sc, -1);
+                        }
+                    } else if (st == GST_DNB) {
+                        /* Gliding Reese / liquid sub */
+                        if (b16 != 0 && pick < 55) {
+                            note = pick < 30 ? gen_nearest_oct(ch[nch > 2 ? 2 : 0], root + 4) : scale_step(root, key, sc, -1);
+                            out->glide = 56;
+                        }
+                    } else {
+                        /* House / Lo-Fi / IDM groove bass */
+                        note = (b16 == 0 || pick < 52) ? root
+                             : pick < 72 ? gen_nearest_oct(ch[nch > 2 ? 2 : 0], root + 4)
+                             : pick < 88 ? root + 12
+                             : scale_step(root, key, sc, (pick & 1) ? -1 : 2);
+                    }
+                    note = clamp_note(note);
+                    if (drum)
+                        out->kit_m = 1u << 0;
+                    else {
+                        out->note[0] = (uint8_t)note;
+                        out->nnote = 1;
+                    }
+                    int accent = (b16 == 0 || b16 == 6 || b16 == 10 || gen_mod(r1, 100u) < 24u);
+                    out->vel = (uint8_t)gen_clampi((accent ? 116 : 86) + gen_div(((int)(r1 & 15u) - 8) * (int)g->accent, 127), 38, 127);
+                    out->gate_q = (uint8_t)(st == GST_ATMO ? 22 : st == GST_DNB ? 10 : (st == GST_TRAP || st == GST_HYPERPOP) ? 7
+                                            : (st == GST_SYNTHWAVE || st == GST_CHIPTUNE) ? 2 : (st == GST_LOFI ? 5 : 3));
+                    if (!out->glide && (r1 >> 20 & 7u) == 0 && b16 != 0 && st != GST_CHIPTUNE)
+                        out->glide = 44;
+                    out->timbre_v = (uint8_t)(accent ? 112 : 48 + ((r1 >> 8) & 31u));
+                }
             }
         } else if (role == GR_CHORD) {
-            int thr = gen_div(CHORD_W[b16] * dens, 60);
-            if ((int)gen_mod(r0, 100u) < thr) {
-                int base = 54 + oct_off;
+            int cbit = (gs->chord_m >> b16) & 1u;
+            int w = cbit ? 92 : (pocket > 70 ? 22 : 8);
+            int thr = gen_div(w * dens, 60);
+            if ((b16 == 0 && dens >= 25) || (int)gen_mod(r0, 100u) < thr) {
+                int base = (st == GST_LOFI || st == GST_ATMO) ? (52 + oct_off) : (55 + oct_off);
                 int inv = (int)gen_mod(g->seed + (uint32_t)sub_bar, (uint32_t)nch);
                 int cnt = nch > SN ? SN : nch;
+                if (st == GST_CHIPTUNE && cnt > 3)
+                    cnt = 3;
                 if (drum) {
                     out->kit_m = (1u << 1) | (1u << 4);
                 } else {
@@ -1296,17 +1492,23 @@ static void gen_eval_step(seq_t *s, int t, int step_i, int bar_i, int mutate_ok,
                         out->note[out->nnote++] = (uint8_t)n;
                     }
                 }
-                out->vel = (uint8_t)gen_clampi((b16 == 0 ? 108 : 88) + gen_div(((int)(r1 & 15u) - 8) * (int)g->accent, 127), 40, 127);
-                out->gate_q = (uint8_t)(dens < 45 ? 10 : 6);
+                int base_v = (st == GST_LOFI || st == GST_ATMO) ? 84 : (b16 == 0 ? 106 : 90);
+                out->vel = (uint8_t)gen_clampi(base_v + gen_div(((int)(r1 & 15u) - 8) * (int)g->accent, 127), 38, 127);
+                out->gate_q = (uint8_t)(st == GST_ATMO ? 26 : (st == GST_DNB || st == GST_LOFI || st == GST_SYNTHWAVE) ? 12
+                                        : st == GST_HOUSE ? 4 : (dens < 45 ? 10 : 6));
             }
         } else if (role == GR_ARP) {
-            int thr = ((b16 & 1 ? 68 : 90) * dens) >> 6;
+            /* Chiptune: signature nonstop 16th-note 3-note rapid chord arp; Synthwave: driving 16th up/down */
+            int always16 = (st == GST_CHIPTUNE) || (st == GST_SYNTHWAVE && dens >= 60);
+            int thr = always16 ? 100 : (((b16 & 1 ? 66 : 90) * dens) >> 6);
             if ((int)gen_mod(r0, 100u) < thr) {
-                int base = 54 + oct_off;
+                int base = (st == GST_CHIPTUNE || st == GST_HYPERPOP) ? (60 + oct_off) : (54 + oct_off);
                 int pat = (int)((g->seed >> 2) & 3u);
-                int idx = pat == 0 ? step_i : pat == 1 ? (15 - b16) : pat == 2 ? (b16 < 8 ? b16 : 15 - b16) : (int)((r0 >> 8) & 7u);
+                int idx = (st == GST_CHIPTUNE) ? (step_i % (nch > 3 ? 3 : nch))
+                        : pat == 0 ? step_i : pat == 1 ? (15 - b16)
+                        : pat == 2 ? (b16 < 8 ? b16 : 15 - b16) : (int)((r0 >> 8) & 7u);
                 int ci = (int)gen_mod((uint32_t)idx, (uint32_t)nch);
-                int oct_up = (gen_div(idx, nch) & 1) * 12;
+                int oct_up = (st == GST_CHIPTUNE) ? 0 : ((gen_div(idx, nch) & 1) * 12);
                 int note = clamp_note(gen_nearest_oct(ch[ci], base) + oct_up);
                 if (drum)
                     out->kit_m = (uint16_t)(1u << (2 + gen_mod((uint32_t)idx, 6u)));
@@ -1314,31 +1516,46 @@ static void gen_eval_step(seq_t *s, int t, int step_i, int bar_i, int mutate_ok,
                     out->note[0] = (uint8_t)note;
                     out->nnote = 1;
                 }
-                out->vel = (uint8_t)gen_clampi(((b16 & 3) == 0 ? 112 : 82) + gen_div(((int)(r1 & 15u) - 8) * (int)g->accent, 127), 32, 127);
-                out->gate_q = 2;
+                out->vel = (uint8_t)gen_clampi(((b16 & 3) == 0 ? 110 : 82) + gen_div(((int)(r1 & 15u) - 8) * (int)g->accent, 127), 32, 127);
+                out->gate_q = (uint8_t)(st == GST_CHIPTUNE ? 2 : st == GST_ATMO ? 6 : 2);
                 out->timbre_v = (uint8_t)gen_clampi(32 + (idx & 7) * 12, 0, 127);
             }
         } else if (role == GR_LEAD) {
-            int thr = gen_div(LEAD_W[b16] * dens, 66);
-            if ((int)gen_mod(r0, 100u) < thr) {
-                int base = 64 + oct_off;
-                int prev = s->gen[t].last_note ? s->gen[t].last_note : gen_nearest_oct(ch[0], base);
-                int note;
-                if (b16 == 0 || gen_mod(r0 >> 8, 100u) < 45u) {
-                    /* Anchor on chord tone nearest previous note */
-                    int best = gen_nearest_oct(ch[0], prev), bd = 128;
-                    for (int i = 0; i < nch; i++) {
-                        int cand = gen_nearest_oct(ch[i], prev);
-                        int d = cand > prev ? cand - prev : prev - cand;
-                        if (d < bd)
-                            bd = d, best = cand;
-                    }
-                    note = best;
-                } else {
-                    static const int8_t STEPS[6] = {-2, -1, -1, 1, 1, 2};
-                    int delta = STEPS[gen_mod(r0 >> 14, 6u)];
-                    note = scale_step(prev, key, sc, delta);
-                }
+            /* Motif-based Lead Composer: deterministic 2-phrase hook (A + breathing rest + A'/B resolution) */
+            static const uint16_t MOTIF_R[6] = {
+                0x2925u, /* steps 0,2,5, 8,11,13 — catchy syncopated hook with rests on 6-7 & 14-15 */
+                0x1515u, /* steps 0,2,4, 8,10,12 — crisp anthem / chiptune motif with breath */
+                0x2491u, /* steps 0,4,7, 10,13   — emotional neo-soul / lofi call-response */
+                0x4929u, /* steps 0,3,5, 8,11,14 — modern house / hyperpop bounce */
+                0x0945u, /* steps 0,2,6, 8,11    — spacious trap / atmo haunting lead */
+                0x5495u, /* steps 0,2,4,7, 10,12,14 — energetic synthwave / dnb hero riff */
+            };
+            static const int8_t CONTOUR[8][4] = {
+                {0, 2, 4, 2}, {0, 1, 2, 4}, {4, 2, 1, 0}, {0, 2, 1, 3},
+                {2, 4, 5, 4}, {0, 3, 2, 0}, {4, 5, 4, 2}, {0, -1, 0, 2},
+            };
+            int m_idx = (int)gen_mod((uint32_t)g->seed + (uint32_t)st * 3u, 6u);
+            int c_idx = (int)gen_mod((uint32_t)(g->seed >> 2) + (uint32_t)st, 8u);
+            uint16_t rmask = MOTIF_R[m_idx];
+            int on_motif = (rmask >> b16) & 1u;
+            /* Keep intentional rests sacred; only add extra pickup on turnaround or very high density */
+            int hit = on_motif ? ((int)gen_mod(r0, 100u) < gen_clampi(dens + 32, 35, 98))
+                               : (turnaround && b16 == 14 && dens >= 55);
+            if (hit) {
+                int base = (st == GST_HYPERPOP || st == GST_CHIPTUNE) ? (67 + oct_off) : (64 + oct_off);
+                int anchor = gen_nearest_oct(ch[0], base);
+                int slot = (b16 >> 2) & 3;
+                int deg = CONTOUR[c_idx][slot];
+                if (sub_bar == 1 && slot >= 2)
+                    deg += 1; /* A' upward lift on bar 2 */
+                else if (sub_bar == 3)
+                    deg = (slot == 3) ? 0 : (deg + 2); /* bar-4 resolution home to root */
+                if ((b16 & 3) == 2 || (b16 & 3) == 3)
+                    deg += ((g->seed & 1u) ? 1 : -1); /* melodic passing neighbor inside beat */
+                int note = scale_step(anchor, key, sc, deg);
+                /* Snap strong phrase-downbeat notes to nearest chord tone for instant harmonic lock */
+                if (b16 == 0 || b16 == 8)
+                    note = chord_snap(note, s->brain_chord ? s->brain_chord : chord_word(ch, nch));
                 while (note > base + 14) note -= 12;
                 while (note < base - 10) note += 12;
                 note = clamp_note(note);
@@ -1348,14 +1565,14 @@ static void gen_eval_step(seq_t *s, int t, int step_i, int bar_i, int mutate_ok,
                     out->note[0] = (uint8_t)note;
                     out->nnote = 1;
                 }
-                out->vel = (uint8_t)gen_clampi((b16 == 0 || turnaround ? 110 : 88) + gen_div(((int)(r1 & 23u) - 12) * (int)g->accent, 127), 36, 127);
-                out->gate_q = (uint8_t)((r1 >> 16 & 3u) == 0 ? 6 : 3);
-                if ((r1 >> 22 & 7u) == 0)
-                    out->glide = 35;
+                out->vel = (uint8_t)gen_clampi((b16 == 0 || b16 == 8 || turnaround ? 112 : 90) + gen_div(((int)(r1 & 23u) - 12) * (int)g->accent, 127), 38, 127);
+                out->gate_q = (uint8_t)((b16 == 5 || b16 == 13 || b16 == 12) ? 6 : (st == GST_CHIPTUNE ? 2 : 3));
+                if ((r1 >> 22 & 7u) == 0 && st != GST_CHIPTUNE)
+                    out->glide = 32;
                 out->timbre_v = (uint8_t)gen_clampi((note - (base - 12)) * 5, 0, 127);
             }
         } else { /* GR_PAD */
-            int hit = (b16 == 0) || (dens >= 55 && b16 == 8 && gen_mod(r0, 100u) < (uint32_t)dens);
+            int hit = (b16 == 0) || (dens >= 58 && b16 == 8 && st != GST_ATMO && gen_mod(r0, 100u) < (uint32_t)dens);
             if (hit) {
                 int base = 56 + oct_off;
                 int cnt = nch > 3 ? 3 : nch;
@@ -5537,7 +5754,7 @@ static int plant_voices(const uint8_t ft[NTRK], int style, int t) /* tenths of a
 {
     if (t == 1)
         return ft[t] == 1 ? 10 : 12;                /* a bass line: one voice and a release tail (303: legato) */
-    if (t == 2 && style != GST_ACID && style != GST_IDM)
+    if (t == 2 && style != GST_IDM && style != GST_TRAP)
         return 30;                                  /* chords and pads: three notes ring together */
     return 13;
 }
@@ -5576,175 +5793,114 @@ static void plant_fit(uint8_t ft[NTRK], int style)
     }
 }
 
-/* Style-aware whole-scene generative composer. Configures Flora personalities, generative engines, Timbre Gen,
- * chord progression, and an intentional subset of active vs resting tracks so every roll grooves cleanly. */
-int seq_gen_style_seed(seq_t *s, int style, uint32_t seed, uint8_t flora_types[NTRK], uint16_t *mute_out)
+/* Configure a single track's generative role inside a concrete genre st (GST_HOUSE..GST_CHIPTUNE). */
+static void gen_config_track(seq_t *s, int t, int st, uint32_t rt)
 {
-    /* Flora personality IDs matching FL_TYPE_N in pages.c:
-     * 0=analog, 1=acid 303, 2=wtable, 3=fm 2-op, 4=chord, 5=modal, 6=sample, 7=slice 8, 8=grain */
-    static const uint8_t PROGS[NGEN_STYLE][2] = {
-        {HP_POP, HP_DORIAN},     /* any */
-        {HP_DORIAN, HP_POP},     /* house */
-        {HP_ACID, HP_MINOR},     /* techno */
-        {HP_ACID, HP_DORIAN},    /* acid */
-        {HP_AMBIENT, HP_LYDIAN}, /* ambient */
-        {HP_MINOR, HP_NEOSOUL},  /* dnb */
-        {HP_MINOR, HP_POP},      /* synthwave */
-        {HP_NEOSOUL, HP_JAZZ},   /* lofi */
-        {HP_LYDIAN, HP_MINOR},   /* idm */
-    };
-    static const uint8_t FTYPES[NGEN_STYLE][NTRK] = {
-        {0xFF, 0, 4, 2, 3, 5, 8, 1}, /* any (overridden below) */
-        {0xFF, 0, 4, 3, 2, 5, 0, 4}, /* house: analog bass, chord stab, fm pluck, wt lead, modal perc */
-        {0xFF, 1, 3, 5, 2, 1, 0, 8}, /* techno: 303 bass, fm industrial, modal metallic, wt drone, 303 counter */
-        {0xFF, 1, 1, 4, 3, 2, 0, 5}, /* acid: dual 303s, warehouse chord, fm zap, wt top */
-        {0xFF, 5, 4, 2, 8, 3, 5, 0}, /* ambient: modal arp, wide chord pad, wt wash, grain cloud, fm chime */
-        {0xFF, 0, 2, 4, 5, 3, 8, 1}, /* dnb: sub analog, wt reese, liquid chord, modal bell, fm stab */
-        {0xFF, 0, 4, 0, 3, 2, 5, 4}, /* synthwave: analog bass, chord pad, analog arp, fm lead, wt shimmer */
-        {0xFF, 0, 3, 5, 8, 4, 2, 0}, /* lofi: warm sub, fm rhodes, modal kalimba, grain texture, chord */
-        {0xFF, 3, 5, 2, 8, 1, 4, 3}, /* idm: fm spiky bass, modal cascade, wt morph, grain stutter, 303 */
-    };
-    if (!s || !s->P)
-        return 0;
-    uint32_t r = st_hash(seed ^ 0x5EED1234u);
-    int st = (style > GST_ANY && style < NGEN_STYLE) ? style : (1 + (int)gen_mod(r, (uint32_t)(NGEN_STYLE - 1)));
-    uint16_t active_mask = 0u;
-    int nactive = 0;
-    uint8_t fit[NTRK];
-
-    for (int t = 0; t < NTRK; t++)
-        fit[t] = FTYPES[st][t];
-    plant_fit(fit, st);
-    s->P->gen.style = (uint8_t)(style < NGEN_STYLE ? style : GST_ANY);
-    s->P->gen.prog = PROGS[st][(r >> 4) & 1u];
-    s->P->gen.prog_rate = (uint8_t)(st == GST_AMBIENT ? 2 : 1); /* 4 bars ambient, 2 bars rhythmic */
-    s->P->gen.energy = (uint8_t)(st == GST_AMBIENT ? 44 : st == GST_LOFI ? 52 : st == GST_TECHNO || st == GST_DNB ? 76 : 66);
-    s->P->gen.evolve = (uint8_t)(st == GST_IDM ? 86 : st == GST_AMBIENT ? 72 : 64);
-    s->P->gen.bloom = (uint8_t)(st == GST_AMBIENT ? 42 : 0);
-
-    for (int t = 0; t < NTRK; t++) {
-        gen_trk_t *g = &s->P->gen.trk[t];
-        uint32_t rt = st_hash(r ^ (uint32_t)(t + 1) * 0x9E3779B9u);
-        uint8_t ftype = fit[t];
-        if (flora_types)
-            flora_types[t] = is_drum(s, t) ? 0xFF : ftype;
-        if (t >= 6) {
-            /* Keep tracks 7-8 cleanly resting unless user brings them in */
-            g->mode = GEN_OFF;
-            continue;
-        }
-        /* Choose active subset: T1 (drums, except ambient sometimes rests), T2-T4 core, T5-T6 selectively active */
-        int on = (t == 0 && st != GST_AMBIENT) || (t >= 1 && t <= 3) || (t == 4 && ((rt & 3u) != 0u)) || (t == 5 && ((rt & 3u) == 0u));
-        if (st == GST_AMBIENT && t == 0)
-            on = (rt & 3u) == 0u;
-        if (!on) {
-            /* Still configure a ready-to-unmute generative role on resting tracks so unmuting them brings instant music! */
-            gen_trk_defaults(g, t, (rt & 1u) ? GEN_CONTOUR : GEN_EUCLID);
-            g->seed = (uint8_t)(1u + gen_mod(rt >> 8, 126u));
+    gen_trk_t *g = &s->P->gen.trk[t];
+    if (t == 0) { /* Track 1: Genre-Authentic Drum Foundation */
+        gen_trk_defaults(g, t, GEN_SEED);
+        g->p1 = GR_KICK;
+        g->p2 = (uint8_t)(st == GST_ATMO ? 42 : st == GST_LOFI ? 54 : (st == GST_DNB || st == GST_HYPERPOP) ? 80 : 68);
+        g->p3 = (uint8_t)((rt >> 4) & 3u);
+        g->timbre = st == GST_IDM ? GT_DECAY : GT_OFF;
+        g->tamt = (uint8_t)(st == GST_IDM ? 56 : 0);
+    } else if (t == 1) { /* Track 2: Genre Bass / 808 / Reese / Sub */
+        if (st == GST_IDM) {
+            gen_trk_defaults(g, t, GEN_TURING);
+            g->p1 = (uint8_t)(8 + ((rt & 1u) ? 4 : 0));
+            g->p2 = 70;
+            g->p3 = 1;
+            g->p4 = 82;
             g->timbre = GT_CUT;
-            g->tamt = 48;
-            continue;
+            g->tamt = 78;
+            g->trate = GM_ACCENT;
+        } else if (st == GST_ATMO) {
+            gen_trk_defaults(g, t, GEN_SEED);
+            g->p1 = GR_BASS;
+            g->p2 = 44;
+            g->p3 = GP_ABAC;
+            g->timbre = GT_CUT;
+            g->tamt = 56;
+            g->trate = GM_SMOOTH;
+        } else {
+            gen_trk_defaults(g, t, GEN_SEED);
+            g->p1 = GR_BASS;
+            g->p2 = (uint8_t)(st == GST_SYNTHWAVE || st == GST_CHIPTUNE ? 80 : st == GST_LOFI ? 52 : st == GST_TRAP ? 62 : 68);
+            g->p3 = GP_AAAB;
+            g->timbre = GT_CUT;
+            g->tamt = (uint8_t)(st == GST_CHIPTUNE ? 0 : 54);
+            g->trate = GM_SMOOTH;
         }
-        active_mask |= (uint16_t)(1u << t);
-        nactive++;
-
-        if (t == 0) { /* Track 1: Drums / Rhythm foundation */
-            if (st == GST_TECHNO || st == GST_IDM) {
-                gen_trk_defaults(g, t, GEN_EUCLID);
-                g->p1 = (uint8_t)(st == GST_IDM ? (5 + gen_mod(rt, 5u)) : 4);
-                g->p2 = (uint8_t)(st == GST_IDM ? (11 + gen_mod(rt >> 4, 6u)) : 16);
-                g->p3 = (uint8_t)gen_mod(rt >> 8, g->p2);
-                g->p4 = (uint8_t)(st == GST_IDM ? 1 : 0);
-            } else {
-                gen_trk_defaults(g, t, GEN_SEED);
-                g->p1 = GR_KICK;
-                g->p2 = (uint8_t)(st == GST_LOFI ? 48 : st == GST_DNB ? 78 : 66);
-                g->p3 = (uint8_t)((rt >> 4) & 3u);
-            }
-            g->timbre = st == GST_IDM ? GT_DECAY : GT_OFF;
-            g->tamt = (uint8_t)(st == GST_IDM ? 56 : 0);
-        } else if (t == 1) { /* Track 2: Bass / Acid / Sub anchor */
-            if (st == GST_ACID || st == GST_TECHNO) {
-                gen_trk_defaults(g, t, GEN_TURING);
-                g->p1 = (uint8_t)(st == GST_ACID ? 16 : 8);
-                g->p2 = (uint8_t)(64 + (st == GST_ACID ? 8 : 4)); /* subtle gentle mutation */
-                g->p3 = 1;
-                g->p4 = 85;
-                g->timbre = GT_CUT;
-                g->tamt = 88;
-                g->trate = GM_ACCENT;
-            } else if (st == GST_AMBIENT) {
-                gen_trk_defaults(g, t, GEN_CONTOUR);
-                g->p1 = GC_ARCH;
-                g->p2 = 42;
-                g->p3 = 95;
-                g->timbre = GT_PAN;
-                g->tamt = 64;
-                g->trate = GM_SMOOTH;
-            } else {
-                gen_trk_defaults(g, t, GEN_SEED);
-                g->p1 = GR_BASS;
-                g->p2 = (uint8_t)(st == GST_SYNTHWAVE ? 76 : st == GST_LOFI ? 50 : 64);
-                g->p3 = GP_AAAB;
-                g->timbre = GT_CUT;
-                g->tamt = 52;
-                g->trate = GM_SMOOTH;
-            }
-            g->oct = (uint8_t)(st == GST_AMBIENT ? 2 : 1);
-        } else if (t == 2) { /* Track 3: Harmony / Chords / Counter-Acid / Modal */
-            if (st == GST_ACID) {
-                gen_trk_defaults(g, t, GEN_CONTOUR);
-                g->p1 = GC_PEND;
-                g->p2 = 62;
-                g->p3 = 82;
-                g->timbre = GT_SHAPER;
-                g->tamt = 74;
-            } else if (st == GST_IDM) {
-                gen_trk_defaults(g, t, GEN_TURING);
-                g->p1 = (uint8_t)(7 + gen_mod(rt, 5u));
-                g->p2 = 76;
-                g->p3 = 2;
-                g->p4 = 70;
-                g->timbre = GT_ALL;
-                g->tamt = 72;
-            } else {
-                gen_trk_defaults(g, t, GEN_SEED);
-                g->p1 = (st == GST_AMBIENT || st == GST_SYNTHWAVE) ? GR_PAD : GR_CHORD;
-                g->p2 = (uint8_t)(st == GST_AMBIENT ? 40 : 54);
-                g->p3 = GP_ABAC;
-                g->timbre = GT_CUT;
-                g->tamt = 58;
-                g->trate = GM_SMOOTH;
-            }
-            g->oct = 2;
-        } else if (t == 3) { /* Track 4: Lead / Arp / Pluck / Euclid counter */
-            int pick = (int)gen_mod(rt, 3u);
-            if (st == GST_SYNTHWAVE) {
-                gen_trk_defaults(g, t, GEN_SEED);
-                g->p1 = GR_ARP;
-                g->p2 = 74;
-                g->p3 = GP_AAAB;
-                g->timbre = GT_CUT;
-                g->tamt = 62;
-            } else if (st == GST_TECHNO || st == GST_AMBIENT || pick == 0) {
-                gen_trk_defaults(g, t, GEN_EUCLID);
-                g->p1 = (uint8_t)(st == GST_AMBIENT ? 3 : 5 + gen_mod(rt >> 4, 4u));
-                g->p2 = (uint8_t)(st == GST_AMBIENT ? 16 : 12 + gen_mod(rt >> 8, 5u));
-                g->p3 = (uint8_t)gen_mod(rt >> 12, g->p2);
-                g->p4 = 1;
-                g->timbre = GT_TIMBRE;
-                g->tamt = 66;
-            } else {
-                gen_trk_defaults(g, t, GEN_CONTOUR);
-                g->p1 = (uint8_t)gen_mod(rt >> 4, NGEN_CONTOUR);
-                g->p2 = 56;
-                g->p3 = 84;
-                g->p4 = 48;
-                g->timbre = GT_CUT;
-                g->tamt = 60;
-            }
-            g->oct = (uint8_t)(st == GST_LOFI ? 2 : 3);
-        } else { /* Track 5-6: Texture / Top-line / Grain / Sparkle */
+        g->oct = 1;
+    } else if (t == 2) { /* Track 3: Harmony / Chords / Pad / Dark Bell */
+        if (st == GST_IDM) {
+            gen_trk_defaults(g, t, GEN_TURING);
+            g->p1 = (uint8_t)(7 + gen_mod(rt, 5u));
+            g->p2 = 76;
+            g->p3 = 2;
+            g->p4 = 72;
+            g->timbre = GT_ALL;
+            g->tamt = 68;
+        } else if (st == GST_TRAP) {
+            gen_trk_defaults(g, t, GEN_SEED);
+            g->p1 = (rt & 1u) ? GR_LEAD : GR_CHORD;
+            g->p2 = 48;
+            g->p3 = GP_ABAC;
+            g->timbre = GT_CUT;
+            g->tamt = 52;
+            g->trate = GM_SMOOTH;
+        } else {
+            gen_trk_defaults(g, t, GEN_SEED);
+            g->p1 = (st == GST_ATMO || st == GST_SYNTHWAVE) ? GR_PAD : GR_CHORD;
+            g->p2 = (uint8_t)(st == GST_ATMO ? 42 : st == GST_HOUSE ? 64 : 56);
+            g->p3 = GP_ABAC;
+            g->timbre = st == GST_CHIPTUNE ? GT_OFF : GT_CUT;
+            g->tamt = (uint8_t)(st == GST_CHIPTUNE ? 0 : 56);
+            g->trate = GM_SMOOTH;
+        }
+        g->oct = 2;
+    } else if (t == 3) { /* Track 4: Hook Lead / Signature Arp */
+        if (st == GST_SYNTHWAVE || st == GST_CHIPTUNE) {
+            gen_trk_defaults(g, t, GEN_SEED);
+            g->p1 = GR_ARP;
+            g->p2 = (uint8_t)(st == GST_CHIPTUNE ? 92 : 78);
+            g->p3 = GP_AAAB;
+            g->timbre = st == GST_CHIPTUNE ? GT_OFF : GT_CUT;
+            g->tamt = (uint8_t)(st == GST_CHIPTUNE ? 0 : 62);
+        } else if (st == GST_ATMO) {
+            gen_trk_defaults(g, t, GEN_EUCLID);
+            g->p1 = 3;
+            g->p2 = 16;
+            g->p3 = (uint8_t)gen_mod(rt >> 8, 16u);
+            g->p4 = 1;
+            g->timbre = GT_TIMBRE;
+            g->tamt = 64;
+        } else if (st == GST_IDM) {
+            gen_trk_defaults(g, t, GEN_EUCLID);
+            g->p1 = (uint8_t)(5 + gen_mod(rt >> 4, 4u));
+            g->p2 = (uint8_t)(11 + gen_mod(rt >> 8, 6u));
+            g->p3 = (uint8_t)gen_mod(rt >> 12, g->p2);
+            g->p4 = 1;
+            g->timbre = GT_TIMBRE;
+            g->tamt = 70;
+        } else {
+            gen_trk_defaults(g, t, GEN_SEED);
+            g->p1 = ((rt & 3u) == 0u && st != GST_LOFI) ? GR_ARP : GR_LEAD;
+            g->p2 = (uint8_t)(st == GST_LOFI ? 54 : st == GST_HYPERPOP ? 74 : 64);
+            g->p3 = GP_ABAC;
+            g->timbre = GT_CUT;
+            g->tamt = 56;
+        }
+        g->oct = (uint8_t)(st == GST_LOFI ? 2 : 3);
+    } else if (t == 4) { /* Track 5: Counter-Melody / Top Sparkle / Acid / Chip Hero Lead */
+        if (st == GST_CHIPTUNE || st == GST_HYPERPOP || st == GST_SYNTHWAVE || st == GST_HOUSE) {
+            gen_trk_defaults(g, t, GEN_SEED);
+            g->p1 = GR_LEAD;
+            g->p2 = 60;
+            g->p3 = GP_CALL;
+            g->timbre = st == GST_CHIPTUNE ? GT_OFF : GT_PAN;
+            g->tamt = (uint8_t)(st == GST_CHIPTUNE ? 0 : 54);
+        } else {
             gen_trk_defaults(g, t, (rt & 1u) ? GEN_TURING : GEN_CONTOUR);
             if (g->mode == GEN_TURING) {
                 g->p1 = (uint8_t)(6 + gen_mod(rt >> 4, 7u));
@@ -5753,18 +5909,139 @@ int seq_gen_style_seed(seq_t *s, int style, uint32_t seed, uint8_t flora_types[N
                 g->p4 = 85;
             } else {
                 g->p1 = (uint8_t)gen_mod(rt >> 4, NGEN_CONTOUR);
-                g->p2 = 44;
+                g->p2 = 46;
                 g->p3 = 90;
             }
             g->timbre = GT_PAN;
-            g->tamt = 64;
-            g->trate = GM_SMOOTH;
-            g->oct = 3;
+            g->tamt = 60;
         }
-        g->seed = (uint8_t)(1u + gen_mod(rt >> 16, 126u));
-        g->accent = (uint8_t)(48 + gen_mod(rt >> 24, 52u));
-        seq_gen_cmd(s, t, GCMD_REINIT);
-        seq_gen_cmd(s, t, GCMD_ANCHOR);
+        g->trate = GM_SMOOTH;
+        g->oct = 3;
+    } else { /* Track 6..8: Texture / Pad Wash / Perc Sparkle */
+        gen_trk_defaults(g, t, (rt & 1u) ? GEN_CONTOUR : GEN_SEED);
+        if (g->mode == GEN_SEED) {
+            g->p1 = (t == 5) ? GR_PAD : GR_PERC;
+            g->p2 = 46;
+            g->p3 = GP_CALL;
+        } else {
+            g->p1 = (uint8_t)gen_mod(rt >> 4, NGEN_CONTOUR);
+            g->p2 = 42;
+            g->p3 = 88;
+        }
+        g->timbre = GT_PAN;
+        g->tamt = 60;
+        g->trate = GM_SMOOTH;
+        g->oct = 3;
+    }
+    g->seed = (uint8_t)(1u + gen_mod(rt >> 16, 126u));
+    g->accent = (uint8_t)(48 + gen_mod(rt >> 24, 52u));
+    seq_gen_cmd(s, t, GCMD_REINIT);
+    seq_gen_cmd(s, t, GCMD_ANCHOR);
+}
+
+/* Re-roll a single track cleanly inside the active genre, leaving all other tracks untouched. */
+void seq_gen_reroll_track(seq_t *s, int trk, uint32_t seed)
+{
+    if (!s || !s->P || trk < 0 || trk >= NTRK)
+        return;
+    uint32_t r = st_hash(seed ^ (uint32_t)(trk + 1) * 0x9E3779B9u);
+    int st = s->P->gen.style;
+    if (st <= GST_ANY || st >= NGEN_STYLE)
+        st = 1 + (int)gen_mod(r, (uint32_t)(NGEN_STYLE - 1));
+    gen_config_track(s, trk, st, r);
+}
+
+/* Style-aware whole-scene generative composer across all 9 flagship genres. Configures Flora personalities,
+ * generative engines, Timbre Gen, chord progression, and active vs resting tracks while respecting GEN_LOCK. */
+int seq_gen_style_seed(seq_t *s, int style, uint32_t seed, uint8_t flora_types[NTRK], uint16_t *mute_out)
+{
+    /* Flora personality IDs matching FL_TYPE_N in pages.c:
+     * 0=analog, 1=acid 303, 2=wtable, 3=fm 2-op, 4=chord, 5=modal, 6=sample, 7=slice 8, 8=grain */
+    static const uint8_t PROGS[NGEN_STYLE][2] = {
+        {HP_POP, HP_DORIAN},     /* any */
+        {HP_DORIAN, HP_POP},     /* house */
+        {HP_MINOR, HP_NEOSOUL},  /* dnb */
+        {HP_NEOSOUL, HP_JAZZ},   /* lofi */
+        {HP_MINOR, HP_ACID},     /* trap */
+        {HP_MINOR, HP_POP},      /* synthwave */
+        {HP_LYDIAN, HP_MINOR},   /* idm */
+        {HP_AMBIENT, HP_LYDIAN}, /* atmo */
+        {HP_POP, HP_LYDIAN},     /* hyperpop */
+        {HP_POP, HP_MINOR},      /* chiptune */
+    };
+    static const uint8_t FTYPES[NGEN_STYLE][NTRK] = {
+        {0xFF, 0, 4, 2, 3, 5, 8, 1}, /* any (overridden below) */
+        {0xFF, 0, 4, 3, 2, 5, 0, 4}, /* house: analog bass, chord stabs, fm organ, wt lead, modal perc */
+        {0xFF, 0, 2, 4, 5, 3, 8, 1}, /* dnb: analog sub, wt reese/pad, liquid chord, modal bell, fm stab */
+        {0xFF, 0, 3, 5, 8, 4, 2, 0}, /* lofi: warm sub, fm rhodes, modal kalimba, grain texture, chord */
+        {0xFF, 0, 5, 3, 2, 4, 8, 1}, /* trap: 808 sub, dark bell, fm pluck, wt lead, chord */
+        {0xFF, 0, 4, 0, 3, 2, 5, 4}, /* synthwave: analog bass, chord pad, analog arp, fm lead, wt shimmer */
+        {0xFF, 3, 5, 2, 8, 1, 4, 3}, /* idm: fm spiky bass, modal cascade, wt morph, grain stutter, 303 */
+        {0xFF, 5, 4, 2, 8, 3, 5, 0}, /* atmo: modal sub/arp, wide chord pad, wt wash, grain cloud, fm chime */
+        {0xFF, 1, 3, 2, 0, 5, 4, 1}, /* hyperpop: acid/dist bass, fm chords (steps down via plant_fit), wt supersaw, analog arp */
+        {0xFF, 2, 4, 2, 3, 5, 2, 0}, /* chiptune: wt tri/pulse bass, chip triad, wt 16th square arp, fm lead, modal blip */
+    };
+    if (!s || !s->P)
+        return 0;
+    uint32_t r = st_hash(seed ^ 0x5EED1234u);
+    int st = (style > GST_ANY && style < NGEN_STYLE) ? style : (1 + (int)gen_mod(r, (uint32_t)(NGEN_STYLE - 1)));
+    uint8_t lock = GEN_LOCK(s->P->gen);
+    uint16_t active_mask = 0u;
+    int nactive = 0;
+    uint8_t fit[NTRK];
+
+    for (int t = 0; t < NTRK; t++)
+        fit[t] = FTYPES[st][t];
+    plant_fit(fit, st);
+    s->P->gen.style = (uint8_t)(style < NGEN_STYLE ? style : GST_ANY);
+    if (!lock) {
+        s->P->gen.prog = PROGS[st][(r >> 4) & 1u];
+        s->P->gen.prog_rate = (uint8_t)(st == GST_ATMO ? 2 : 1);
+    } else if (s->P->gen.prog == HP_MANUAL) {
+        s->P->gen.prog = PROGS[st][(r >> 4) & 1u];
+    }
+    s->P->gen.energy = (uint8_t)(st == GST_ATMO ? 46 : st == GST_LOFI ? 54 : (st == GST_DNB || st == GST_HYPERPOP) ? 78 : 68);
+    s->P->gen.evolve = (uint8_t)(st == GST_IDM ? 86 : st == GST_ATMO ? 72 : 64);
+    s->P->gen.bloom = (uint8_t)(st == GST_ATMO ? 42 : 0);
+    if (!GEN_POCKET(s->P->gen))
+        GEN_POCKET(s->P->gen) = 64;
+    GEN_FLAGS(s->P->gen) &= (uint8_t)~GEN_FL_BREAK;
+    GEN_FILL(s->P->gen) = 0u;
+
+    for (int t = 0; t < NTRK; t++) {
+        gen_trk_t *g = &s->P->gen.trk[t];
+        uint32_t rt = st_hash(r ^ (uint32_t)(t + 1) * 0x9E3779B9u);
+        uint8_t ftype = fit[t];
+        if (flora_types)
+            flora_types[t] = is_drum(s, t) ? 0xFF : ftype;
+        if ((lock >> t) & 1u) {
+            /* Locked track: preserve its exact pattern/generator & current mute status */
+            if (!(s->mute & (1u << t))) {
+                active_mask |= (uint16_t)(1u << t);
+                nactive++;
+            }
+            continue;
+        }
+        if (t >= 6) {
+            g->mode = GEN_OFF;
+            continue;
+        }
+        /* Active subset: T1 drums (except atmo occasionally rests), T2-T4 core, T5-T6 selectively active */
+        int on = (t == 0 && st != GST_ATMO) || (t >= 1 && t <= 3) ||
+                 (t == 4 && (st == GST_CHIPTUNE || (rt & 3u) != 0u)) ||
+                 (t == 5 && ((rt & 3u) == 0u));
+        if (st == GST_ATMO && t == 0)
+            on = (rt & 3u) == 0u;
+        if (!on) {
+            gen_trk_defaults(g, t, (rt & 1u) ? GEN_CONTOUR : GEN_EUCLID);
+            g->seed = (uint8_t)(1u + gen_mod(rt >> 8, 126u));
+            g->timbre = GT_CUT;
+            g->tamt = 48;
+            continue;
+        }
+        active_mask |= (uint16_t)(1u << t);
+        nactive++;
+        gen_config_track(s, t, st, rt);
     }
 
     if (mute_out) {

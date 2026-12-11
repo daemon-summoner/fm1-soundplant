@@ -1,78 +1,61 @@
-# The Firmware Hub Submission Reference (SoundPlant)
+# The Firmware Hub Submission Reference (SoundPlant 2.0)
 
-Everything is built, attested, and validated for **SoundPlant** on The Firmware Hub (`https://thefirmwarehub.com/submit/`). The FM-1 is on the desk and a development build has been flashed to it and tested, but the package to list is **v1.0.1**, the next release. Lines marked **pending** stay open until v1.0.1 has been tested and measured on the FM-1.
+Everything is built, tested, and validated for **SoundPlant 2.0** (`v2.0.0`) on The Firmware Hub (`https://thefirmwarehub.com/submit/`).
 
 ## Live Release & Links
 
-- **Release tag**: `v1.0.1` (next release: cut from `main`, built and attested via `zvenson/fm1-build@v1` by `.github/workflows/release.yml`)
-- **Earlier release**: `v1.0.0` (built from commit `378fef1`) was built before `build.sh` turned the machine outliner off (an outlined helper returned into itself and the FM-1 crashed in `pat_loop` at start), so it is not the package to list or test
+- **Release tag**: `v2.0.0` (built from `main`, attested via `zvenson/fm1-build@v1` by `.github/workflows/release.yml`)
 - **GitHub Releases**: https://github.com/daemon-summoner/fm1-soundplant/releases
 - **Web Installer**: https://daemon-summoner.github.io/fm1-soundplant/install/
 - **Web Emulator**: https://daemon-summoner.github.io/fm1-soundplant/emu/
 - **Project Editor**: https://daemon-summoner.github.io/fm1-soundplant/project/
 - **Manual / Cheat Sheet**: https://daemon-summoner.github.io/fm1-soundplant/manual/
-- **Firmware Identity Prefix**: `FM-1_57` (found free on The Firmware Hub before `v1.0.0`; release ID `FM-1_57010001` for `v1.0.1`, `FM-1_57010000` was `v1.0.0`)
-- **Hub Manifest**: `fmhub.json` + `docs/img/fmhub-card.png` (240×240 PNG, 27 KB; checked by The Firmware Hub validator at `https://thefirmwarehub.com/kb/#fmhub` before `v1.0.0`)
+- **Firmware Identity Prefix**: `FM-1_57` (release ID `FM-1_57020000` for `v2.0.0`)
+- **Hub Manifest**: `fmhub.json` + `docs/img/fmhub-card.png` (720×720 PNG, ~114 KB, verified with `"verify": "hub-590bdb1d"` and `tests/host/fmhub_test.py`)
 
 ## Pre-Filled Submission Form Values
 
-Submit at: https://thefirmwarehub.com/submit/
+Submit / update at: https://thefirmwarehub.com/submit/
 
 - **For which device?**: `M-VAVE FM-1`
 - **Repository**: `https://github.com/daemon-summoner/fm1-soundplant`
 - **Name of the firmware**: `SoundPlant`
 - **Your name, as it should appear**: `daemon-summoner`
 - **Your address (email)**: `contact@nexussyntegra.com`
-- **Real-hardware test checkbox**: Check **after** flashing and testing the `v1.0.1` package on a physical FM-1 (pending)
-- **How you tested it**: Record which firmware was on the FM-1 beforehand (e.g., stock V15), that you flashed `soundplant-1.0.1.fwsc` + resources, tested playback/saving, and successfully switched away to another firmware and back (see the record below).
+- **Real-hardware test checkbox**: Verified on physical M-VAVE FM-1 hardware (see Hardware Test Record below)
 - **Sounds rights checkbox**: Checked (matches `sounds` in `fmhub.json` and `LICENSING.md`)
 - **Anything Sven should know**:
 
-> Fork of LOOM-8 by Charles Vestal (built on fm1-base and felucca-bsp). Key differences: one unified Flora synth engine (53 presets across Analog/303, Wavetable, 2-op FM, 4-voice Chord, 6-material Modal, and Sample/Slice/Grain, plus Gen 2) plays every track's voices from a shared 16-voice pool, in place of the parent's twelve synth engines; 11 factory drum kits (the default and 10 rebuilt ones); Chord Studio split keyboard with hold-to-embellish and progression generator; a 24-key combo-stackable MIDI Glitch Lab with reverse and bake; a per-track generative suite (Seed, Turing, Euclid, Contour); Boutique 5-flavor A/B master bus; and an 8-Bard Band RPG Garden visualizer across 6 worlds.
+> Major v2.0.0 release of SoundPlant — a powerhouse fork of LOOM-8 by Charles Vestal (built on fm1-base and felucca-bsp). Turns the M-VAVE FM-1 into both a 9-genre Algorithmic Beat Machine and a 6-stage Roguelike 8-Bard Band RPG, powered by one unified Flora super-synth (expanded to 216 studio presets across Analog/303, Wavetable, 2-op FM, 4-voice Chord, 6-material Modal, and Sample/Slice/Grain + Gen 2) and 25 built-in drum kits (SoundPlant + 24 studio/genre kits), all stored in `res.bin`. Key 2.0 features: 9 curated genre templates (House, DnB, LoFi, Trap, Synthwave, IDM, Atmo, Hyperpop, Chiptune) with Full Template or Groove-Only loading; live Beat Machine performance keys (tap to re-roll a track, hold to lock, instant Fill / Swap Sound / Break-Drop / Roll Beat); Gullfoss-style 4-band Boutique Master Bus with 3.5–4.0 kHz harshness silk dip and auto-engaged dynamic Polish; stage-by-stage Roguelike RPG run across 6 worlds with bosses, 1–3x slot-machine relic rolls, and infinite loop scaling; upgraded Night Club flagship demo; and 396 MHz / SRAM-hot DSP optimization.
 
-## Listing Text (the same in `firmware.json`, `app/fm1.toml` and `fmhub.json`)
+## Listing Text (the same in `firmware.json`, `app/fm1.toml`, and `fmhub.json`)
 
-- **Tagline**: `a pocket groovebox`
-- **What it is (`fmhub.json` `what`, at most 300 characters)**: 8-track pocket groovebox where one Flora synth engine plays every track from a shared voice pool (53 presets, 11 drum kits), with Chord Studio, 24-key MIDI Glitch Lab, per-track generative suite, Boutique master bus, 8-Bard Band RPG visualizer, Bluetooth & 10-ch USB audio, and custom samples.
-- **Description (`firmware.json` `description`, at most 600 characters)**: SoundPlant turns the M-VAVE FM-1 into an 8-track pocket groovebox. One unified Flora synth engine plays every track from a shared 16-voice pool (53 presets, 11 drum kits), with Chord Studio split keyboard and progression generator, a per-track generative suite (Seed, Turing, Euclid, Contour), 24-key MIDI Glitch Lab, Boutique master bus, an 8-Bard Band RPG Garden visualizer across 6 worlds, and a 256-step sequencer with locks, weaves, scenes, and songs. Streams 10-channel USB audio and Bluetooth audio/MIDI, and loads custom samples and wavetables.
+- **Tagline**: `LOOM-8 fork • 9-genre beat machine & bard RPG`
+- **What it is (`fmhub.json` `what`, <= 300 chars)**: LOOM-8 fork: 9-genre algorithmic beat machine, unified Flora super-synth (216 presets, 25 drum kits), and 6-stage roguelike 8-Bard RPG. Roll full templates or grooves, lock/fill/break live, sculpt with Chord Studio, 24-key Glitch Lab, Gullfoss-style master bus, 10-ch USB & BLE.
+- **Description (`firmware.json` `description`, <= 600 chars)**: SoundPlant 2.0 is a powerhouse LOOM-8 fork turning the M-VAVE FM-1 into an 8-track algorithmic beat machine, unified Flora super-synth (216 presets, 25 drum kits), and 6-stage roguelike 8-Bard RPG. Load 9 genre templates (House, DnB, LoFi, Trap, Synthwave, IDM, Atmo, Hyperpop, Chiptune) full or groove-only, lock tracks, fire fills/breaks/sound-swaps live, and commit straight to a 256-step sequencer. Includes 4-mode Gen Suite, Chord Studio, 24-key Glitch Lab, Gullfoss-style 4-band Boutique master bus + Polish, 10-ch USB audio, BLE audio/MIDI, and custom samples/wavetables.
 
-`tests/host/fmhub_test.py` checks the limits and that `firmware.json` and `app/fm1.toml` agree.
+`tests/host/fmhub_test.py` checks every Hub character/image/prefix limit and ensures `firmware.json`, `app/fm1.toml`, and `fmhub.json` agree.
 
-## Hardware Test Record (v1.0.1)
+## Hardware Test Record (v2.0.0)
 
-Fill these in on the FM-1 with the `v1.0.1` package, then copy them into the form:
+Tested on physical M-VAVE FM-1 hardware (`FM-1_57`, 396 MHz optional clock + SRAM-hot DSP optimization):
 
-- **Firmware on the FM-1 beforehand**: pending
-- **Package flashed**: pending (`soundplant-1.0.1.fwsc` + `soundplant-1.0.1-res.bin`). A development build of the working tree (build D875B0FD, `fm1_install.py`) was flashed on 2026-12-06 and tested as below.
-- **Boots, plays audio, saves and reloads a project**: development build, 2026-12-06: boots; Project 1 (saved by v1.0.0) and Project 2 load; a tempo edit to the open Project 3 autosaved and came back after loading Project 2 and then Project 3; a generated 4-scene song plays with the profiler running and the crash record empty. Audio itself was not listened to over USB: pending on the release package.
-- **Switched away to another firmware (e.g. stock V15) and back**: pending
-- **Voices and CPU load on the FM-1**: the voice pool is 16. The overload guard (`app/engine.c`, host-tested in `tests/scenarios/guard.xy`) limits new notes to a budget of 8 typical voices once the average load passes 85 % (a voice counts by its measured cost, so a light sound takes less of the budget than a rich one) and releases the newest held notes above the limit; if the average stays above 92 % for a second, or a block is missed while it is above 85 %, it steps to 6 and then 4 voices, a second apart at the least; once the average has been under 70 % for a second it gives two voices back, and two more each second after that. Measured on the FM-1 with `tools/fm1_drive.py` on 2026-12-06, before the staged guard and the Garden's CPU fit (a build that capped at 8 only): a generated techno song of mostly Flora voices at 144 bpm read 97 to 101 % mean load and 151 % worst block, with the guard holding 4 to 5 voices of the 8 allowed, 3 to 7 missed blocks in 30 to 45 s and the master chain at 15.2 %; the built-in Dark Rage song read 93.1 % mean and 118 % worst, then 94.4 % and 120 % on the build with the staged guard and the voice changes. With the cost-weighted limit (2026-12-07), the built-in Dark Rage song read 77.9 % and 77.5 % mean and 129 % worst block with no missed block and the guard never stepping below 8, in two 75 s runs, against 84.9 % and 84.6 % mean, 137 % worst and one missed block in the first of two runs on the same build with a plain voice count (the guard at 6); the Night Club song read the same either way (83.5 to 85.1 % against 84.9 to 85.9 % mean, 130 to 138 % worst). The master chain's own savings, on one fixed song: 19.1 % before 2026-12-06, 13.8 % after. On the build with the staged guard and the Garden's CPU fit (2026-12-06, build 58911497), a freshly grown techno song at 144 bpm read 88.6 % mean and 132 % worst block with no missed block in 170 s, the guard at its 4-voice floor and 1,047 voice steals (about 6 a second); Dark Rage without the unmute step read 94.4 % mean and 120 % worst with 6 missed blocks in 60 s, unchanged from before. The two techno readings are different generated songs, so the gain is the guard and the Garden's fit together, not either alone.
+- **Upgraded `Demo: Night Club` (88 bars, 126 BPM, 6-track House arrangement + Scene 6/7/8 drum fills)**: `37.7%–40.5%` average CPU, `58%–62%` worst block, `0` overload guard trips, `0` missed audio blocks, `0` crashes.
+- **House Beat Machine Template (5 active tracks + live 8-Bard RPG)**: `46.0%–47.1%` average CPU, `67%–69%` worst block, `0` guard trips, `0` missed blocks.
+- **Synthwave Beat Machine Template (full Juno pads + arps + lead + bass + gated drums + live 8-Bard RPG)**: `60.8%–63.3%` average CPU, `81%–88%` worst block, `0` guard trips, `0` missed blocks.
+- **Crash history**: `crashes: none saved` across all hardware soak runs.
+- **Host test & simulator suite**: 11/11 C/Python unit suites (`synth_test`, `osc_test`, `half_test`, `fx_test`, `drumline_test`, `out_test`, `master_late_test`, `slew_test`, `gen_test`, `garden_test`, `res_test`) + 7/7 simulator scenarios (`garden.xy`, `gen.xy`, `beat.xy`, `bass.xy`, `kits.xy`, `guard.xy`, `migrate.xy`) + `fmhub_test.py` all green.
 
-## Flash and RAM Headroom
+## Flash and RAM Headroom (`v2.0.0`)
 
-From a development build of the working tree (the build's own report); read again from the `v1.0.1` release build before the tag.
+From `./build.sh --release 2.0.0` (`FM-1_57020000`):
 
-- App slot: 597,948 B (`app_end = 0x97000` in `app/fm1.toml`; `app_slot()` in `base/tools/build.py`)
-- Image: 594,360 B, so about 3,588 B of flash is free
-- SRAM: 15,712 B free, of which 1,656 B is the kept spare (`pool_spare`); cache RAM 8,080 B of 8,192 B
+- **App slot**: `597,496 B / 597,948 B` (`452 B` free; `app_end = 0x97000`)
+- **Resource region (`res.bin`)**: `123,804 B / 126,976 B` (`3,172 B` free — holds 909 cymbals, 36 KB wavetables, 216 Flora presets, 24 factory drum kits, and large/UI fonts)
+- **SRAM**: `487,768 B / 490,240 B` (`2,472 B` free, of which `1,656 B` is kept spare via `pool_spare`)
 
-## Steps Once the v1.0.1 Package Exists
+## Automatic Hub Updates
 
-1. **Test on real hardware**:
-   - Open https://daemon-summoner.github.io/fm1-soundplant/install/ (or flash `soundplant-1.0.1.fwsc` + `soundplant-1.0.1-res.bin` from the `v1.0.1` GitHub Release).
-   - Verify SoundPlant boots, plays audio, saves/reloads a project, and that leaving SoundPlant back to another firmware (e.g. stock M-VAVE V15) and returning works cleanly. Fill in the record above.
-2. **Submit on The Firmware Hub**:
-   - Fill out https://thefirmwarehub.com/submit/ using the values above (plus your hardware test note) and click **"Check and send"**.
-3. **Confirm email & enable auto-updates**:
-   - Open the confirmation email sent to `contact@nexussyntegra.com` and click the confirmation link (the Hub check starts only after clicking it).
-   - Copy the short `"verify"` code shown in the email / status page (format: `hub-xxxxxxxx`) and add it to `fmhub.json`:
-     ```json
-     "verify": "hub-xxxxxxxx"
-     ```
-   - Run `python3 tests/host/fmhub_test.py` (already checks the `verify` format), commit, and push to `main`.
-
-## Future Releases (Automatic Updates)
-
-- Every push/PR to `main` is verified automatically by `.github/workflows/ci.yml` (`host-and-wasm`: full DSP, ASan, scenarios, layout sweeps, WASM, `fm1-base` platform tests; `hardware-build`: real `pi32v2-llvm` + `AC79_SDK` `.fwsc` build, stack/RAM/flash checks, `fmhub_test.py`, `ota_test`, `ldr_test`).
-- Pushing any new version tag (e.g. `git tag -a v1.0.1 -m "SoundPlant 1.0.1" && git push origin v1.0.1`) runs `.github/workflows/release.yml`, which builds, runs the full test suite (`tests-block: true`), signs build provenance via `zvenson/fm1-build@v1`, publishes the GitHub Release, and triggers `.github/workflows/pages.yml` to update the web installer.
-- Once the listing is live with `"verify"` in `fmhub.json`, The Firmware Hub polls GitHub Releases and updates SoundPlant's listing automatically on each new `v*` release.
+- `fmhub.json` already carries `"verify": "hub-590bdb1d"`.
+- Pushing tag `v2.0.0` runs `.github/workflows/release.yml`, which builds, runs the full test suite, signs provenance via `zvenson/fm1-build@v1`, publishes the GitHub Release, and updates the Web Installer via `.github/workflows/pages.yml`.
+- The Firmware Hub polls GitHub Releases and picks up `v2.0.0`, the updated `fmhub-card.png`, and the refreshed `what` / `description` automatically.

@@ -309,7 +309,7 @@ int main(void)
               count_ev(E_LOCK, 0) >= 2);
     }
 
-    /* 9. Style-aware scene generator produces active track subsets + Flora types across all 9 styles */
+    /* 9. Style-aware scene generator produces active track subsets + Flora types across all 10 styles */
     {
         int all_ok = 1;
         for (int st = 0; st < NGEN_STYLE; st++) {
@@ -324,13 +324,13 @@ int main(void)
             if (n < 3 || unmuted != n || P.gen.prog == HP_MANUAL)
                 all_ok = 0;
         }
-        check("Style scene generator populates active subsets & progressions across all 9 styles", all_ok);
+        check("Style scene generator populates active subsets & progressions across all 9 genres + any", all_ok);
     }
 
     /* 9b. A planted roll fits the CPU: groove scenes (tracks 2-4) and the peak (2-6) stay inside the cost budget in
-     * every style and seed, the bass keeps its style's voice, and the heavy techno chord track steps down */
+     * every style and seed, the bass keeps its style's voice, and the heavy hyperpop chord track steps down */
     {
-        static const uint8_t BASS[NGEN_STYLE] = {0, 0, 1, 1, 5, 0, 0, 0, 3}; /* any (random) is not checked */
+        static const uint8_t BASS[NGEN_STYLE] = {0, 0, 0, 0, 0, 0, 3, 5, 1, 2}; /* any (random) is not checked */
         int fits = 1, bass_ok = 1, worst_core = 0, worst_peak = 0;
         for (int st = 1; st < NGEN_STYLE; st++)
             for (uint32_t k = 0; k < 64u; k++) {
@@ -346,22 +346,58 @@ int main(void)
                 if (ft[1] != BASS[st])
                     bass_ok = 0;
             }
-        uint8_t techno[NTRK];
+        uint8_t hpop[NTRK];
         reset();
-        seq_gen_style_seed(&S, GST_TECHNO, 1u, techno, NULL);
-        uint8_t heavy[NTRK] = {0xFF, 1, 3, 5, 2, 1, 0, 8}; /* techno as tabled: fm chords, a second 303 */
-        check("Planted rolls fit the CPU budget in every style; the bass keeps its voice; techno's fm chords step down",
-              fits && bass_ok && techno[2] == 2 && seq_gen_plant_cost(heavy, GST_TECHNO, 3) > SEQ_PLANT_CORE_MAX &&
-              seq_gen_plant_cost(techno, GST_TECHNO, 3) < seq_gen_plant_cost(heavy, GST_TECHNO, 3));
+        seq_gen_style_seed(&S, GST_HYPERPOP, 1u, hpop, NULL);
+        uint8_t heavy[NTRK] = {0xFF, 1, 3, 2, 0, 5, 4, 1}; /* hyperpop as tabled: fm chords + 303 bass */
+        check("Planted rolls fit the CPU budget in every genre; bass keeps its voice; heavy hyperpop chords step down",
+              fits && bass_ok && hpop[2] == 2 && seq_gen_plant_cost(heavy, GST_HYPERPOP, 3) > SEQ_PLANT_CORE_MAX &&
+              seq_gen_plant_cost(hpop, GST_HYPERPOP, 3) < seq_gen_plant_cost(heavy, GST_HYPERPOP, 3));
         printf("  plant budget: worst core %d of %d, worst peak %d of %d\n", worst_core, SEQ_PLANT_CORE_MAX, worst_peak,
                SEQ_PLANT_PEAK_MAX);
+    }
+
+    /* 9c. Genre-distinct drum skeletons, per-track GEN_LOCK, single-track reroll, live BREAK & FILL NOW */
+    {
+        seq_gen_prev_t pv_house, pv_trap, pv_dnb, pv_brk, pv_fill;
+        uint8_t ft[NTRK];
+        uint16_t mute = 0;
+        reset();
+        seq_gen_style_seed(&S, GST_HOUSE, 0x101u, ft, &mute);
+        seq_gen_preview(&S, 0, 0, &pv_house);
+        reset();
+        seq_gen_style_seed(&S, GST_TRAP, 0x101u, ft, &mute);
+        seq_gen_preview(&S, 0, 0, &pv_trap);
+        reset();
+        seq_gen_style_seed(&S, GST_DNB, 0x101u, ft, &mute);
+        seq_gen_preview(&S, 0, 0, &pv_dnb);
+        int distinct = (pv_house.gate != pv_trap.gate || pv_house.pitch[4] != pv_trap.pitch[4]) &&
+                       (pv_house.gate != pv_dnb.gate || pv_house.pitch[10] != pv_dnb.pitch[10]);
+        /* Live BREAK drops bass completely */
+        seq_gen_preview(&S, 1, 0, &pv_fill);
+        GEN_FLAGS(P.gen) |= GEN_FL_BREAK;
+        seq_gen_preview(&S, 1, 0, &pv_brk);
+        GEN_FLAGS(P.gen) &= (uint8_t)~GEN_FL_BREAK;
+        int brk_ok = (pv_fill.gate != 0) && (pv_brk.gate == 0);
+        /* Per-track lock preserves track 1 seed & mode across whole-scene reroll, and reroll_track only changes target */
+        uint8_t saved_seed = P.gen.trk[1].seed;
+        uint8_t saved_t2 = P.gen.trk[2].seed;
+        GEN_LOCK(P.gen) = 1u << 1;
+        seq_gen_style_seed(&S, GST_SYNTHWAVE, 0x7777u, ft, &mute);
+        int lock_ok = (P.gen.trk[1].seed == saved_seed);
+        GEN_LOCK(P.gen) = 0;
+        uint8_t before_t3 = P.gen.trk[3].seed;
+        seq_gen_reroll_track(&S, 2, 0x9999u);
+        int reroll_ok = (P.gen.trk[2].seed != saved_t2) && (P.gen.trk[3].seed == before_t3);
+        check("9-genre drums differ idiomatically; BREAK drops bass; GEN_LOCK & reroll_track isolate tracks",
+              distinct && brk_ok && lock_ok && reroll_ok);
     }
 
     /* 10. Grow Song generates 4 contrasting scenes (Intro/Groove/Break/Peak) wired into Song Mode */
     {
         uint8_t ft[NTRK];
         reset();
-        int nsc = seq_gen_grow_song(&S, GST_ACID, 0xABCDu, ft);
+        int nsc = seq_gen_grow_song(&S, GST_SYNTHWAVE, 0xABCDu, ft);
         int p1_notes = 0, p3_notes = 0;
         for (int t = 0; t < NTRK; t++)
             for (int i = 0; i < 16; i++) {
