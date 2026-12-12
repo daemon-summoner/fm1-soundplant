@@ -285,6 +285,7 @@ void synth_note_off(synth_t *s, int trk, uint32_t tag);
 int synth_held_trk(const synth_t *s, int trk);
 #endif
 void synth_all_off(synth_t *s, int trk);
+void synth_choke_all(synth_t *s);                   /* every voice let go and gone in ~8 ms (SEL + PLAY, ALL NOTES OFF) */
 void synth_cut(synth_t *s);
 void synth_bend(synth_t *s, int trk, int cents);
 perf_t *synth_perf(synth_t *s, int trk);

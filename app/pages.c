@@ -85,6 +85,7 @@ static const theme_t *theme = &THEMES[THEME_DEFAULT];
                                                         * (midicc.c cc_delta; absolute by default) */
 #define REC_EXTEND 32u                                 /* proj.rsv[3]: REC's MODE extend (rsv[2] bit 0 replace; seq.rec_extend) */
 #define REC_OVERDUB 64u                                /* proj.rsv[3]: REC's MODE overdub (none of the three: auto) */
+#define OTHER_CH_OFF 128u                              /* proj.rsv[3]: MIDI on channels no track, FX or master is on is ignored */
 #define MOD_VIEW_OFF 2u                                /* proj.rsv[3]: no MOD VIEW (on by default, old FM-1s too) */
 #define MOTION_STILL 32u                               /* proj.rsv[3]: no easing, glide or fade: every move lands at once */
 /* proj.rsv[9]: KNOB GLIDE, the bars a turned knob's value takes to get there while the sequencer plays (0 off) */
@@ -440,6 +441,7 @@ static struct {
     uint32_t sig[7];
     uint8_t mod_pat;                                 /* the MOD page: the pattern it edits when the scene has none */
     uint8_t mod_lane;                                /* the lane picked (ALGORITHM), of the pattern's */
+    uint8_t mod_from;                                /* the page the MOD track was reached from (ALGORITHM past it returns there) */
     uint16_t mod_tap;                                /* the step last tapped + 1 (KNOB 4 sets its value with no step
                                                       * held: mod_tap_step) and its lane (a pool index + 1) */
     uint8_t mod_tap_l;
@@ -473,7 +475,7 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_RO
        A_KIT, A_SAVE_KIT, A_MIDI_CC, A_USB_HOST, A_BT_MIDI, A_BT_AUDIO, A_BT_ADEV, A_BT_DEVICE, A_BT_DEV, A_BT_LOOK,
        A_BT_FORGET, A_BT_DISCONNECT, A_CLEAR, A_ROTATE, A_PASTE, A_COPY_EMPTY, A_CLEAR_BAR,
        A_COPY_SOUND, A_PASTE_SOUND, A_COPY_KEY, A_PASTE_KEY, A_COPY_SCENE, A_PASTE_SCENE, A_DUP_SLOT, A_KIT_FILTER,
-       A_SHIFT, A_LARGE_TYPE, A_CC_IN, A_MOTION, A_EUCLID, A_GLIDE, A_MOD_VIEW, A_CPU, A_PROJ1, A_PROJ2, A_PROJ3,
+       A_SHIFT, A_LARGE_TYPE, A_CC_IN, A_OTHER_CH, A_MOTION, A_EUCLID, A_GLIDE, A_MOD_VIEW, A_CPU, A_PROJ1, A_PROJ2, A_PROJ3,
        A_MOD_LANE, A_MOD_REMOVE, A_MOD_CLEAR, A_MOD_TRK, A_MOD_PG, A_MOD_KNOB, A_MOD_ADD, A_MOD_LEARN,
        A_MOD_KIND, A_MOD_TTRK, A_MOD_TPG, A_MOD_TKNOB, A_MOD_TLEARN, A_GO_FX1, A_GO_FX2, A_K1LEVEL, A_KSWTO, A_LOAD_PROJ, A_POLISH,
        A_GEN_BAKE, A_GEN_RESEED, A_GEN_ANCHOR, A_GEN_SNAP, A_GEN_OCT, A_GEN_MOTION,
@@ -484,12 +486,12 @@ enum { A_CLEAR_NOTES, A_CLEAR_LOCKS, A_CLEAR_BOTH, A_COPY_PAT, A_PASTE_PAT, A_RO
        A_CH_BRAIN, A_CH_LATCH, A_CH_OCT, A_CH_ASPD, A_CH_APAT, A_CH_GRAV,
        A_CH_GEN_PROG, A_CH_RETIME, A_CH_MUTATE, A_CH_RHYTHM, A_CH_CTYPE, A_CH_BARS, A_CH_SPICE, A_CH_SEED,
        A_GL_BAKE, A_GL_GATE, A_GL_STAIR,
-       A_BUS_FLAVOR, A_BUS_AB,
+       A_BUS_FLAVOR, A_BUS_AB, A_BUS_TONE, A_BUS_DRIVE, A_BUS_WIDTH, A_BUS_DUST,
        A_TRK_DUCK, A_TRK_TILT, A_FILL_LIVE, A_FILL_AUTO, A_CTRL_ALL, A_PERF_SNAP, A_PERF_RELOAD, A_PRESET_CAT,
        A_MACRO_0, A_MACRO_1, A_MACRO_2, A_MACRO_3,
        A_SLOT_X1, A_SLOT_X2, A_SLOT_X3, A_SLOT_X4,
        A_ME_TGT1, A_ME_SUS1, A_ME_LOOP1, A_ME_TGT2, A_ME_SUS2, A_ME_LOOP2, A_SUBWAVE,
-       A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_LOOP_LEAD, A_RISE, A_TAIL, A_TEMPO, A_DEL_BAR, NACTIONS };   /* (A_SLOT_X*: a slot page's
+       A_SL_ADD, A_SL_REMOVE, A_SL_START, A_SL_SAMPLE, A_MIDI_CH, A_LOOP_LEAD, A_RISE, A_TAIL, A_TEMPO, A_DEL_BAR, A_CLEAR_STEP, NACTIONS };   /* (A_SLOT_X*: a slot page's
                                                      * extras; A_ME_*, A_SUBWAVE: the mod envelopes' rows and Flora's sub wave, set as A_SLOT_X* are (pick_sets: A_SLOT_X1 up to A_SL_ADD); A_GO_FX*: Sends' way to GLO's FX I, FX II) */
 static const char ACTION_NAMES[] =
     "CLEAR NOTES\0CLEAR LOCKS\0CLEAR NOTES AND LOCKS\0COPY PATTERN\0PASTE PATTERN\0ROTATE FORWARD\0"
@@ -501,7 +503,7 @@ static const char ACTION_NAMES[] =
     "PASTE LOCKS ONLY\0DOUBLE PATTERN\0CLEAR LOCKS\0CC OUT\0PROGRAM CHANGE OUT\0KIT\0SAVE KIT\0KNOB CC\0"
     "USB PORT\0BT MIDI\0BT AUDIO\0AUDIO DEVICE\0MIDI DEVICE\0DEVICE\0LOOK AGAIN\0FORGET\0DISCONNECT\0"
     "CLEAR\0ROTATE\0PASTE\0COPY TO EMPTY\0CLEAR BAR\0COPY SOUND\0PASTE SOUND\0COPY DRUM\0PASTE DRUM\0"
-    "COPY SCENE\0PASTE SCENE\0DUPLICATE SLOT\0KIT FILTER\0SHIFT NOTES\0LARGE TYPE\0CC IN\0MOTION\0"
+    "COPY SCENE\0PASTE SCENE\0DUPLICATE SLOT\0KIT FILTER\0SHIFT NOTES\0LARGE TYPE\0CC IN\0OTHER CHANNELS\0MOTION\0"
     "EUCLID\0KNOB GLIDE\0MOD VIEW\0CPU\0PROJ 1\0PROJ 2\0PROJ 3\0LANE\0REMOVE LANE\0CLEAR LANE\0TRACK\0PAGE\0KNOB\0"
     "ADD LANE\0LEARN\0SHAPE\0TARGET TRACK\0TARGET PAGE\0TARGET KNOB\0LEARN TARGET\0FX I\0FX II\0OSC 1 LEVEL\0"
     "SWEEP TO\0LOAD PROJECT\0POLISH\0"
@@ -513,12 +515,12 @@ static const char ACTION_NAMES[] =
     "CONDUCTOR LOCK\0CHORD LATCH\0CHORD OCTAVE\0RIGHT ARP SPEED\0RIGHT ARP PAT\0CHORD GRAVITY\0"
     "GENERATE PROG\0RE-TIME PROG\0MUTATE PROG\0PROG TIMING\0PROG STYLE\0PROG BARS\0PROG SPICE\0PROG SEED\0"
     "BAKE GLITCH TO BAR\0GATE PATTERN\0STAIR MODE\0"
-    "BUS FLAVOR\0BUS A/B\0"
+    "BUS FLAVOR\0BUS A/B\0BUS TONE\0BUS DRIVE\0BUS WIDTH\0BUS DUST\0"
     "SC DUCK\0TILT EQ\0FILL NOW\0AUTO-FILL\0CONTROL ALL\0SNAP STATE\0RELOAD STATE\0CATEGORY\0"
     "RISER\0DROP\0MELT\0BREAKDOWN\0"
     "EXTRA 1\0EXTRA 2\0EXTRA 3\0EXTRA 4\0"
     "TARGET\0RELEASE\0LOOP\0TARGET\0RELEASE\0LOOP\0SUB WAVE\0SPLIT SLICE\0MERGE SLICE\0EVEN SLICES\0"
-    "USE SAMPLE'S SLICES\0MIDI CHANNEL\0LOOP LEAD-IN\0RISER\0RISER TAIL\0TEMPO\0DELETE BAR";
+    "USE SAMPLE'S SLICES\0MIDI CHANNEL\0LOOP LEAD-IN\0RISER\0RISER TAIL\0TEMPO\0DELETE BAR\0CLEAR STEP";
 static const char *const PCAT_N[8] = {"all", "bass", "lead", "chord", "pluck", "pad", "keys", "fx"};
 static const char *const FILL_AUTO_N[4] = {"off", "4 bars", "8 bars", "16 bars"};
 static int pcat_match(int cat, int role)
@@ -589,7 +591,7 @@ static int pick_sets(int a)
     case A_FOLLOW: case A_USB_AUDIO: case A_COUNT_IN: case A_THEME: case A_LARGE_TYPE: case A_PLAYMODE: case A_FTYPE:
     case A_FX_HP: case A_FX_LP: case A_FX_SEND: case A_PUMP_BY: case A_PUMP_REL: case A_PUMP_ACC: case A_LEVEL: case A_POLISH:
     case A_SCENE_AT: case A_AUTOSAVE: case A_MIDI_OUT: case A_MIDI_CH: case A_LOOP_FREE: case A_CC_OUT: case A_SCENES_OUT: case A_MIDI_CC:
-    case A_USB_HOST: case A_KIT_FILTER: case A_CC_IN: case A_MOTION: case A_GLIDE: case A_MOD_VIEW: case A_CPU:
+    case A_USB_HOST: case A_KIT_FILTER: case A_CC_IN: case A_OTHER_CH: case A_MOTION: case A_GLIDE: case A_MOD_VIEW: case A_CPU:
     case A_MOD_TRK: case A_MOD_PG: case A_MOD_KNOB: case A_MOD_KIND: case A_MOD_TTRK: case A_MOD_TPG: case A_MOD_TKNOB:
     case A_K1LEVEL: case A_KSWTO: case A_LOOP_LEAD: case A_RISE: case A_TAIL: case A_TEMPO:
     case A_GEN_OCT: case A_GEN_MOTION: case A_GDN_STYLE: case A_GDN_HIST: case A_GDN_PRATE: case A_GDN_WORLD: case A_GDN_VSEED:
@@ -597,7 +599,7 @@ static int pick_sets(int a)
     case A_CH_BRAIN: case A_CH_LATCH: case A_CH_OCT: case A_CH_ASPD: case A_CH_APAT: case A_CH_GRAV:
     case A_CH_RHYTHM: case A_CH_CTYPE: case A_CH_BARS: case A_CH_SPICE: case A_CH_SEED:
     case A_GL_GATE: case A_GL_STAIR:
-    case A_BUS_FLAVOR: case A_BUS_AB:
+    case A_BUS_FLAVOR: case A_BUS_AB: case A_BUS_TONE: case A_BUS_DRIVE: case A_BUS_WIDTH: case A_BUS_DUST:
     case A_TRK_DUCK: case A_TRK_TILT: case A_FILL_LIVE: case A_FILL_AUTO: case A_CTRL_ALL: case A_PRESET_CAT:
     case A_MACRO_0: case A_MACRO_1: case A_MACRO_2: case A_MACRO_3:
         return 1;
@@ -610,14 +612,14 @@ static const char MIDI_CC_ROWS[] =
     "KNOB 1 CC\0KNOB 2 CC\0KNOB 3 CC\0KNOB 4 CC\0KNOB 5 CC\0KNOB 6 CC\0KNOB 7 CC\0KNOB 8 CC";
 /* the weave's ways (pattern.h WV_*): what this pattern keeps of itself */
 static const char *const WEAVE_NAME[NWV] = {"bars", "steps", "rhythm", "pitch"};
-#define LIST_ROWS 48                  /* (HOME's, EDIT's, GLO's: their pages' knobs, their actions, the sections' names) */
+#define LIST_ROWS 54                  /* (HOME's, EDIT's, GLO's: their pages' knobs, their actions, the sections' names) */
 #define LIST_SHOWN 10                 /* rows of LIST_RH on the screen (a section's name is LIST_HH) */
 #define LIST_RH (LARGE ? 26 : 20)     /* (large type: taller rows, about seven on the screen) */
 #define LIST_HH (LARGE ? 20 : 14)
 static struct {
     uint8_t open, n, sel, top;
     uint8_t bt;                                      /* a Bluetooth list instead of the page's: 1 audio, 2 MIDI devices */
-    struct { const char *name; char val[24]; uint8_t kind, id; } row[LIST_ROWS];
+    struct { const char *name; char val[22]; uint8_t kind, id; } row[LIST_ROWS];
 } lst SOUNDPLANT_CR;
 
 /* A page change (another page, a list or a card up or away): the main picture and the knobs fade up from their ground
@@ -871,6 +873,13 @@ static uint32_t s_find_sp(const char *s)            /* the first space's place (
     while (s[i] && s[i] != ' ')
         i++;
     return i;
+}
+static uint32_t s_find_c(const char *s, char c)     /* the first c's place past the first letter (0: none) */
+{
+    for (uint32_t i = 1; s[0] && s[i]; i++)
+        if (s[i] == c)
+            return i;
+    return 0;
 }
 static int upper_only(const char *s)
 {
@@ -3307,10 +3316,13 @@ DRAW_FN void draw_knobs(void)
                 text_c(cx, cap_y(12, 28, &FONT_B), &FONT_B, k[i].val, vc);
             else if (text_w(&FONT_XS, k[i].val) <= 48)
                 text_c(cx, cap_y(12, 28, &FONT_XS), &FONT_XS, k[i].val, vc);
-            else if (k[i].val[s_find_sp(k[i].val)]) {   /* two words: two lines ("ramp" / "down") */
+            else if (k[i].val[s_find_sp(k[i].val)] || s_find_c(k[i].val, '-')) {   /* two words: two lines ("ramp" / "down"; "ping-" / "pong") */
                 char a[24];
                 const char *sp = k[i].val + s_find_sp(k[i].val);
-                uint32_t n = (uint32_t)(sp - k[i].val) < sizeof a - 1u ? (uint32_t)(sp - k[i].val) : sizeof a - 1u;
+                if (!*sp)
+                    sp = k[i].val + s_find_c(k[i].val, '-');
+                uint32_t n = (uint32_t)(sp - k[i].val) + (*sp == '-');
+                n = n < sizeof a - 1u ? n : sizeof a - 1u;
                 for (uint32_t j = 0; j < n; j++)
                     a[j] = k[i].val[j];
                 a[n] = 0;
@@ -3653,7 +3665,7 @@ static void page_footer(char *t)
                 s_cat(t, ui.knote[i] & 0x80 ? "WHITE mute a sound|let go when done" : "WHITE mute a sound|let go to mute the kit");
                 return;
             }
-        s_cat(s_cat(t, proj.rsv[2] & SCENES_AT_END ? "WHITE cue scene at pattern end|BLACK mute|ALGO track|OCT "
+        s_cat(s_cat(t, proj.rsv[2] & SCENES_AT_END ? "WHITE cue scene at T1 end|BLACK mute|ALGO track|OCT "
                                                    : "WHITE cue scene, tap twice to jump|BLACK mute|ALGO track|OCT "),
               ui.scene_pg ? "1-16" : "17-32");          /* (the scenes OCT puts on the keys) */
         break;
@@ -4154,7 +4166,7 @@ static void list_add(const char *name, const char *val, int kind, int id)
     lst.row[lst.n].name = name;
     lst.row[lst.n].val[0] = 0;
     if (val)
-        for (int i = 0; i < 23 && val[i]; i++)
+        for (int i = 0; i < 21 && val[i]; i++)
             lst.row[lst.n].val[i] = val[i], lst.row[lst.n].val[i + 1] = 0;
     lst.row[lst.n].kind = (uint8_t)kind;
     lst.row[lst.n].id = (uint8_t)id;
@@ -4227,9 +4239,10 @@ static void list_midi_out(int trk)                 /* the track's notes out, on 
     list_p(A_MIDI_OUT, proj.trk[trk].par[TP_CHAN] & 1u ? "on" : "off");
     list_midi_ch(trk);
 }
-static void list_clip_step(void)                   /* a held step's list, after its notes: copy it, paste a step, its
-                                                    * locks cleared */
+static void list_clip_step(void)                   /* a held step's list, after its notes: clear it, copy it, paste a
+                                                    * step, its locks cleared */
 {
+    list_a(A_CLEAR_STEP);
     list_a(A_COPY_STEP);
     if (clip_ok && clip_kind == CK_STEP) {
         list_a(A_PASTE_STEP);
@@ -4542,7 +4555,7 @@ static void list_home(int keep)
             list_a(A_CLEAR_SONG);
         } else {
             list_head("scenes");
-            list_p(A_SCENE_AT, proj.rsv[2] & SCENES_AT_END ? "pattern end" : "next bar");
+            list_p(A_SCENE_AT, proj.rsv[2] & SCENES_AT_END ? "T1 end" : "next bar");
             list_a(A_COPY_SCENE);
             if (scene_clip && scene_clip - 1 != cur_scene() && pats.scene[scene_clip - 1].used) {
                 num_s((uint32_t)scene_clip, s_cat(scl_t, "from S"));
@@ -4601,7 +4614,14 @@ static void list_sound(int trk)
             list_p(A_FLORA_TYPE, FL_TYPE_N[ui.pick_ftype % NFL_TYPE]);
         list_p(A_ENGINE, EG_NAME[ui.pick_engine % NENGINE]);
         list_a(A_SCRAMBLE);
-        num_s((uint32_t)ui.pick_slot % NUSER_PRESETS + 1u, s_cat(slot_t, "U"));
+        {                                            /* "U3 BASS 2", "U4 (empty)": as the kits' */
+            int u = ui.pick_slot % NUSER_PRESETS;
+            char *e = num_s((uint32_t)u + 1u, s_cat(slot_t, "U"));
+            if (user_name[u][0])
+                s_cat(s_cat(e, " "), user_name[u]);
+            else
+                s_cat(e, " (empty)");
+        }
         list_p(A_SAVE_PRESET, slot_t);
         list_a(A_INIT);
         list_a(A_COPY_SOUND);
@@ -4683,7 +4703,7 @@ static void list_slot(int pg)
  * list_slot) */
 static void list_mix(int g)
 {
-    static char by[8], rel[12], lev[8], pol[8], dk[12], tl[12];
+    static char by[8], rel[12], lev[8], pol[8], dk[12], tl[12], bt[8], bd[8], bw[8], bdu[8];
     int trk = sel_trk();
     for (int gi = 0; gi < group_n(g); gi++) {
         int p = grp_page(g, gi);
@@ -4708,6 +4728,14 @@ static void list_mix(int g)
         if (p == P_MASTER) {
             list_p(A_BUS_FLAVOR, MBUS_NAME[pats.glitch.bus_flavor % NMBUS]);
             list_p(A_BUS_AB, pats.glitch.bus_ab ? "B active" : "A bypass");
+            num_i(pats.glitch.bus_tone, bt);
+            num_i(pats.glitch.bus_drive, bd);
+            num_i(pats.glitch.bus_width, bw);
+            num_i(pats.glitch.bus_dust, bdu);
+            list_p(A_BUS_TONE, bt);
+            list_p(A_BUS_DRIVE, bd);
+            list_p(A_BUS_WIDTH, bw);
+            list_p(A_BUS_DUST, bdu);
             num_i(proj.master[MS_POLISH], pol);
             list_p(A_POLISH, pol);
         }
@@ -4715,8 +4743,6 @@ static void list_mix(int g)
             char *e = num_i((int32_t)(master_pump_ms(proj.master[MS_PUMP_REL]) + 0.5f), rel);
             s_cat(e, " ms");
             num_i(proj.master[MS_LEVEL], lev);
-            list_p(A_BUS_FLAVOR, MBUS_NAME[pats.glitch.bus_flavor % NMBUS]);
-            list_p(A_BUS_AB, pats.glitch.bus_ab ? "B active" : "A bypass");
             list_p(A_PUMP_BY, pump_by_text(proj.master[MS_PUMP_BY], by));
             list_p(A_PUMP_REL, rel);
             list_p(A_PUMP_ACC, proj.master[MS_PUMP_ACC] ? "on" : "off");
@@ -4752,6 +4778,7 @@ static void list_setup(int g)
 #endif
     list_page_knobs(P_SETUP, 6u);                    /* CLOCK, NOTES */
     list_p(A_CC_IN, proj.rsv[3] & CC_IN_ENDLESS ? "relative" : "absolute");
+    list_p(A_OTHER_CH, proj.rsv[3] & OTHER_CH_OFF ? "ignore" : "selected track");
     list_p(A_CC_OUT, proj.rsv[2] & CC_OUT_OFF ? "off" : "on");
     list_p(A_SCENES_OUT, proj.rsv[2] & SCENES_OUT ? "on" : "off");
     list_head("SoundPlant");
@@ -5422,7 +5449,7 @@ static void draw_arrange(void)
         if (ry >= 0)
             sel_ring(1 * 16, ry, 166 * 16, 11 * 16, 4 * 16, K_SEL);   /* (the picked row's ring) */
         cv_rect(168, 4, 1, 112, K_LINE);
-        text_c(204, 8, &FONT_XS, cue == 0xFF || cue == sc ? "scene" : seq.cue_end ? "at the end" : "next bar", K_DIM);
+        text_c(204, 8, &FONT_XS, cue == 0xFF || cue == sc ? "scene" : seq.cue_end ? "at T1 end" : "next bar", K_DIM);
         num_s((uint32_t)sc + 1u, t);
         text_c(204, 24, &FONT_L, t, playing() ? K_NOW : K_TEXT);
         if (cue != 0xFF && cue != sc) {
@@ -6884,8 +6911,10 @@ static void draw_brain(void)
             if (chord) {                         /* the active chord: the tones harmony plays */
                 brain_tones(230, 44, chord);
             }
-            if (p[TP_E4])
-                text_r(230, 48, &FONT_XS, LINK_NAME[p[TP_E4] % 9], K_DIM), text_r(230 - text_w(&FONT_XS, LINK_NAME[p[TP_E4] % 9]) - 4, 48, &FONT_XS, "keys to", K_FAINT);
+            if (p[TP_E4]) {                      /* top right, under "chords from" when that shows */
+                int32_t ky = src ? 20 : 6;
+                text_r(230, ky, &FONT_XS, LINK_NAME[p[TP_E4] % 9], K_DIM), text_r(230 - text_w(&FONT_XS, LINK_NAME[p[TP_E4] % 9]) - 4, ky, &FONT_XS, "keys to", K_FAINT);
+            }
         }
         cv_text(12, 70, F_CAP, src ? "tracks that follow; the source in color" : "tracks that follow", K_DIM);
         brain_chips(src, 86, 90);

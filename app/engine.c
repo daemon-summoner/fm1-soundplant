@@ -413,6 +413,10 @@ void engine_master_bus(int flavor, int ab)
 {
     cq_put(C_MASTER, 0xFFu, (uint32_t)(ab != 0), (uint32_t)(flavor & 7));
 }
+void engine_master_bus_param(int which, int val)
+{
+    cq_put(C_MASTER, 0xF0u | (uint32_t)(which & 3), 0, (uint32_t)(val & 127));
+}
 void engine_panic(void) { cq_put(C_PANIC, 0, 0, 0); }
 volatile uint8_t eng_amix[NTRK];                  /* (engine.h; bytes and halfwords: written whole, read by the render) */
 static volatile uint16_t eng_akeys[NTRK];
@@ -1153,7 +1157,7 @@ int engine_ch_tracks(int ch)                        /* the tracks a channel play
             m |= 1 << t;
     if (m || (ch >= CH_FX1 && ch <= CH_MASTER))
         return m;
-    return 1 << (eng_midi_trk % NTRK);
+    return eng_midi_trk < NTRK ? 1 << eng_midi_trk : 0;
 }
 static void midi_in(uint32_t pkt)
 {
@@ -1178,12 +1182,24 @@ static void midi_in(uint32_t pkt)
         } else {                                    /* played and recorded on every track on the channel, not sent
                                                      * back out (seq_key_midi) */
             for (int t = 0; t < NTRK; t++)
-                if (m >> t & 1)
-                    seq_key_midi(&seq, t, d1, ty == 0x90, d2);
-            if (m >> eng_midi_trk & 1)              /* the track on the screen: the main loop's key too (midicc.c
+                if (m >> t & 1) {
+                    int n = d1;
+                    if (epar[t][TP_ENGINE] == EG_DRUMLINE) {   /* a kit: sound i on note 36 + i (C1 up), the key i + 1 */
+                        n = d1 - KIT_NOTE0 + 1;
+                        if (n < 1 || n > NDRUM)
+                            continue;
+                    }
+                    seq_key_midi(&seq, t, n, ty == 0x90, d2);
+                }
+            if (eng_midi_trk < NTRK && (m >> eng_midi_trk & 1))              /* the track on the screen: the main loop's key too (midicc.c
                                                      * key_midi: step record, chord mode, the notes a step writes) */
                 ccq_put(pkt);
         }
+    } else if (ty == 0xB0 && d1 == 64) {            /* the sustain pedal: the tracks on its channel, as notes */
+        int m = engine_ch_tracks(ch);
+        for (int t = 0; t < NTRK; t++)
+            if (m >> t & 1)
+                seq_pedal(&seq, t, d2 >= 64);
     } else if (ty == 0xB0 || ty == 0xC0) {          /* CCs and Program Change: the main loop's (midicc.c) */
         ccq_put(pkt);
     } else if (ty == 0xE0) {                        /* pitch bend: +-2 semitones onto the tracks' bend */
@@ -1217,14 +1233,16 @@ static void drain(void)
         case C_MASTER:
             if (a == 0xFFu)
                 master_set_bus(MST, (int)v, (int)b);
+            else if ((a & 0xFCu) == 0xF0u)
+                master_set_bus_param(MST, (int)(a & 3u), (int)v);
             else {
                 master_set(MST, (int)a, (int)v);
                 seq_mod_hand(&seq, MODT_MST, (int)a);
             }
             break;
-        case C_PANIC: {
+        case C_PANIC: {                          /* every voice gone in ~8 ms, whatever its release, kits choked, MIDI off */
             int t;
-            synth_all_off(SY, -1);
+            synth_choke_all(SY);
             for (t = 0; t < NTRK; t++) {
                 seq_key_all_off(&seq, t);
                 if (eng_drum[t])

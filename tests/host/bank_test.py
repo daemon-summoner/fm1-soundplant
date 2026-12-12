@@ -72,11 +72,11 @@ img = sio.user_bank(
 )
 h, es = entries(img)
 check(
-    "header: magic, version 3, 3 samples, made for 164 KB, CRC of the data",
+    "header: magic, version 3, 3 samples, made for 132 KB, CRC of the data",
     h["magic"] == sio.BANK_MAGIC
     and h["ver"] == 3
     and h["cnt"] == 3
-    and h["size"] == sio.BANK_SIZE == 167936
+    and h["size"] == sio.BANK_SIZE == 135168
     and h["len"] == len(img) - sio.BANK_HDR
     and h["crc"] == (__import__("zlib").crc32(img[sio.BANK_HDR :]) & 0xFFFFFFFF),
 )
@@ -116,8 +116,8 @@ check(
     part1 + part2 == adp,
 )
 check(
-    "the flash offsets: virtual 0 at 0xCA000, the second window at 0xE5000, the bank's end at 0xFBFFF",
-    sio.flash_of(0) == 0xCA000
+    "the flash offsets: virtual 0 at 0xD2000, the second window at 0xE5000, the bank's end at 0xFBFFF",
+    sio.flash_of(0) == 0xD2000
     and sio.flash_of(sio.region_starts()[1]) == 0xE5000
     and sio.flash_of(sio.BANK_SIZE - 1) == 0xFBFFF,
 )
@@ -178,15 +178,15 @@ check(
 )
 secs = {r: sio.BANK_MAX_DATA / sio.bytes_per_second(r) for r in sio.RATES}
 check(
-    "in all: 28.3 s at 11025, 19.5 at 16000, 14.2 at 22050, 9.8 at 32000",
-    [round(secs[r], 1) for r in sio.RATES] == [28.3, 19.5, 14.2, 9.8],
+    "in all: 22.7 s at 11025, 15.7 at 16000, 11.4 at 22050, 7.8 at 32000",
+    [round(secs[r], 1) for r in sio.RATES] == [22.7, 15.7, 11.4, 7.8],
 )
 
 # ---- an update record's mark ("AT" at 0xF06 of a sector of an extra window) kept out: make the layout see one
-long = tone(150000, 523, 22050)
+long = tone(120000, 523, 22050)
 img = sio.user_bank([("a", long, 60, None), ("b", long, 60, None)])
 marks0 = sio._marks(img, len(img))
-v = sio.region_starts()[1] + 0x3000 + sio.REC_MARK
+v = sio.region_starts()[1] + 0x8000 + sio.REC_MARK
 was = bytes(img[v : v + 2])
 saved = sio._marks
 
@@ -237,20 +237,20 @@ with tempfile.TemporaryDirectory() as d:
         abs(es[0]["n"] - 32000) < 40 and abs(es[1]["n"] - 33075) < 40,
     )
     big = [
-        wav(f"l{i}.wav", 4.0) for i in range(4)
-    ]  # 16 s: too long at 22050 (14.2 s), fits at 16000 (19.5)
+        wav(f"l{i}.wav", 3.5) for i in range(4)
+    ]  # 14 s: too long at 22050 (11.4 s), fits at 16000 (15.7)
     img = ls.build(big, quiet=True, factory=False)
     check(
-        "auto: 16 s of sound at 16000 Hz (not 22050)",
+        "auto: 14 s of sound at 16000 Hz (not 22050)",
         {e["rate"] for e in entries(img)[1]} == {16000},
     )
     img = ls.build(big[:2], rate=11025, quiet=True, factory=False)
     check("--rate 11025 for all", {e["rate"] for e in entries(img)[1]} == {11025})
     try:
         ls.build(big * 2, quiet=True, factory=False)
-        check("32 s is refused, even at 11025 Hz", False)
+        check("28 s is refused, even at 11025 Hz", False)
     except ValueError as e:
-        check("32 s is refused, even at 11025 Hz", str(e).startswith("too long"))
+        check("28 s is refused, even at 11025 Hz", str(e).startswith("too long"))
     img = ls.build(small, quiet=True, factory=False)
     fr = list(ls.frames(img))
     pages = [f for f in fr if f[0] == 12]

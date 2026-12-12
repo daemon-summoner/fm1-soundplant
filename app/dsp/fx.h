@@ -125,25 +125,31 @@ void master_filters_block(master_t *m, uint32_t n);
 enum { PB_KICK, PB_T1, PB_METRO = PB_T1 + 8, NPB };
 #define MS_PUMP_REL_DEF 60
 #define POLISH_DEF 40                 /* the polish knob's default: on, gently (0 = off) */
-/* Boutique Master Bus flavors (A/B switchable live on Master EQ / Out pages):
+/* Boutique Master Bus presets (A/B switchable & user-editable on Master EQ / Out pages):
  *   MB_CLEAN    = stock transparent bus (also the A/Bypass reference)
- *   MB_BOUTIQUE = Flagship hybrid: Club Punch mono-sub/exciter/transient smack + Analog Glue silk air/width/Neve warmth
- *   MB_GLUE     = Analog Glue (mono-sub 130 Hz, wide air, 100 Hz SC-HPF SSL comp, Neve 2nd/3rd sat)
- *   MB_PUNCH    = Club Punch (mono-sub 155 Hz, sub harmonic exciter, transient smack, API comp, hot soft-clip)
- *   MB_TAPE     = Tape Warmth (78 Hz tape bump, lush asymmetric tube/tape sat, HF silk, opto glue) */
-enum { MB_CLEAN, MB_BOUTIQUE, MB_GLUE, MB_PUNCH, MB_TAPE, NMBUS };
+ *   MB_BOUTIQUE = Flagship Auto-Silk: 4-band sweetening + 3.6 kHz harshness silk dip + punchy API glue
+ *   MB_GLUE     = Analog Glue: console bus glue, Pultec low weight, silky mids & subtle transformer sheen
+ *   MB_PUNCH    = Club Punch: mono-locked sub, sub exciter, crisp transient snap, tight 3:1 punch
+ *   MB_TAPE     = Tape Warmth: 70s reel-to-reel head bump, rich even-harmonic tape warmth, soft top rounding
+ *   MB_LOFI     = LoFi Vinyl: warm 90 Hz analog record body, sweet rolled-off highs, tube/wax sat & light dust specks
+ *   MB_GRIT     = SP Grit: SP-1200/MPC boom-bap thump, forward mid bite, pumping squash & subtle vintage texture
+ *   MB_SILK     = Dream Silk: wide lush stereo halo above 175 Hz, deep sub cushion & velvety 3.4 kHz silk */
+enum { MB_CLEAN, MB_BOUTIQUE, MB_GLUE, MB_PUNCH, MB_TAPE, MB_LOFI, MB_GRIT, MB_SILK, NMBUS };
+enum { MBP_TONE, MBP_DRIVE, MBP_WIDTH, MBP_DUST, NMBP };
 extern const char *const MBUS_NAME[NMBUS];
 extern const char *const MS_NAME[NMS];
 #ifdef PLAT_HOST
-#define MASTER_BYTES 1856             /* (the host's pointers are wider) */
+#define MASTER_BYTES 1888             /* (the host's pointers are wider) */
 #else
-#define MASTER_BYTES 1840             /* (fx.c checks it) */
+#define MASTER_BYTES 1872             /* (fx.c checks it) */
 #endif
 void master_init(master_t *m);
 void master_clear(master_t *m);                             /* its states at rest, its settings kept */
 void master_set(master_t *m, int p, int v);                 /* 0..127 (EQ 64 = flat; the effect 0..NEF-1; pump by
                                                              * 0..NPB-1, accent 0..1; 3 clip 0..127; polish 0 = off) */
 void master_set_bus(master_t *m, int flavor, int ab);       /* flavor MB_*, ab: 1 = B (active), 0 = A (clean bypass) */
+void master_set_bus_param(master_t *m, int which, int val); /* editable MBP_* trim (0..127) on the active bus preset */
+void master_bus_defaults(int flavor, uint8_t *tone, uint8_t *drive, uint8_t *width, uint8_t *dust);
 int master_max(int p);                                      /* a value's top: 127, NEF - 1, NPB - 1 or 1 */
 void master_tempo(master_t *m, float bpm);
 int master_need(const master_t *m);                         /* the blocks of the pool its effect (as set) needs */

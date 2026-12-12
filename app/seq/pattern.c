@@ -144,8 +144,13 @@ void glitch_cfg_init(glitch_cfg_t *g)
     g->latch = 0;
     g->gate_pat = 0;
     g->stair_mode = 0;                /* scale steps */
-    g->bus_flavor = 1;                /* MB_BOUTIQUE default on new projects (A/B switchable to Clean/Glue/Punch/Tape) */
+    g->bus_flavor = 1;                /* MB_BOUTIQUE default on new projects */
     g->bus_ab = 1;                    /* B = active */
+    g->bus_tone = 64;
+    g->bus_drive = 56;
+    g->bus_width = 68;
+    g->bus_dust = 0;
+    g->bus_custom = 1;
 }
 
 static void zero(void *p, uint32_t n)

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/img/hero-20.png" width="880" alt="SoundPlant 2.0 — Powerhouse fork with 9-Genre Algorithmic Beat Machine, Unified Flora Super-Synth (216 presets, 25 kits), and 6-Stage Roguelike 8-Bard Band RPG for the M-VAVE FM-1.">
+  <img src="docs/img/hero-20.png" width="880" alt="SoundPlant 2.1 — Powerhouse fork with 9-Genre Algorithmic Beat Machine, Unified Flora Super-Synth (216 presets, 25 kits), 8-Preset Editable Auto-Silk Master Bus, and 6-Stage Roguelike 8-Bard Band RPG for the M-VAVE FM-1.">
 </p>
 
 <div align="center">
@@ -16,8 +16,8 @@ SoundPlant is a fork of LOOM-8 by Charles Vestal (https://github.com/charlesvest
 </p>
 
 <p align="center">
-  <b>SoundPlant 2.0 — Turn the $50 M-VAVE FM-1 into a 9-genre Algorithmic Beat Machine, Unified Super-Synth, and Incremental 8-Bard RPG.</b><br>
-  Eight tracks powered by one unified <b>Flora</b> super-synth (<b>216 factory Flora presets</b>, <b>25 built-in drum kits</b>, shared 16-voice pool), a one-tap <b>9-Genre Algorithmic Beat Machine</b> (load Full Templates or Groove-Only, lock tracks, fire live Fills, Sound Swaps &amp; Breaks), a 4-mode <b>Generative Suite</b>, <b>Chord Studio</b>, 24-key <b>Glitch Lab</b>, a <b>Gullfoss-style 4-band Boutique Master Bus</b>, a <b>Garden Perform Desk</b> running a <b>6-stage Roguelike 8-Bard Band RPG</b>, and a sequencer of up to 256 steps with locks, conditions, weave, throws, 10-channel USB audio, and Bluetooth / TRS MIDI.
+  <b>SoundPlant 2.1 — Turn the $50 M-VAVE FM-1 into a 9-genre Algorithmic Beat Machine, Unified Super-Synth, and Incremental 8-Bard RPG.</b><br>
+  Eight tracks powered by one unified <b>Flora</b> super-synth (<b>216 factory Flora presets</b>, <b>25 built-in drum kits</b>, shared 16-voice pool), a one-tap <b>9-Genre Algorithmic Beat Machine</b> (load Full Templates or Groove-Only, lock tracks, fire live Fills, Sound Swaps &amp; Breaks), a 4-mode <b>Generative Suite</b>, <b>Chord Studio</b>, 24-key <b>Glitch Lab</b>, an <b>8-preset editable Auto-Silk Master Bus</b> (incl. <b>LoFi Vinyl</b> with signal-gated record dust, <b>Tape Warmth</b>, <b>SP Grit</b> &amp; <b>Dream Silk</b>), a <b>Garden Perform Desk</b> running a <b>6-stage Roguelike 8-Bard Band RPG</b>, and a sequencer of up to 256 steps with locks, conditions, weave, throws, 10-channel USB audio, and Bluetooth / TRS MIDI.
 </p>
 
 ---
@@ -34,7 +34,7 @@ SoundPlant is a fork of LOOM-8 by Charles Vestal (https://github.com/charlesvest
       Roll a complete track in <b>9 curated genres</b> from the <b>Garden Beat Machine</b>, perform live mutes, track locks, drum fills, sound swaps and drops straight from the keyboard, watch your 8 tracks battle stage-by-stage through a <b>6-world Roguelike Bard RPG</b> with bosses and <b>3× slot-machine relic rolls</b>, then dive into <b>Flora's</b> bespoke synth worlds or commit everything into editable steps.<br><br>
       <ul>
         <li><b>No hardware needed:</b> <a href="https://daemon-summoner.github.io/fm1-soundplant/emu/">Launch the Live Browser Emulator</a> — with <b>Big Screen / Studio Split mode</b> and a <b>Laptop Hold/Latch Dock</b> for every chorded gesture.</li>
-        <li><b>Have an FM-1?</b> <a href="https://daemon-summoner.github.io/fm1-soundplant/install/">Install v2.0 via Web MIDI</a> in 60 seconds, load the upgraded <b>Demo: Night Club</b>, or read the <a href="docs/MANUAL.md">Manual</a>.</li>
+        <li><b>Have an FM-1?</b> <a href="https://daemon-summoner.github.io/fm1-soundplant/install/">Install v2.1 via Web MIDI</a> in 60 seconds, load the upgraded <b>Demo: Night Club</b>, or read the <a href="docs/MANUAL.md">Manual</a>.</li>
       </ul>
     </td>
   </tr>
@@ -50,12 +50,12 @@ SoundPlant is a fork of LOOM-8 by Charles Vestal (https://github.com/charlesvest
 
 ## What makes SoundPlant different
 
-SoundPlant 2.0 keeps everything great about **LOOM-8** — eight tracks, 256-step patterns, step tricks, parameter locks, Players, Weave, Throws, Conductor, Scenes, Song Mode, and 10-channel USB / Bluetooth / TRS MIDI — and supercharges it into a **two-in-one powerhouse**: a deep **9-genre Algorithmic Beat Machine & Unified Super-Synth** on top of a **6-stage Roguelike 8-Bard Band RPG**.
+SoundPlant 2.1 keeps everything great about **LOOM-8** — eight tracks, 256-step patterns, step tricks, parameter locks, Players, Weave, Throws, Conductor, Scenes, Song Mode, MIDI sustain pedal (`CC 64`), `CC 113–116` page knobs, `OTHER CHANNELS` MIDI filter, latched `REC`, `SEL+PLAY` panic choke, and 10-channel USB / Bluetooth / TRS MIDI — and supercharges it into a **two-in-one powerhouse**: a deep **9-genre Algorithmic Beat Machine & Unified Super-Synth** on top of a **6-stage Roguelike 8-Bard Band RPG**.
 
 ### Compared with LOOM-8
 
 <table>
-  <tr><th align="left"></th><th align="left">LOOM-8 0.25</th><th align="left">SoundPlant 2.0</th></tr>
+  <tr><th align="left"></th><th align="left">LOOM-8 0.30</th><th align="left">SoundPlant 2.1</th></tr>
   <tr>
     <td valign="top"><b>Sound engines</b></td>
     <td valign="top">Fourteen separate single-purpose engines (nine synths, sampler, slicer, grain, drum kit, MIDI).</td>
@@ -79,7 +79,7 @@ SoundPlant 2.0 keeps everything great about **LOOM-8** — eight tracks, 256-ste
   <tr>
     <td valign="top"><b>Master Bus</b></td>
     <td valign="top">Master EQ, filter, and compressor.</td>
-    <td valign="top">All of the above, plus a <b>Gullfoss-style 4-band Boutique Master Bus</b> (5 flavors + A/B bypass, 290 Hz de-mud carve, <b>3.5–4.0 kHz harshness silk dip</b> across Mid &amp; Side, airy top shelf) paired with auto-engaged dynamic <b>Polish</b>.</td>
+    <td valign="top">All of the above, plus an <b>8-preset editable Auto-Silk Master Bus</b> (<code>clean</code>, <code>boutique</code>, <code>analog glue</code>, <code>club punch</code>, <code>tape warmth</code>, <code>lofi vinyl</code>, <code>sp grit</code>, <code>dream silk</code> + live <code>BUS TONE</code>, <code>DRIVE</code>, <code>WIDTH</code> &amp; signal-gated vinyl <code>DUST</code> trims + A/B bypass, 290 Hz de-mud carve, and <b>3.5–4.0 kHz harshness silk dip</b>) paired with auto-engaged dynamic <b>Polish</b>.</td>
   </tr>
   <tr>
     <td valign="top"><b>Voices &amp; DSP Engine</b></td>
@@ -100,11 +100,11 @@ SoundPlant 2.0 keeps everything great about **LOOM-8** — eight tracks, 256-ste
 
 ### Compared with the rest of the Firmware Hub
 
-The [Firmware Hub](https://thefirmwarehub.com/) hosts hundreds of FM-1 firmwares — specialized 909/303 boxes (X0X), arrangers (Polly), chord toys (CoralFlower), loopers (SLOOP), and standalone generative engines (PERF-1, Makohai). **SoundPlant 2.0** brings the full studio groovebox, instant beat maker, and playable incremental RPG together in one cohesive instrument:
+The [Firmware Hub](https://thefirmwarehub.com/) hosts hundreds of FM-1 firmwares — specialized 909/303 boxes (X0X), arrangers (Polly), chord toys (CoralFlower), loopers (SLOOP), and standalone generative engines (PERF-1, Makohai). **SoundPlant 2.1** brings the full studio groovebox, instant beat maker, and playable incremental RPG together in one cohesive instrument:
 
 - **Instant beat maker that grows into a full DAW-grade sequencer.** Load any of **9 genre templates** (or roll **Groove-Only** over your own sounds), jam live with one-tap track re-rolls, track locks, fills, sound swaps, and breaks — then hit **COMMIT STEPS** or **GROW SONG** to turn the jam into real 256-step patterns with parameter locks, tricks, weave, and Song Mode.
 - **216 Flora presets + 25 drum kits in your pocket.** Every melodic track runs the same deep 6-world super-synth (two generators, sub, wavefolder, 7 filter models including 303 diode & formant, 23 LFO targets), backed by 25 built-in 909/x/Sophie/Clang drum kits.
-- **Mix-ready sound right out of the headphone jack.** The **Gullfoss-style Boutique Master Bus** and dynamic **Polish** automatically tame hi-hat/snare harshness and carve low-mid mud while keeping bass punchy and highs silky across all 9 genres.
+- **Mix-ready sound right out of the headphone jack.** The **8-preset editable Auto-Silk Master Bus** (from pristine **Boutique** and **Club Punch** to warm **LoFi Vinyl** with signal-gated record dust, **Tape Warmth**, **SP Grit**, and **Dream Silk**) and dynamic **Polish** automatically tame hi-hat/snare harshness and carve low-mid mud while keeping bass punchy and highs silky across all 9 genres.
 - **A real roguelike RPG powered by your music.** Your eight tracks march stage-by-stage (`1-1` through `6-3 Boss → LOOP 2!`) through 6 architectural worlds, unlocking stackable visual relics via 1–3× mechanical slot-machine rolls and scaling infinitely — rendered in pure-integer scanline bands with zero measurable audio hit.
 - **Measured on real FM-1 hardware.** Full 6-track arrangements (like the upgraded **Demo: Night Club** and live 9-genre Beat Machine sessions) cruise at **38–63% average CPU** with **0 missed blocks** and **0 crashes**.
 
@@ -151,12 +151,12 @@ The [Firmware Hub](https://thefirmwarehub.com/) hosts hundreds of FM-1 firmwares
   </tr>
   <tr>
     <td valign="top" width="50%">
-      <img src="docs/img/readme-card-effects.svg" width="390" alt="Send FX & Gullfoss-style master bus"><br>
-      <b>Dual inserts, send FX &amp; Gullfoss-style master polish.</b> Two insert slots per track, two send-effect buses (including Lush plate, Shimmer, and the PlayStation's reverbs among its modes), a mixer with EQ, DJ master filters, sidechain pump, and a <b>4-band Boutique Master Bus</b> (290 Hz de-mud, 3.5–4.0 kHz harshness silk dip, airy top shelf) paired with dynamic <b>Polish</b> and a true-peak limiter.
+      <img src="docs/img/readme-card-effects.svg" width="390" alt="Send FX & 8-preset Auto-Silk master bus"><br>
+      <b>Dual inserts, send FX &amp; 8-preset Auto-Silk master bus.</b> Two insert slots per track, two send-effect buses (including Lush plate, Shimmer, and the PlayStation's reverbs among its modes), a mixer with EQ, DJ master filters, sidechain pump, and an <b>8-preset editable Auto-Silk Master Bus</b> (with <b>LoFi Vinyl</b> analog saturation &amp; signal-gated dust, <b>Tape Warmth</b>, <b>SP Grit</b>, <b>Dream Silk</b>, live Tone/Drive/Width/Dust trims, 290 Hz de-mud, and 3.5–4.0 kHz harshness silk dip) paired with dynamic <b>Polish</b> and a true-peak limiter.
     </td>
     <td valign="top" width="50%">
       <img src="docs/img/readme-card-midi.svg" width="390" alt="USB, BLE & TRS MIDI"><br>
-      <b>Hardware &amp; wireless connectivity.</b> Full MIDI over <b>USB</b>, <b>Bluetooth</b> (own BLE stack), and the <b>TRS jack</b>, a MIDI channel for every track, <b>10-channel USB audio</b> (stereo master + 8 individual tracks), plus built-in accessibility via <a href="https://charlesvestal.github.io/fm1-reader/">FM-1 Screen Reader</a> and Large Type mode.
+      <b>Hardware &amp; wireless connectivity.</b> Full MIDI over <b>USB</b>, <b>Bluetooth</b> (own BLE stack), and the <b>TRS jack</b>, a MIDI channel for every track (plus <b>CC 64 sustain pedal</b>, <b>CC 113–116 page knobs</b>, GM kit notes 36–46, and Setup's <b>OTHER CHANNELS</b> ignore), <b>10-channel USB audio</b> (stereo master + 8 individual tracks), plus built-in accessibility via <a href="https://charlesvestal.github.io/fm1-reader/">FM-1 Screen Reader</a> and Large Type mode.
     </td>
   </tr>
   <tr>

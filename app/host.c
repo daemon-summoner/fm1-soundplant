@@ -588,6 +588,8 @@ int app_expect(const char *what, int *got)
     }
     if (!strcmp(what, "playing"))
         *got = seq.playing;
+    else if (!strcmp(what, "rec"))                  /* recording now (live: REC held, latched, or REC + PLAY) */
+        *got = seq.rec != 0;
     else if (!strcmp(what, "scene"))
         *got = seq.scene + 1;
     else if (!strcmp(what, "mute"))                 /* the scene's note mutes (bit t-1 for track t) */
@@ -867,6 +869,12 @@ int app_expect(const char *what, int *got)
         *got = (int)(cc_out_last >> 8 & 0xFFu);
     else if (!strcmp(what, "ccd2"))
         *got = (int)(cc_out_last & 0xFFu);
+    else if (!strncmp(what, "smp", 3) && strchr(what, '.')) {   /* smpT.P: 1 if sample parameter P of track T is present */
+        int t = atoi(what + 3) - 1, p = param_of(strchr(what, '.') + 1);
+        if (t < 0 || t >= NALLTRK || p < 0 || p >= NTP)
+            return 0;
+        *got = smp_get(proj.trk[t].par[p]) != 0;
+    }
     else if (!strncmp(what, "gact", 4) || !strncmp(what, "gvis", 4)) {   /* gactN, gvisN: bard N activity / visibility */
         int n = atoi(what + 4) - 1;
         if (n < 0 || n >= GD_N)
@@ -2320,10 +2328,18 @@ static int song_cmd(const char *cmd)
         if (n >= 3 && ieq(w[1], "bus")) {
             int f = ieq(w[2], "clean") ? MB_CLEAN : ieq(w[2], "boutique") ? MB_BOUTIQUE :
                     ieq(w[2], "glue") ? MB_GLUE : ieq(w[2], "punch") ? MB_PUNCH :
-                    ieq(w[2], "tape") ? MB_TAPE : atoi(w[2]);
+                    ieq(w[2], "tape") ? MB_TAPE : ieq(w[2], "lofi") ? MB_LOFI :
+                    ieq(w[2], "grit") ? MB_GRIT : ieq(w[2], "silk") ? MB_SILK : atoi(w[2]);
             pats.glitch.bus_flavor = (uint8_t)(f < 0 ? 0 : f >= NMBUS ? NMBUS - 1 : f);
             pats.glitch.bus_ab = 1;
+            master_bus_defaults(pats.glitch.bus_flavor, &pats.glitch.bus_tone, &pats.glitch.bus_drive,
+                                &pats.glitch.bus_width, &pats.glitch.bus_dust);
+            pats.glitch.bus_custom = 1;
             engine_master_bus(pats.glitch.bus_flavor, pats.glitch.bus_ab);
+            engine_master_bus_param(MBP_TONE, pats.glitch.bus_tone);
+            engine_master_bus_param(MBP_DRIVE, pats.glitch.bus_drive);
+            engine_master_bus_param(MBP_WIDTH, pats.glitch.bus_width);
+            engine_master_bus_param(MBP_DUST, pats.glitch.bus_dust);
             run_ms(1);
         } else if (n >= 3 && ieq(w[1], "ab")) {
             int ab = ieq(w[2], "a") || ieq(w[2], "bypass") || ieq(w[2], "off") ? 0 :

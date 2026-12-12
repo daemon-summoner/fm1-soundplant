@@ -497,10 +497,11 @@ struct master {
     float bpm;
     mfilt_t mf[NMF];                          /* the drums' filter, the melodic group's, the mix's */
     float sc[2][4];                           /* the groups' sends' states (s1 two, s2 two) */
-    /* Boutique Master Bus (MB_CLEAN / MB_GLUE / MB_PUNCH / MB_TAPE + instant A/B bypass) */
+    /* Boutique Master Bus (8 stylized presets + 4 editable trims + signal-gated vinyl dust + A/B bypass) */
     uint8_t bus_flavor, bus_ab, bus_active;
-    uint8_t bus_o1, bus_q;                    /* bus_o1: the tone bands that are first-order shelves; bus_q: the exciter's and the
-                                               * smack's 4-sample group (they read the signal once a group) */
+    uint8_t bus_o1, bus_q;                    /* bus_o1: the tone bands that are first-order shelves; bus_q: 4-sample group */
+    uint8_t bus_p[NMBP];                      /* live editable trims: MBP_TONE, MBP_DRIVE, MBP_WIDTH, MBP_DUST */
+    uint32_t bus_rng;                         /* xorshift32 PRNG for light vinyl dust specks */
     biq_t beq[4];                             /* 4-band boutique mastering EQ (sub, mud carve, refine, air) */
     biqs_t beqs[2][4];
     float bus_side_lp, bus_side_lp2, bus_sub_lp, bus_sub_dcx, bus_sub_dcy;
@@ -511,10 +512,61 @@ struct master {
     float bus_pacc, bus_tg, bus_tstep;        /* the smack: the group's levels summed, the gain now and its step a sample */
     float bus_kmono, bus_width, bus_ex_drv, bus_ex_mix, bus_snap;
     float bus_spre, bus_spost, bus_k2, bus_k3;
+    float bus_dust_lvl, bus_dust_env, bus_dust_lp, bus_dust_hp, bus_dust_px;
+    uint32_t bus_dust_prob;                   /* sparse speck trigger threshold (out of 65536) */
 };
 _Static_assert(sizeof(struct master) <= MASTER_BYTES, "master_t does not fit MASTER_BYTES");
 
-const char *const MBUS_NAME[NMBUS] = {"clean", "boutique", "analog glue", "club punch", "tape warmth"};
+const char *const MBUS_NAME[NMBUS] = {
+    "clean", "boutique", "analog glue", "club punch", "tape warmth", "lofi vinyl", "sp grit", "dream silk"
+};
+
+/* Compact preset table for Boutique Master Bus (replaces verbose per-flavor branches and saves flash) */
+typedef struct {
+    float f0, g0, q0;                         /* band 0: q0 == 0 -> 1st-order low shelf, else peak */
+    float f1, g1, q1;                         /* band 1: low-mid de-mud / character peak */
+    float f2, g2, q2;                         /* band 2: 3-4 kHz silk harshness tamer (Mid + Side) */
+    float f3, g3;                             /* band 3: 1st-order HF air / vintage roll-off (Mid + Side) */
+    float mono_hz, width, ex_drv, ex_mix, snap;
+    float spre, k2, k3;
+    float att_ms, rel_ms, thr_db, slope, mk_db;
+    uint8_t def_p[NMBP];                      /* default editable trims: tone, drive, width, dust */
+} mbus_spec_t;
+
+static const mbus_spec_t MBUS_SPEC[NMBUS] = {
+    /* 0: clean (bypass) */
+    {60, 0, 0, 300, 0, 1, 3600, 0, 1, 12000, 0, 120, 1.0f, 0, 0, 0, 1.0f, 0, 0, 18, 95, -14, 0.5f, 0, {64, 0, 64, 0}},
+    /* 1: boutique — Flagship Auto-Silk 4-band sweetening + 3.6 kHz silk dip + punchy API glue */
+    {58, 2.0f, 0, 300, -2.0f, 0.95f, 3600, -1.2f, 0.85f, 12500, 0.9f, 140, 1.24f, 2.6f, 0.18f, 0.18f,
+     1.48f, 0.048f, 0.072f, 24, 64, -13.0f, 0.6667f, 3.0f, {64, 56, 68, 0}},
+    /* 2: analog glue — British console glue, Pultec warmth, silky 4 kHz & airy sheen */
+    {65, 1.6f, 0, 290, -1.5f, 0.90f, 4000, -1.0f, 0.85f, 12500, 0.7f, 130, 1.20f, 2.2f, 0.12f, 0.12f,
+     1.38f, 0.078f, 0.050f, 18, 95, -14.0f, 0.50f, 2.2f, {64, 52, 64, 0}},
+    /* 3: club punch — Deep mono-locked sub, boxiness carve, crisp transient snap & 3:1 punch */
+    {56, 2.4f, 0, 315, -2.1f, 1.00f, 3500, -1.3f, 0.90f, 11800, 1.2f, 150, 1.24f, 2.9f, 0.22f, 0.26f,
+     1.56f, 0.052f, 0.088f, 24, 62, -13.0f, 0.6667f, 3.0f, {66, 64, 68, 0}},
+    /* 4: tape warmth — 70s reel-to-reel head bump, rich even-harmonic tape warmth & smooth top */
+    {78, 2.4f, 0.82f, 310, -1.0f, 0.85f, 3200, -0.8f, 0.80f, 11500, -2.2f, 115, 1.16f, 2.4f, 0.15f, 0.05f,
+     1.62f, 0.145f, 0.085f, 14, 145, -16.0f, 0.44f, 2.4f, {56, 74, 60, 10}},
+    /* 5: lofi vinyl — Warm 90 Hz analog record roundness, sweet rolled-off highs, tube/wax sat & light dust specks */
+    {92, 2.8f, 0.75f, 340, -1.2f, 0.85f, 3600, -1.8f, 0.80f, 6200, -4.8f, 125, 1.04f, 2.5f, 0.16f, 0.04f,
+     1.74f, 0.195f, 0.105f, 12, 165, -17.0f, 0.54f, 2.1f, {48, 84, 52, 46}},
+    /* 6: sp grit — SP-1200 / MPC boom-bap thump, forward mid bite, silky top roll-off & pumping squash */
+    {110, 2.6f, 0.85f, 420, -1.4f, 0.90f, 2800, 0.6f, 0.85f, 8800, -3.2f, 140, 1.08f, 2.8f, 0.20f, 0.22f,
+     1.78f, 0.150f, 0.140f, 16, 72, -15.0f, 0.68f, 3.2f, {54, 90, 56, 24}},
+    /* 7: dream silk — Lush wide stereo halo above 175 Hz, deep sub cushion & velvety 3.4 kHz silk */
+    {54, 1.8f, 0, 280, -1.6f, 0.90f, 3400, -1.5f, 0.80f, 13000, 1.4f, 175, 1.36f, 2.0f, 0.10f, 0.06f,
+     1.34f, 0.068f, 0.036f, 28, 180, -15.0f, 0.38f, 1.8f, {72, 44, 82, 0}},
+};
+
+void master_bus_defaults(int flavor, uint8_t *tone, uint8_t *drive, uint8_t *width, uint8_t *dust)
+{
+    const mbus_spec_t *sp = &MBUS_SPEC[flavor < 0 ? 0 : flavor >= NMBUS ? NMBUS - 1 : flavor];
+    if (tone)  *tone  = sp->def_p[MBP_TONE];
+    if (drive) *drive = sp->def_p[MBP_DRIVE];
+    if (width) *width = sp->def_p[MBP_WIDTH];
+    if (dust)  *dust  = sp->def_p[MBP_DUST];
+}
 
 /* the bus's headroom: the groups enter it 8 dB down, so a project's chords and its kit peak a few dB under full scale
  * before the EQ, the slot, the compressor and the limiter (at unity they peaked at +2 .. +9 dBFS: the limiter always
@@ -629,45 +681,16 @@ static void comp_coefs(master_t *m)
     m->a_rel = coef_ms(106.0f / (float)MST_CR);
     m->a_det = coef_ms(8.0f / (float)MST_CR);
     m->makeup = ri ? fm_db2lin(mk) : 1.0f;              /* (the pump alone: unity under it) */
-    /* Boutique Master Bus: musical punchy attack (lets drum transients smack through!) + built-in glue */
+    /* Boutique Master Bus: table-driven preset compression + built-in glue */
     if (m->bus_active) {
-        if (m->bus_flavor == MB_BOUTIQUE) {
-            /* Refined Flagship: Club Punch snappy API punch (24ms/64ms) + 100 Hz SC-HPF glue */
-            m->a_att = coef_ms(24.0f / (float)MST_CR);
-            m->a_rel = coef_ms(64.0f / (float)MST_CR);
-            if (!ri) {
-                ri = 3; /* 3:1 tight punchy bus glue */
-                m->thr_db = -13.0f;
-                m->slope = 0.6667f;
-                m->makeup = fm_db2lin(3.0f);
-            }
-        } else if (m->bus_flavor == MB_GLUE) {
-            m->a_att = coef_ms(18.0f / (float)MST_CR);
-            m->a_rel = coef_ms(95.0f / (float)MST_CR);
-            if (!ri) {
-                ri = 2; /* 2:1 gentle SSL glue even when COMP=0 */
-                m->thr_db = -14.0f;
-                m->slope = 0.5f;
-                m->makeup = fm_db2lin(2.2f);
-            }
-        } else if (m->bus_flavor == MB_PUNCH) {
-            m->a_att = coef_ms(24.0f / (float)MST_CR);
-            m->a_rel = coef_ms(62.0f / (float)MST_CR);
-            if (!ri) {
-                ri = 3; /* 3:1 snappy API punch */
-                m->thr_db = -13.0f;
-                m->slope = 0.6667f;
-                m->makeup = fm_db2lin(3.0f);
-            }
-        } else if (m->bus_flavor == MB_TAPE) {
-            m->a_att = coef_ms(14.0f / (float)MST_CR);
-            m->a_rel = coef_ms(145.0f / (float)MST_CR);
-            if (!ri) {
-                ri = 2; /* smooth opto glue */
-                m->thr_db = -16.0f;
-                m->slope = 0.44f;
-                m->makeup = fm_db2lin(2.4f);
-            }
+        const mbus_spec_t *sp = &MBUS_SPEC[m->bus_flavor];
+        m->a_att = coef_ms(sp->att_ms / (float)MST_CR);
+        m->a_rel = coef_ms(sp->rel_ms / (float)MST_CR);
+        if (!ri) {
+            ri = 2;
+            m->thr_db = sp->thr_db;
+            m->slope = sp->slope;
+            m->makeup = fm_db2lin(sp->mk_db);
         }
     }
     m->pump_db = 24.0f * (float)m->pot[MS_PUMP] * (1.0f / 127.0f);
@@ -692,71 +715,41 @@ static void bus_coefs(master_t *m)
         comp_coefs(m);
         return;
     }
-    if (m->bus_flavor == MB_BOUTIQUE) {
-        /* Gullfoss-style Flagship Auto-Sweetener & Tamer: clean 58 Hz weight, -2.0 dB 300 Hz mud carve for natural
-         * clarity, -1.2 dB 3.6 kHz silk harshness dip (Mid+Side), and gentle +0.9 dB 12.5 kHz air above hat glare */
-        biq_shelf1(&m->beq[0], 58.0f, 2.0f, 0);
-        biq_peak(&m->beq[1], 300.0f, -2.0f, 0.95f);
-        biq_peak(&m->beq[2], 3600.0f, -1.2f, 0.85f);
-        biq_shelf1(&m->beq[3], 12500.0f, 0.9f, 1);
-        m->bus_o1 = 0x9;
-        m->bus_kmono = onepole_k(140.0f);
-        m->bus_width = 1.24f;
-        m->bus_ex_drv = 2.6f;
-        m->bus_ex_mix = 0.18f;
-        m->bus_snap = 0.18f;
-        m->bus_spre = 1.48f;
-        m->bus_spost = 0.72f;
-        m->bus_k2 = 0.048f; /* silky warm 2nd harmonic sweetness */
-        m->bus_k3 = 0.072f; /* smooth transparent peak rounding */
-    } else if (m->bus_flavor == MB_GLUE) {
-        /* Analog Glue: Pultec weight + low-mid de-mud + silky 4 kHz smoothness + airy 12.5 kHz sheen */
-        biq_shelf1(&m->beq[0], 65.0f, 1.6f, 0);
-        biq_peak(&m->beq[1], 290.0f, -1.5f, 0.90f);
-        biq_peak(&m->beq[2], 4000.0f, -1.0f, 0.85f);
-        biq_shelf1(&m->beq[3], 12500.0f, 0.7f, 1);
-        m->bus_o1 = 0x9;
-        m->bus_kmono = onepole_k(130.0f);
-        m->bus_width = 1.20f;
-        m->bus_ex_drv = 2.2f;
-        m->bus_ex_mix = 0.12f;
-        m->bus_snap = 0.12f;
-        m->bus_spre = 1.38f;
-        m->bus_spost = 0.76f;
-        m->bus_k2 = 0.078f;
-        m->bus_k3 = 0.050f;
-    } else if (m->bus_flavor == MB_PUNCH) {
-        /* Club Punch: deep sub + boxiness scoop + 3.5 kHz snare/saw tamer + clean 11.8 kHz air (no 8 kHz glare) */
-        biq_shelf1(&m->beq[0], 56.0f, 2.4f, 0);
-        biq_peak(&m->beq[1], 315.0f, -2.1f, 1.0f);
-        biq_peak(&m->beq[2], 3500.0f, -1.3f, 0.90f);
-        biq_shelf1(&m->beq[3], 11800.0f, 1.2f, 1);
-        m->bus_o1 = 0x9;
-        m->bus_kmono = onepole_k(150.0f);
-        m->bus_width = 1.24f;
-        m->bus_ex_drv = 2.9f;
-        m->bus_ex_mix = 0.22f;
-        m->bus_snap = 0.26f;
-        m->bus_spre = 1.56f;
-        m->bus_spost = 0.69f;
-        m->bus_k2 = 0.052f;
-        m->bus_k3 = 0.088f;
-    } else {
-        /* Tape Warmth: Studer 78 Hz head bump + gentle de-mud + velvety 3.2 kHz silk + smooth HF roll-off */
-        biq_peak(&m->beq[0], 78.0f, 2.4f, 0.82f);
-        biq_peak(&m->beq[1], 310.0f, -1.0f, 0.85f);
-        biq_peak(&m->beq[2], 3200.0f, -0.8f, 0.80f);
-        biq_shelf1(&m->beq[3], 11500.0f, -2.2f, 1);
-        m->bus_o1 = 0x8;
-        m->bus_kmono = onepole_k(115.0f);
-        m->bus_width = 1.18f;
-        m->bus_ex_drv = 2.4f;
-        m->bus_ex_mix = 0.15f;
-        m->bus_snap = 0.05f;
-        m->bus_spre = 1.62f;
-        m->bus_spost = 0.68f;
-        m->bus_k2 = 0.145f;
-        m->bus_k3 = 0.085f;
+    {
+        const mbus_spec_t *sp = &MBUS_SPEC[m->bus_flavor];
+        /* Live editable offsets relative to each preset's studio defaults */
+        const float dt = ((float)m->bus_p[MBP_TONE] - (float)sp->def_p[MBP_TONE]) * (1.0f / 64.0f);
+        const float d_base = sp->def_p[MBP_DRIVE] > 8 ? (float)sp->def_p[MBP_DRIVE] : 56.0f;
+        const float d_scale = 0.25f + 0.75f * ((float)m->bus_p[MBP_DRIVE] / d_base);
+        const float dw = ((float)m->bus_p[MBP_WIDTH] - (float)sp->def_p[MBP_WIDTH]) * (1.0f / 64.0f);
+        const float dust_u = (float)m->bus_p[MBP_DUST] * (1.0f / 127.0f);
+        const float g0 = fm_clampf(sp->g0 - dt * 1.6f, -3.0f, 5.5f);
+        const float g2 = fm_clampf(sp->g2 + dt * 0.9f, -4.0f, 2.5f);
+        const float g3 = fm_clampf(sp->g3 + dt * 3.4f, -8.0f, 4.5f);
+        const float spre = fm_clampf(1.0f + (sp->spre - 1.0f) * d_scale, 1.02f, 2.15f);
+        if (sp->q0 <= 0.0f) {
+            biq_shelf1(&m->beq[0], sp->f0, g0, 0);
+            m->bus_o1 = 0x9;
+        } else {
+            biq_peak(&m->beq[0], sp->f0, g0, sp->q0);
+            m->bus_o1 = 0x8;
+        }
+        biq_peak(&m->beq[1], sp->f1, sp->g1, sp->q1);
+        biq_peak(&m->beq[2], sp->f2, g2, sp->q2);
+        biq_shelf1(&m->beq[3], sp->f3, g3, 1);
+        m->bus_kmono = onepole_k(sp->mono_hz);
+        m->bus_width = fm_clampf(sp->width + dw * 0.42f, 0.55f, 1.65f);
+        m->bus_ex_drv = sp->ex_drv;
+        m->bus_ex_mix = sp->ex_mix * fm_clampf(d_scale, 0.4f, 1.45f);
+        m->bus_snap = sp->snap;
+        m->bus_spre = spre;
+        /* Honest level-matched post-gain for clean A/B comparison across drive settings */
+        m->bus_spost = 1.0f / (0.94f * spre + 0.06f);
+        m->bus_k2 = fm_clampf(sp->k2 * d_scale, 0.0f, 0.28f);
+        m->bus_k3 = fm_clampf(sp->k3 * d_scale, 0.0f, 0.20f);
+        /* Signal-gated analog vinyl dust specks & gentle warm surface floor (0 = skipped completely) */
+        m->bus_dust_lvl = m->bus_p[MBP_DUST] ? dust_u * dust_u * 0.0045f + dust_u * 0.0018f : 0.0f;
+        m->bus_dust_prob = m->bus_p[MBP_DUST] ? (uint32_t)(3.0f + dust_u * 18.0f) : 0u;
     }
     if (!was) {
         static const biqs_t rest;
@@ -769,14 +762,29 @@ static void bus_coefs(master_t *m)
         m->bus_q = 0;
         m->bus_dcx[0] = m->bus_dcx[1] = m->bus_dcy[0] = m->bus_dcy[1] = 0.0f;
         m->comp_sc_x[0] = m->comp_sc_x[1] = m->comp_sc_y[0] = m->comp_sc_y[1] = 0.0f;
+        m->bus_dust_env = m->bus_dust_lp = m->bus_dust_hp = m->bus_dust_px = 0.0f;
     }
     comp_coefs(m);
 }
 
 void master_set_bus(master_t *m, int flavor, int ab)
 {
-    m->bus_flavor = (uint8_t)(flavor < 0 ? 0 : flavor >= NMBUS ? NMBUS - 1 : flavor);
+    int f = flavor < 0 ? 0 : flavor >= NMBUS ? NMBUS - 1 : flavor;
+    if (f != m->bus_flavor) {
+        const mbus_spec_t *sp = &MBUS_SPEC[f];
+        for (int i = 0; i < NMBP; i++)
+            m->bus_p[i] = sp->def_p[i];
+    }
+    m->bus_flavor = (uint8_t)f;
     m->bus_ab = (uint8_t)(ab != 0);
+    bus_coefs(m);
+}
+
+void master_set_bus_param(master_t *m, int which, int val)
+{
+    if (which < 0 || which >= NMBP)
+        return;
+    m->bus_p[which] = (uint8_t)(val < 0 ? 0 : val > 127 ? 127 : val);
     bus_coefs(m);
 }
 
@@ -879,6 +887,9 @@ void master_init(master_t *m)
     m->bus_flavor = MB_CLEAN;
     m->bus_ab = 1;
     m->bus_active = 0;
+    m->bus_rng = 0x57B1A3C9u;
+    for (i = 0; i < NMBP; i++)
+        m->bus_p[i] = MBUS_SPEC[MB_CLEAN].def_p[i];
     eq_coefs(m);
     polish_coefs(m);
     comp_coefs(m);
@@ -887,16 +898,21 @@ void master_init(master_t *m)
 
 void master_clear(master_t *m)                  /* (its memory given again: the engine's next block) */
 {
-    uint8_t pot[NMS], bf = m->bus_flavor, bab = m->bus_ab;
+    uint8_t pot[NMS], bf = m->bus_flavor, bab = m->bus_ab, bp[NMBP];
     float bpm = m->bpm;
     uint32_t i;
     for (i = 0; i < NMS; i++)
         pot[i] = m->pot[i];
+    for (i = 0; i < NMBP; i++)
+        bp[i] = m->bus_p[i];
     master_init(m);
     m->bpm = bpm;
     for (i = 0; i < NMS; i++)
         master_set(m, (int)i, pot[i]);
     master_set_bus(m, bf, bab);
+    for (i = 0; i < NMBP; i++)
+        m->bus_p[i] = bp[i];
+    bus_coefs(m);
 }
 
 void master_set(master_t *m, int p, int v)
@@ -1608,7 +1624,7 @@ void master_process(master_t *m, float *perc_l, float *perc_r, float *mel_l, flo
         /* Skip Boutique Bus completely on silent idle blocks when states are already at rest */
         int bus_sig = m->bus_side_lp != 0.0f || m->bus_side_lp2 != 0.0f || m->bus_sub_dcy != 0.0f ||
                       m->bus_dcy[0] != 0.0f || m->bus_dcy[1] != 0.0f || m->bus_efast != 0.0f || m->bus_eslow != 0.0f ||
-                      m->bus_xcur != 0.0f || m->bus_xstep != 0.0f;
+                      m->bus_xcur != 0.0f || m->bus_xstep != 0.0f || m->bus_dust_env > 1e-4f;
         for (i = 0; !bus_sig && i < n; i++)
             bus_sig = mel_l[i] != 0.0f || mel_r[i] != 0.0f;
         if (bus_sig) {
@@ -1649,6 +1665,11 @@ void master_process(master_t *m, float *perc_l, float *perc_r, float *mel_l, flo
             float pacc = m->bus_pacc, tg = m->bus_tg, tstep = m->bus_tstep;
             int bq = m->bus_q;
             float dcx0 = m->bus_dcx[0], dcx1 = m->bus_dcx[1], dcy0 = m->bus_dcy[0], dcy1 = m->bus_dcy[1];
+            const float dlvl = m->bus_dust_lvl;
+            const uint32_t dprob = m->bus_dust_prob;
+            const int do_dust = dlvl > 0.0f;
+            uint32_t drng = m->bus_rng;
+            float denv = m->bus_dust_env, dlp = m->bus_dust_lp, dhp = m->bus_dust_hp, dpx = m->bus_dust_px;
             for (i = 0; i < n; i++) {
                 float mid = mel_l[i], side = mel_r[i], l, r;
                 /* 1. 2-stage (12 dB/oct) Mono-Sub + Mid/Side stereo spread */
@@ -1671,6 +1692,8 @@ void master_process(master_t *m, float *perc_l, float *perc_r, float *mel_l, flo
                     tg += tstep;
                     l *= tg;
                     r *= tg;
+                } else if (do_dust) {
+                    pacc += fm_fabsf(l) + fm_fabsf(r);
                 }
                 if (++bq == 4) {
                     bq = 0;
@@ -1689,6 +1712,17 @@ void master_process(master_t *m, float *perc_l, float *perc_r, float *mel_l, flo
                         ef = fm_flush(ef + af4 * (pk - ef));
                         es = fm_flush(es + as4 * (pk - es));
                         tstep = ((ef > es ? 1.0f + sn * fm_minf((ef - es) * 4.0f, 1.0f) : 1.0f) - tg) * 0.25f;
+                        if (do_dust) {
+                            const float tgt = pk > 0.0008f ? 1.0f : 0.0f;
+                            denv = fm_flush(denv + (tgt > denv ? 0.012f : 0.00055f) * (tgt - denv));
+                            if (denv < 1e-4f) denv = 0.0f;
+                        }
+                        pacc = 0.0f;
+                    } else if (do_dust) {
+                        const float pk = pacc * 0.125f;
+                        const float tgt = pk > 0.0008f ? 1.0f : 0.0f;
+                        denv = fm_flush(denv + (tgt > denv ? 0.012f : 0.00055f) * (tgt - denv));
+                        if (denv < 1e-4f) denv = 0.0f;
                         pacc = 0.0f;
                     }
                 }
@@ -1701,8 +1735,32 @@ void master_process(master_t *m, float *perc_l, float *perc_r, float *mel_l, flo
                 dcx0 = yl;
                 dcy1 = 0.996f * (dcy1 + yr - dcx1);
                 dcx1 = yr;
-                mel_l[i] = dcy0 * spost;
-                mel_r[i] = dcy1 * spost;
+                yl = dcy0 * spost;
+                yr = dcy1 * spost;
+                /* 5. Signal-gated light vinyl dust specks & warm wax surface floor (skipped when dust == 0 or silent) */
+                if (do_dust && denv > 0.0f) {
+                    drng ^= drng << 13;
+                    drng ^= drng >> 17;
+                    drng ^= drng << 5;
+                    const float wn = (float)((int32_t)(drng >> 16) - 32768) * (1.0f / 32768.0f);
+                    dlp = fm_flush(dlp + 0.18f * (wn - dlp));      /* warm subtle analog vinyl surface whisper */
+                    float imp = 0.0f;
+                    if ((drng & 0xFFFFu) < dprob) {
+                        /* Light dusty micro-speck impulse with randomized soft amplitude */
+                        const float amp = 0.35f + 0.65f * (float)((drng >> 24) & 255u) * (1.0f / 255.0f);
+                        imp = ((drng >> 16) & 1u ? amp : -amp) * 5.2f;
+                    }
+                    /* Crisp yet smooth band-shaped dust tick (~3-7 kHz, never harsh digital click) */
+                    dhp = fm_flush(0.72f * (dhp + imp - dpx));
+                    dpx = imp;
+                    const float g = dlvl * denv;
+                    const float flr = dlp * (0.28f * g);
+                    const float spk = dhp * g;
+                    yl += flr + ((drng >> 17) & 1u ? spk : spk * 0.55f);
+                    yr += flr + ((drng >> 17) & 1u ? spk * 0.55f : spk);
+                }
+                mel_l[i] = yl;
+                mel_r[i] = yr;
             }
             m->bus_side_lp = fm_flush(slp);
             m->bus_side_lp2 = fm_flush(slp2);
@@ -1722,6 +1780,11 @@ void master_process(master_t *m, float *perc_l, float *perc_r, float *mel_l, flo
             m->bus_dcx[1] = dcx1;
             m->bus_dcy[0] = fm_flush(dcy0);
             m->bus_dcy[1] = fm_flush(dcy1);
+            m->bus_rng = drng;
+            m->bus_dust_env = denv;
+            m->bus_dust_lp = dlp;
+            m->bus_dust_hp = dhp;
+            m->bus_dust_px = dpx;
         }
     }
     tk[1 + MP_SLOT] = master_clock();

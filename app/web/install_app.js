@@ -51,7 +51,7 @@ async function decide(ui, kept, factory, r, tooBig) {
   const ownBytes = own.reduce((a, it) => a + sampleBytes(it.n, it.cuts ? it.cuts.length : 0), 0);
   const setBytes = factoryMissing(kept, factory).reduce((a, it) => a + sampleBytes(it.n), 0);
   if (tooBig) {
-    const intro = `<p>From 0.19 the sample bank holds 164 KB, 16 KB less than before, to make room for new sounds.
+    const intro = `<p>From 2.1 the sample bank holds 132 KB to give the firmware 32 KB more feature room.
       Your samples take ${kb(ownBytes)}, so they don't fit beside SoundPlant's own sounds as they are.</p>`;
     if (r) {
       return ui.ask("Make room in the sample bank?", intro +

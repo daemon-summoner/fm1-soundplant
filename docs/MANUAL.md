@@ -158,6 +158,7 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | open a filter over 32 bars | Turn **ALGORITHM** to MOD and press **SEQ**. Turn **KNOB 1** to P1 so the scene plays it. Press **SEL**, choose the track, page and knob (here T2, Filter, cutoff), then choose ADD LANE. Turn **KNOB 3** to 16 so each step lasts a bar, and turn **KNOB 2** to 32. Tap step 1. Then press **OCT+** to see step 29's bar, hold step 29 and turn **KNOB 4** up. For details, see [The MOD track](#the-mod-track). <!-- hint: turn ALGORITHM, KNOB 4; press SEQ, SEL; white 1 --> |
 | move a knob on the MOD track by turning it | First choose a MOD pattern with **KNOB 1**. Then, on the MOD track's Lanes page, press **SEL** and choose LEARN. Turn the knob you want, on any page. It becomes a new lane, and the Lanes page comes back. |
 | clear a knob's automation | Hold **SEL** and turn the knob. This clears its motion and locks in the pattern. If you hold steps first, it clears only theirs. <!-- hint: hold SEL; turn KNOB 1 --> |
+| stop every sound at once | Hold **SEL** and press **PLAY**. Every note and drum sound stops within a few milliseconds, even a long sample still ringing out. The song keeps playing, and the effects' echoes fade on their own. ALL NOTES OFF on Arrange's **SEL** list does the same. <!-- hint: hold SEL; press PLAY --> |
 | see the next bar | On Steps, press **OCT+**. While you hold **SEQ**, you can try notes before you write them. The keys play at the octave set by **OCT** on the sound pages, and turning **PRESETS** changes the track's sound. <!-- hint: press OCT+ --> |
 | move a whole pattern an octave | On Steps, hold **SEQ** and press **OCT−** or **OCT+**. Hold **HOME** and press **REC** to undo it. <!-- hint: hold SEQ; press OCT+ --> |
 | transpose a pattern, or rotate it | On Steps, press **SEL** and choose SHIFT NOTES (semitones) or ROTATE (steps). Turn **ALGORITHM** to set how far, such as +4 or L2, and press **SEL**. |
@@ -182,7 +183,7 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | put an effect on the whole mix | Press **GLO** and turn **SELECT** to Master FX. Turn **PRESETS** to choose the effect and **KNOB 4** to set the mix. |
 | play | Press **PLAY** to start every track from step 1. To start from the bar on screen, hold **SEQ** on Steps and press **PLAY**. |
 | record live | Hold **REC** and press **PLAY**. Recording starts from step 1 straight away, or after the count-in if you set one. With COUNT on "first note", nothing moves until you play, and your first note lands on step 1. |
-| record while playing | While it plays, hold **REC** and play. SoundPlant records for as long as you hold **REC**. To leave recording on, hold **REC** and press **PLAY**. |
+| record while playing | While it plays, tap **REC** and play. Recording stays on until you tap **REC** again. To record only for a moment, hold **REC** and play: it records for as long as you hold it. |
 | record a knob's motion | While it plays, on a sound page, hold **REC** and turn the knob. The motion is recorded for as long as you hold **REC**. |
 | make a knob glide to its value | Press **GLO**, go to Setup, press **SEL** and set KNOB GLIDE to 1 to 64 bars. While it plays, a knob you turn then walks to its new value over that many bars. |
 | set the click, count-in, quantize | While stopped, hold **REC** and turn the knobs to set CLICK, COUNT, QUANT and MODE (auto, overdub, replace or extend). |
@@ -192,7 +193,7 @@ Count the white keys 1 to 16 from the left, and the black keys 1 to 11. "Hold **
 | use a throw | Press **FX** and turn **SELECT** to Throws. Hold a key in the lower octave for the drums, or in the upper octave for the melodic tracks. To record throws into the THROW track, hold **REC** while it plays. <!-- hint: press FX; turn SELECT; white 1-16 --> |
 | make a new scene | Press **HOME** and press an empty white key. It becomes a copy of the scene that is playing. Press **OCT+** to put scenes 17 to 32 on the white keys. <!-- hint: press HOME; white 2 --> |
 | clear a scene | On Arrange, hold the scene's white key for about a second. SoundPlant asks first. |
-| switch scenes while playing | On Arrange, press the scene's white key, and it starts at the next bar. Press it again to switch at once. To wait for the end of T1's pattern instead, set SWITCH SCENES AT in the **SEL** list to "pattern end". <!-- hint: press HOME; white 2 --> |
+| switch scenes while playing | On Arrange, press the scene's white key, and it starts at the next bar. Press it again to switch at once. To wait for the end of T1's pattern instead, set SWITCH SCENES AT in the **SEL** list to "T1 end". <!-- hint: press HOME; white 2 --> |
 | mute a track | On Mix, tap its black key to turn its sound off. Its notes keep playing, so its reverb and echoes ring out. The mute stays on whichever scene plays. To take the track out of one scene's arrangement instead, press its black key on Arrange. Its notes stop in that scene. <!-- hint: press GLO; black 1 --> |
 | hear only a track's reverb and echoes | On Mix, hold **SEL** and tap the track's black key. Its own sound goes off, but its sends to FX I and FX II stay on, so you hear only the wet sound. To bring it back, do it again or tap the key. <!-- hint: press GLO; black 1 --> |
 | mute one drum sound | On Mix, hold the kit track's black key and press white keys 1 to 11 to turn those sounds off in every scene. To mute a sound's notes in one scene only, do the same on Arrange. <!-- hint: press GLO; black 1; white 1-11 --> |
@@ -344,7 +345,7 @@ numbered squares on the tag instead.
   or a third step, is always added to the steps held.
 - **Hold a step and press a black key** on a drum track to put that sound on the step, or take it off. With
   several steps held, it goes on all of them or off all of them.
-- **Hold a step and press SEL** for a list of its notes. Choose one and press **SEL** to remove it. The list also has COPY STEP. After you copy, hold another step (or several), and its list has PASTE STEP and PASTE LOCKS ONLY. PASTE STEP pastes the notes and locks. PASTE LOCKS ONLY pastes just the locks onto the notes already there.
+- **Hold a step and press SEL** for a list of its notes. Choose one and press **SEL** to remove it. Choose CLEAR STEP to clear the step's notes and locks (with several steps held, all of them). The list opens on the action you used last, so the next time it's hold, **SEL**, **SEL**. The list also has COPY STEP. After you copy, hold another step (or several), and its list has PASTE STEP and PASTE LOCKS ONLY. PASTE STEP pastes the notes and locks. PASTE LOCKS ONLY pastes just the locks onto the notes already there.
 - **Hold a step and press ARP** for its tricks (below).
 - **Hold a step and tap SEQ** to play a new chord into it on a melodic track. The screen shows the keys with the step's notes lit. The keys you play together become the step's notes and replace what it held. Its length, tricks and locks stay. You can let go of the step, and it stays in this mode until you tap **SEQ** again. In this mode, press **OCT−** or **OCT+** to change the keys' octave.
 
@@ -530,7 +531,7 @@ Turn **PRESETS** to step through the **216 factory presets** and then your 64 us
 - **SYNTH TYPE** puts a Flora track straight onto one of nine starting points: analog, acid 303, wtable, fm 2-op, chord, modal, sample, slice 8 or grain. It sets the source and that source's own knobs, and leaves the track's level, sends, effects, LFO and generative settings alone. Acid 303 is the analog source with the acid filter, a legato voice, some glide and a resonant filter envelope. Slice 8 stops the track following the conductor.
 - **ENGINE** switches the track between flora, kit and midi. The new engine starts from its first sound.
 - **SCRAMBLE** sets the sound's knobs at random.
-- **SAVE AS PRESET** stores the sound in a user slot, U1 to U64. Turn **ALGORITHM** to choose the slot. To save into U1 to U16 faster, hold **SAVE** and press a white key.
+- **SAVE AS PRESET** stores the sound in a user slot, U1 to U64. Turn **ALGORITHM** to choose the slot; the row shows the preset a slot holds or "(empty)". To save into U1 to U16 faster, hold **SAVE** and press a white key.
 - **RESET SOUND** puts the sound back to its engine's plain defaults and clears the track's name. You can undo it.
 - **COPY SOUND** copies the track's sound, and once you have, PASTE SOUND appears and puts it on another track. The target keeps its own level, pan, player and MIDI OUT.
 - **FOLLOWS CONDUCTOR** sets whether the track follows the conductor: no, diatonic, transpose, harmony or degree (see [Following the conductor](#following-the-conductor)).
@@ -837,12 +838,13 @@ You can add your own samples from a computer. Connect the FM-1 to it by USB with
 - replace a sample by dropping a file on it
 - rename, move up or down, or remove samples
 - set each sample's root note and, for a loop, its bars
+- set each sample's quality, the rate it is stored at (a sample already on the FM-1 can only go lower)
 - prepare a sample (Prepare a sample, or Edit on one in the list): trim it, set its level, fade or reverse it, mix a stereo
   file down to mono, set its loop and play the result before it goes in. This works without the FM-1 too: download the
   result as a WAV
 - set where the slice modes cut a sample, with Edit slices (described above)
 
-Then press Send. The samples already on the FM-1 are kept exactly as they were. Use Quality to choose the rate new samples are stored at. On auto, the page uses the best rate at which everything fits.
+Then press Send. The samples already on the FM-1 are kept exactly as they were, unless you lower their quality. Use Quality above the list to choose the rate new samples are stored at. On auto, the page uses the best rate at which everything fits. A sample's own Quality overrides it for that sample. Each sample shows its length, rate and size in KB. Turning the sample knob on the FM-1 skips empty slots so it only stops on samples that are present.
 
 You can do the same from the command line, in the firmware's folder:
 
@@ -1115,7 +1117,7 @@ The 16 white keys are scenes 1 to 16. Press **OCT+** to put scenes 17 to 32 on t
 
 - While stopped, press a scene's key to switch to it at once.
 - While playing, press a scene's key and it starts at the next bar line. Press its key again to switch at once, or press the playing scene's key to cancel the cue.
-- To make a key wait for the end of T1's pattern instead, set SWITCH SCENES AT in the **SEL** list to "pattern end".
+- To make a key wait for the end of T1's pattern instead, set SWITCH SCENES AT in the **SEL** list to "T1 end".
   The tracks can have different lengths and drift apart, so T1's pattern sets the scene's length. On a 256-step T1,
   that's up to sixteen bars.
 - Choose COPY SCENE in the **SEL** list to copy the scene that is playing. Switch to another scene and choose PASTE SCENE to make it the same. It gets the copied scene's patterns, mutes, conductor key and weave. While playing, you hear the change at the next bar.
@@ -1243,7 +1245,7 @@ Turn **PRESETS** to go back through your generations (below). With no generation
 The **SEL** list has four groups. Under "beat machine":
 
 - **STYLE** picks the genre template: `any`, `house`, `dnb`, `lofi`, `trap`, `synthwave`, `idm`, `atmo`, `hyperpop`, or `chiptune`.
-- **LOAD MODE** chooses between **full template** (loads the genre's curated tempo, kit, Flora presets, sends, Gullfoss-style master polish, and patterns) and **groove only** (rolls fresh genre rhythms and melodies while keeping your current kits and synth patches untouched).
+- **LOAD MODE** chooses between **full template** (loads the genre's curated tempo, kit, Flora presets, sends, genre-matched Auto-Silk master preset, and patterns) and **groove only** (rolls fresh genre rhythms and melodies while keeping your current kits and synth patches untouched).
 - **ROLL BEAT** generates a fresh groove in the chosen style across all unlocked tracks, with new seeds every time.
 - **COMMIT STEPS** rolls and immediately freezes every generator into editable steps so you can tweak them in **SEQ**.
 - **GROW SONG** builds a complete 4-scene song (P1 sparse, P2 core groove, P3 peak across S1 Intro → S2 Groove → S3 Break → S4 Peak) wired straight into Song Mode. **It replaces patterns P1 to P3 of the planted tracks, scenes 1 to 4 and the whole song.** Hold **HOME** and press **REC** straight away and the song, the scenes and the weaves come back, but the patterns don't.
@@ -1426,7 +1428,7 @@ Turn **SELECT** for more pages:
   different. The CC for it is 14. Behind the EQ curve, a faint line draws the sound leaving the FM-1: the last 22
   milliseconds of the master output, started at the same point of the wave each time, so a steady tone holds still
   instead of scrolling. It is a flat line when nothing sounds.
-  **Boutique master bus (Gullfoss-style 4-band auto-sweetener)** is a finishing stage for the whole mix. It sits after Master FX and before the compressor, and it has five flavors: clean, boutique, analog glue, club punch and tape warmth. Each active flavor pairs a 4-band Mid/Side EQ curve — deep sub warmth, a 290–315 Hz low-mid de-mud carve, a smooth **3.5–4.0 kHz harshness silk dip** across both Mid and Side to tame edgy hi-hats and snares without dulling the mix, and an airy high shelf up at 11.8–12.5 kHz — with mono-safe stereo widening above 150 Hz, gentle transient snap, soft harmonic saturation, and a musical bus compressor. Beat Machine templates and the flagship Night Club demo also auto-engage dynamic **Polish** (`52`) alongside it for instant mix-ready clarity. Boutique is the default flavor on a new project; Analog glue is softer and rounder; Club punch is tight and forward; Tape warmth adds head bump and even-harmonic warmth; Clean is the bypass. The **SEL** list on Master EQ and Master out has **BUS FLAVOR** and **BUS A/B** ("A bypass" vs "B active"), and **PRESETS** on either page cycles the flavors.
+  **Boutique master bus (Auto-Silk 8-preset editable mastering suite)** is a finishing stage for the whole mix. It sits after Master FX and before the compressor, and it offers eight stylized presets: **clean** (bypass), **boutique** (flagship 4-band Auto-Silk sweetening, 3.6 kHz silk dip & punchy glue), **analog glue** (British console warmth & silky air), **club punch** (deep mono-locked sub, crisp transient snap & 3:1 punch), **tape warmth** (70s reel-to-reel head bump, rich even harmonics & smooth top), **lofi vinyl** (warm 90 Hz analog record roundness, sweet rolled-off highs, tube/wax saturation & light signal-gated vinyl dust specks), **sp grit** (SP-1200 / MPC boom-bap thump, forward mid bite & pumping squash), and **dream silk** (lush wide stereo halo above 175 Hz & velvety 3.4 kHz silk). Every preset is fully editable right from the **SEL** list on Master EQ and Master out via **BUS FLAVOR**, **BUS A/B** ("A bypass" vs "B active"), **BUS TONE** (spectral tilt from dark vintage warmth to airy sparkle), **BUS DRIVE** (level-matched analog saturation & sub exciter depth), **BUS WIDTH** (mono-safe stereo spread above the mono-sub crossover), and **BUS DUST** (signal-gated analog vinyl dust specks & subtle warm surface floor that fade cleanly to dead silence when playback stops — zero CPU when set to 0 or idle). **PRESETS** on either page cycles the flavors and loads each preset's studio defaults, and Beat Machine templates auto-match the genre's signature master preset (e.g. LoFi → `lofi vinyl`, Synthwave → `tape warmth`, IDM → `sp grit`, Atmo → `dream silk`) alongside dynamic **Polish** (`52`). Older saved projects load their saved flavor with that preset's default trims automatically.
 - Master FX has one effect on the whole mix (see [Effects](#effects)).
 - Master filter has DJ filters on the drums, on the synths and on the whole mix (below).
 - Master out sets the drums' level, the melodic tracks' level, the compressor and the pump. On these pages, the **SEL** list shows their knobs, page by page. It also has BUS FLAVOR and BUS A/B (see Boutique master bus, above), what the pump follows, its release and accent, and the master level.
@@ -1434,7 +1436,7 @@ Turn **SELECT** for more pages:
 On Setup, use the knobs to set the lights, the MIDI clock, whether SoundPlant sends MIDI notes, and the theme. The clock can be internal, receive or send (see MIDI, below). Sending notes is on to start with. The theme starts as flora, and you can switch it to tape deck, blueprint, b/w, prism, biolume, acid lab or studio. The page also shows where the tempo comes from (SoundPlant, or a MIDI clock coming in), the USB audio level, the autosave, Bluetooth audio, the Bluetooth MIDI device (see Bluetooth, below) and SoundPlant's version. Under the projects, Setup's **SEL** list shows the version, then TEMPO, the project's tempo, where **ALGORITHM** moves it a whole BPM at a time (hold **HOME** and turn **KNOB 1** for tenths). Below them are the FM-1's own settings, in three groups:
 
 - Bluetooth: BT MIDI, MIDI DEVICE, BT AUDIO and AUDIO DEVICE.
-- USB and MIDI: the USB audio level, CLOCK, NOTES, CC IN, CC OUT and PROGRAM CHANGE OUT.
+- USB and MIDI: the USB audio level, CLOCK, NOTES, CC IN, OTHER CHANNELS, CC OUT and PROGRAM CHANGE OUT.
 - SoundPlant: LIGHTS, THEME, LARGE TYPE (bigger text on the pages), MOTION, AUTOSAVE, LOOP THROWS, KNOB GLIDE, MOD VIEW (see [The synth pages](#the-synth-pages)) and CPU, then ALL NOTES OFF.
 
 Use CPU to set the FM-1's processor speed. It comes set to 360 MHz, and 396 MHz gives about 10 % more room for voices and effects. The new speed starts the next time you turn the FM-1 on, and "(restart)" shows until then. 396 MHz is the top speed the chip's maker gives, but they don't use it for mass production, so it's off to start with. It uses a little more battery and makes the FM-1 a little warmer. If the FM-1 can't start at 396 MHz, it starts at 360 instead.
@@ -1528,7 +1530,9 @@ Use Setup's **CLOCK** knob to decide who keeps time:
   ignores any clock or Start and Stop coming in.
 - **internal** has SoundPlant keep time without following or sending a clock.
 
-Each track has its own channel. T1 to T8 start on channels 1 to 8. To put a track on another channel, use MIDI CHANNEL on the track's **SEL** list (**EDIT**). The track sends its notes and CCs on that channel, and notes and CCs that come in on it play the track. Several tracks can share a channel: they all send on it, and a note that comes in plays them all. FX I is on 9, FX II on 10, and the master and the scenes on 11, as long as no track is set to that channel. Notes on any channel that no track is set to (12 to 16 to start with) play whichever instrument track is selected. If the conductor or the throws track is selected, those notes play the last instrument track you had selected. Notes on 9 and 10 do nothing while FX I and FX II have them. Pitch bend on a track's channel (or on a channel no track is set to) bends that track up to 2 semitones either way.
+Each track has its own channel. T1 to T8 start on channels 1 to 8. To put a track on another channel, use MIDI CHANNEL on the track's **SEL** list (**EDIT**). The track sends its notes and CCs on that channel, and notes and CCs that come in on it play the track. Several tracks can share a channel: they all send on it, and a note that comes in plays them all. FX I is on 9, FX II on 10, and the master and the scenes on 11, as long as no track is set to that channel. Notes on any channel that no track is set to (12 to 16 to start with) play whichever instrument track is selected. If the conductor or the throws track is selected, those notes play the last instrument track you had selected. To keep those channels free for other gear on the same MIDI connection, set OTHER CHANNELS in Setup's **SEL** list (**GLO**) to **ignore**. SoundPlant then ignores everything on a channel that no track, FX or the master is on, including CC 113 to 116. Like CC IN, OTHER CHANNELS belongs to the FM-1 and is kept across projects. Notes on 9 and 10 do nothing while FX I and FX II have them. On a kit track, notes 36 to 46 (C1 to A#1) play black keys 1 to 11, both coming in and going out. Other notes do nothing on a kit. Pitch bend on a track's channel (or on a channel no track is set to) bends that track up to 2 semitones either way.
+
+A sustain pedal (CC 64) works on the tracks of its channel, the same as their notes. While it's down, keys you let go keep sounding until the pedal comes up. Notes you record while it's down last until it comes up.
 
 You can also record SoundPlant on a computer over USB, where it appears as an audio input with ten channels at 44.1 kHz. Channels 1 and 2 carry the master, as you hear it. Channels 3 to 10 carry tracks 1 to 8, one track each, so you can record every track on its own. Each track's channel has the track at its level, before its pan, with its own filter and inserts. The send effects and the master's EQ, Master FX, filters, compressor and pump are only on channels 1 and 2. A track muted on Arrange or at the mixer is silent on its channel. To set the level of all ten, use USB audio on Setup's **SEL** list. With **follows volume**, MASTER sets it. With **full level**, the speaker follows MASTER and the recording stays at full level. With **stereo**, the master is recorded at full level, as with **full level**, and channels 3 to 10 are silent. Use **stereo** when you only record the master, because sending the tracks takes some of SoundPlant's time, which a busy song may need.
 
@@ -1585,6 +1589,8 @@ switch of the selected instrument track.
 | 74 / 75 | low-pass / high-pass | Master filter: the mix's filter (74) |
 | 71 | - | Master filter: the resonance (all three) |
 | 93 | feed into FX II (channel 9 only) | - |
+
+To have a controller's knobs follow the FM-1's, send CC 113 to 116 on any channel. They turn **KNOB 1** to **KNOB 4** on the page on screen, for the track that's selected, so the same four knobs reach every engine's own knobs and every page. With CC IN set to relative, each value is a turn. SoundPlant doesn't send these CCs back out. With OTHER CHANNELS set to ignore, they work only on the channels SoundPlant uses.
 
 A mute CC (CC 9, or 16 to 26 on a kit) works like a black key on Arrange. It mutes the track's notes and is saved into the scene that's playing. The Mix page's mutes turn off the sound, and they have no CC. The mutes for a kit's sounds work on the first four kit tracks, as on Arrange. While you record, a CC on a track's parameter records into that track's own automation. That works while you hold **REC** during playback, and while you record with **REC** held and **PLAY** pressed.
 
@@ -1647,7 +1653,7 @@ saves a pattern or a scene as a MIDI file, and reads a MIDI file into a pattern 
 To keep a track's sound, go to a sound page, hold **SAVE** and press white key 1 to 16. The sound becomes that
 user preset, U1 to U16. For U17 to U64, use SAVE AS PRESET on the page's **SEL** list.
 
-To load preset packs or share your own, use the site's Presets page (<https://daemon-summoner.github.io/fm1-soundplant/presets/>) in Chrome or Edge, with the FM-1 connected by USB. It shows a library beside the FM-1's 64 user presets and 8 user kits. Open a preset pack, a backup, or a Juno-106 or Prophet-5 bank of your own. A bank is a `.syx` file, and the page turns its patches into Flora analog sounds. Drag the presets and kits you want onto the FM-1's slots, or select several and click a slot to fill the slots from there on, then press **Send to the FM-1**. SoundPlant saves each one and says so. Sending replaces only the slots you filled. To keep what the FM-1 holds as a pack, to share or to put back later, use **Save the FM-1's presets**.
+To load preset packs or share your own, use the site's Presets page (<https://daemon-summoner.github.io/fm1-soundplant/presets/>) in Chrome or Edge, with the FM-1 connected by USB. It shows a library beside the FM-1's 64 user presets and 8 user kits. Open a preset pack, a backup, or a Juno-106 or Prophet-5 bank of your own. A bank is a `.syx` file, and the page turns its patches into Flora analog sounds. Drag the presets and kits you want onto the FM-1's slots, or select several and click a slot to fill the slots from there on, then press **Send to the FM-1**. SoundPlant saves each one and says so. Sending replaces only the slots you filled. To rename a preset or kit on the FM-1, use **Rename** beside it, type the name (up to 11 characters) and press Enter. To keep what the FM-1 holds as a pack, to share or to put back later, use **Save the FM-1's presets**.
 
 ## Export a song
 
@@ -1655,7 +1661,7 @@ Use the export page to make a WAV file of a project's song, or of one of its sce
 
 Press **Export stems** instead for a zip of the same render. It holds the master as master.wav, and each of tracks 1 to 8 as a mono WAV of its own, named after its track, engine and sound. All nine files are the same length, so they line up from the start. Each track's file has the track dry, at its level and before its pan, with its own filter and inserts. Its sends to FX I and FX II, those effects, and the master's EQ, Master FX, filters, compressor and pump are only in master.wav. A muted track's file is silent. These are the same tracks SoundPlant sends over USB audio. The zip also holds the notes, as notes.mid.
 
-Press **Export MIDI** to save the notes as you wrote them, in a MIDI file at the project's tempo. It's ready right away, because nothing plays. It has a track for each of T1 to T8 that has notes, with each step's notes, velocity, length and nudge. Patterns loop and scenes follow the song, as they do when SoundPlant plays. Muted tracks and kit sounds are left out. A step with a chance or a condition is always in the file. Swing, players such as the arp, the conductor, weaves, throws, step tricks, locks and MOD aren't in it, so it can sound different from the audio. It starts at the same point and has the same tempo as the stems, so the two line up. A kit's black keys 1 to 11 are the notes 36, 38, 42, 46, 39, 45, 50, 63, 70, 67 and 75. On a slice track, each note chooses a slice.
+Press **Export MIDI** to save the notes as you wrote them, in a MIDI file at the project's tempo. It's ready right away, because nothing plays. It has a track for each of T1 to T8 that has notes, with each step's notes, velocity, length and nudge. Patterns loop and scenes follow the song, as they do when SoundPlant plays. Muted tracks and kit sounds are left out. A step with a chance or a condition is always in the file. Swing, players such as the arp, the conductor, weaves, throws, step tricks, locks and MOD aren't in it, so it can sound different from the audio. It starts at the same point and has the same tempo as the stems, so the two line up. A kit's black keys 1 to 11 are the notes 36 to 46 (C1 to A#1). On a slice track, each note chooses a slice.
 
 ## In the browser
 
@@ -1767,7 +1773,7 @@ Yes. Use Make a kit on [the samples page](https://daemon-summoner.github.io/fm1-
 
 ### Can I control SoundPlant from a MIDI controller?
 
-Yes. Notes and CCs come in over USB, Bluetooth and the TRS jack. Each track listens on its own channel (T1 to T8 start on channels 1 to 8, and MIDI CHANNEL on a track's **SEL** list changes it), and a CC moves the matching knob. For details, see MIDI in [Mix and master](#mix-and-master).
+Yes. Notes and CCs come in over USB, Bluetooth and the TRS jack. Each track listens on its own channel (T1 to T8 start on channels 1 to 8, and MIDI CHANNEL on a track's **SEL** list changes it), and a CC moves the matching knob. CC 113 to 116 on any channel turn **KNOB 1** to **KNOB 4** on the page on screen. For details, see MIDI in [Mix and master](#mix-and-master).
 
 ### Where is the tempo?
 

@@ -61,7 +61,6 @@ static void gl_update(seq_t *s, uint32_t k, const seq_sink_t *o);
 /* a track scale in half sixteenths: TS_HALF .. TS_16 */
 static const uint8_t TS_HALVES[NTS] = {1, 2, 4, 6, 8, 10, 12, 16, 32};
 static const uint8_t SC_VEL[9] = {4, 8, 16, 32, 64, 100, 112, 127, 0};
-static const uint8_t GM_DRUM[NDRUM] = {36, 38, 42, 46, 39, 45, 50, 63, 70, 67, 75};
 /* grooves: for each type a timing offset in ticks (PPS = 24 a sixteenth, late when positive) and a velocity
  * offset for each sixteenth of the bar (0-based: 0 = beat 1, 2 = its "and", 4 = beat 2 ...), at the full amount
  * (99). For the types in GROOVE_RND_T / GROOVE_RND_V the table entry is a range: the hit rolls a value in -x..x.
@@ -476,7 +475,7 @@ static void fire_off(seq_t *s, int t, seq_off_t *e, const seq_sink_t *o)
         if (o->drum_off)
             o->drum_off(o->ctx, t, (int)e->note - 1);
         if (e->note >= 1 && e->note <= NDRUM)   /* its MIDI note ends with it (midi_off: if it went out) */
-            midi_off(s, t, GM_DRUM[e->note - 1], o);
+            midi_off(s, t, KIT_NOTE0 + e->note - 1, o);
         break;
     default:
         if (o->note_off)
@@ -1885,9 +1884,9 @@ static void emit_drum(seq_t *s, int t, int sound, int vel, int semi, uint32_t ta
     if (o->drum)
         o->drum(o->ctx, t, sound, vel, semi + (fx_on(s, t, PX_OCTAVE) ? 12 : 0), fx_on(s, t, PX_CHOP), fx_on(s, t, PX_RING));
     gl_capture_drum(s, t, sound, vel);
-    midi_on(s, t, GM_DRUM[sound], vel, o);   /* the MIDI note: off with the hit's (fire_off), or with its key */
+    midi_on(s, t, KIT_NOTE0 + sound, vel, o);   /* the MIDI note: off with the hit's (fire_off), or with its key */
     if (!len_q8 && tag != TAG_KEY)
-        midi_off(s, t, GM_DRUM[sound], o);
+        midi_off(s, t, KIT_NOTE0 + sound, o);
     if (len_q8)
         add_off(s, t, tag | (uint32_t)sound, OFF_DRUM, sound + 1, len_q8, o);
 }
@@ -4130,6 +4129,7 @@ static void keys_direct_off(seq_t *s, int t, int player, const seq_sink_t *o)
             if (s->player[t].phys[n >> 5] >> (n & 31) & 1u)
                 player_note_off(s, t, s->heard[n & 31], TAG_KEY | (uint32_t)n, o);
 }
+static void pedal_set(seq_t *s, int t, int on, int player, const seq_sink_t *o);
 /* a track's player changed (or its latch turned off, no key down) while its notes sound: they go */
 static void players_follow_par(seq_t *s, const seq_sink_t *o)
 {
@@ -4138,6 +4138,10 @@ static void players_follow_par(seq_t *s, const seq_sink_t *o)
         player_t *pl = &s->player[t];
         int ty = s->par[t][TP_PLAYER], la = s->par[t][TP_P4] != 0;
         if (ty != pl->type_seen) {
+            if (pl->pedal) {              /* (the old player's pedal notes go; the pedal stays down) */
+                pedal_set(s, t, 0, pl->type_seen, o);
+                pl->pedal = 1;
+            }
             keys_direct_off(s, t, pl->type_seen, o);
             sounding_off(s, t, o);
             arp_stop(s, t, o);
@@ -4378,6 +4382,13 @@ static void key_in(seq_t *s, int t, int note, int on, int vel, int raw, const se
     pl = &s->player[t];
     player = s->par[t][TP_PLAYER];
     had_phys = pl->nphys;
+    if (!on && pl->pedal && !is_drum(s, t) && (pl->phys[note >> 5] >> (note & 31) & 1u) &&
+        (player == PL_ARP || ((player == PL_OFF || player == PL_RAND) && pl->nheld < 16))) {
+        if (player != PL_ARP)         /* (the pedal holds it: its note and its recording go on till it is up) */
+            held_add(pl, note);
+        phys_set(pl->phys, &pl->nphys, note, 0);
+        return;
+    }
     if (on && s->rec && s->playing && !s->count_in) {
         if (s->rec_wait)
             rec_go(s, t, note, vel, o);
@@ -4400,7 +4411,7 @@ static void key_in(seq_t *s, int t, int note, int on, int vel, int raw, const se
             pl->drums_down &= (uint16_t)~(1u << (note - 1));
             if (o->drum_off)
                 o->drum_off(o->ctx, t, note - 1);
-            midi_off(s, t, GM_DRUM[note - 1], o);
+            midi_off(s, t, KIT_NOTE0 + note - 1, o);
         }
         return;
     }
@@ -4464,15 +4475,41 @@ static void key_in(seq_t *s, int t, int note, int on, int vel, int raw, const se
     }
 }
 
+/* the sustain pedal on track t (player: the track's player then): up, the notes it held whose keys are up let go
+ * (and their recording ends there); also when the track's keys are all let go or its player changes */
+static void pedal_set(seq_t *s, int t, int on, int player, const seq_sink_t *o)
+{
+    player_t *pl = &s->player[t];
+    pl->pedal = (uint8_t)(on != 0);
+    if (on)
+        return;
+    if (player == PL_ARP) {
+        for (int i = pl->nheld - 1; i >= 0; i--)
+            if (!(pl->phys[pl->held[i] >> 5] >> (pl->held[i] & 31) & 1u) && !s->par[t][TP_P4])
+                held_remove(pl, pl->held[i]);
+        if (!pl->nheld && !pl->nsq)
+            arp_stop(s, t, o);
+    } else if (player == PL_OFF || player == PL_RAND) {
+        for (int i = 0; i < pl->nheld; i++) {
+            const int n = pl->held[i];
+            if (pl->phys[n >> 5] >> (n & 31) & 1u)
+                continue;             /* (pressed again meanwhile: its own off lets it go) */
+            rec_key_off(s, t, n);
+            player_note_off(s, t, s->quiet ? clamp_note(brain_note(s, t, n)) : s->heard[n & 31], TAG_KEY | (uint32_t)n, o);
+        }
+        pl->nheld = 0;
+    }
+}
 static void keys_all_off(seq_t *s, int t, const seq_sink_t *o)
 {
     player_t *pl = &s->player[t];
     int i, w;
+    pedal_set(s, t, 0, s->par[t][TP_PLAYER], o);   /* (the pedal's notes too) */
     for (i = 0; i < NDRUM; i++)       /* a drum track's held sounds let go, their MIDI notes too */
         if (pl->drums_down >> i & 1u) {
             if (o->drum_off)
                 o->drum_off(o->ctx, t, i);
-            midi_off(s, t, GM_DRUM[i], o);
+            midi_off(s, t, KIT_NOTE0 + i, o);
         }
     pl->drums_down = 0;
     keys_direct_off(s, t, s->par[t][TP_PLAYER], o);
@@ -4490,11 +4527,12 @@ static void keys_all_off(seq_t *s, int t, const seq_sink_t *o)
 static void keys_let_go(seq_t *s, int t, const seq_sink_t *o)
 {
     player_t *pl = &s->player[t];
+    pl->pedal = 0;                    /* (a keyboard gone: its pedal too; the keys below let go as lifted) */
     for (int i = 0; i < NDRUM; i++)
         if (pl->drums_down >> i & 1u) {
             if (o->drum_off)
                 o->drum_off(o->ctx, t, i);
-            midi_off(s, t, GM_DRUM[i], o);
+            midi_off(s, t, KIT_NOTE0 + i, o);
         }
     pl->drums_down = 0;
     for (int n = 1; n < 128; n++)
@@ -4551,7 +4589,7 @@ static void dec(uint32_t *v, uint32_t dq);
 #include "glitch_lab.inc"
 
 /* the main loop's keys, played here */
-enum { KQ_KEY, KQ_ALLOFF, KQ_BRAIN, KQ_PUNCH, KQ_MIDI, KQ_FLUSH, KQ_CHORD, KQ_CHORD_OFF, KQ_GLITCH, KQ_LETGO };
+enum { KQ_KEY, KQ_ALLOFF, KQ_BRAIN, KQ_PUNCH, KQ_MIDI, KQ_FLUSH, KQ_CHORD, KQ_CHORD_OFF, KQ_GLITCH, KQ_LETGO, KQ_PEDAL };
 static void key_queue(seq_t *s, int kind, int trk, int note, int on, int vel)
 {
     uint8_t w = s->kq_w, n = (uint8_t)((w + 1) & 31);
@@ -4579,6 +4617,13 @@ static void keys_play(seq_t *s, const seq_sink_t *o)
             break;
         case KQ_ALLOFF: if (trk < NTRK) keys_all_off(s, trk, o); break;
         case KQ_LETGO: if (trk < NTRK) keys_let_go(s, trk, o); break;
+        case KQ_PEDAL:                /* (MIDI's: quiet) */
+            if (trk < NTRK) {
+                s->quiet = 1;
+                pedal_set(s, trk, on, s->par[trk][TP_PLAYER], o);
+                s->quiet = 0;
+            }
+            break;
         case KQ_BRAIN: brain_key_in(s, note, on, o); break;
         case KQ_PUNCH: punch_in(s, note, on, trk == 15 ? -1 : trk); break;
         case KQ_FLUSH: midi_flush(s, o); break;
@@ -5489,6 +5534,7 @@ void seq_cue_pattern(seq_t *s, int trk, int pat)
 void seq_key(seq_t *s, int trk, int note, int on, int vel) { key_queue(s, KQ_KEY, trk, note, on, vel); }
 void seq_key_midi(seq_t *s, int trk, int note, int on, int vel) { key_queue(s, KQ_MIDI, trk, note, on, vel); }
 void seq_key_all_off(seq_t *s, int trk) { key_queue(s, KQ_ALLOFF, trk, 0, 0, 0); }
+void seq_pedal(seq_t *s, int trk, int on) { key_queue(s, KQ_PEDAL, trk, 0, on, 0); }
 void seq_keys_let_go(seq_t *s, int trk) { key_queue(s, KQ_LETGO, trk, 0, 0, 0); }
 void seq_midi_notes_off(seq_t *s) { key_queue(s, KQ_FLUSH, 0, 0, 0, 0); }
 void seq_brain_key(seq_t *s, int note, int on) { key_queue(s, KQ_BRAIN, AUX_BRAIN, note, on, 0); }

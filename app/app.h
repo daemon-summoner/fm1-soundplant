@@ -42,27 +42,24 @@
 enum { OBJ_PANEL, OBJ_PRESETS, OBJ_PROJ0, OBJ_UP0 = OBJ_PROJ0 + NPROJ * PROJ_NOBJ, OBJ_UP1, OBJ_BLE, OBJ_NOBJ };
 #define OBJ_PROJ(slot, k) (OBJ_PROJ0 + (slot) * PROJ_NOBJ + (k))
 #define APP_STORE_MAP {0xDC000u, 0xDE000u, \
-    0x97000u, 0x99000u, 0x9B000u, 0x9D000u, 0x9F000u, 0xA1000u, 0xA3000u, \
-    0xA5000u, 0xA7000u, 0xA9000u, 0xAB000u, 0xAD000u, 0xAF000u, 0xB1000u, \
-    0xB3000u, 0xB5000u, 0xB7000u, 0xB9000u, 0xBB000u, 0xBD000u, 0xBF000u, \
-    0x97000u, 0x97000u,                 /* OBJ_UP0, OBJ_UP1: pooled (storage.c: no pair; not read) */ \
+    0x9F000u, 0x9F000u, 0x9F000u, 0x9F000u, 0x9F000u, 0x9F000u, 0x9F000u, \
+    0x9F000u, 0x9F000u, 0x9F000u, 0x9F000u, 0x9F000u, 0x9F000u, 0x9F000u, \
+    0x9F000u, 0x9F000u, 0x9F000u, 0x9F000u, 0x9F000u, 0x9F000u, 0x9F000u, \
+    0x9F000u, 0x9F000u,                 /* OBJ_UP0, OBJ_UP1: pooled (storage.c: no pair; not read) */ \
     0xFC000u}                          /* OBJ_BLE: the radio's address and pairing, in Felucca's settings pair */
-/* the projects' objects pooled (fm1-base storage.c, 2026-10-31): 20 sectors from 0x97000 for the three slots' 21
- * objects, which until 0.12 had a pair each (42 sectors, to 0xC0FFF: the map above, kept for that), so a project of a
- * few KB takes two sectors and the slots share the room; three of 15 KB packed always fit (MEMORY FULL past the room:
- * project.c). The A/B pairs' copies move into the pool at the first boot (st_pool_boot); 0xAB000..0xC0FFF (22
- * sectors, 88 KB) are then free, and the nine after them: the resource region */
+/* the projects' objects pooled (fm1-base storage.c): 20 sectors at 0x9F000..0xB2FFF (80 KB) for the three slots' 21
+ * objects + OBJ_UP0/OBJ_UP1, followed by the 31-sector resource region (0xB3000..0xD1FFF, 124 KB) */
 #define APP_STORE_POOL
-#define APP_STORE_POOL_BASE 0x97000u
+#define APP_STORE_POOL_BASE 0x9F000u
 #define APP_STORE_POOL_N 20u
-#define APP_STORE_POOL_OLD 42u
+#define APP_STORE_POOL_OLD 20u
 #define APP_STORE_POOL_OBJ0 OBJ_PROJ0
 #define APP_STORE_POOL_OBJN (NPROJ * PROJ_NOBJ + 2)   /* (and OBJ_UP0, OBJ_UP1) */
 /* up to 0.12 a save wrote every stream object past the packed stream as its format word alone (project.c st_flush:
  * PROJ_STREAM, 4 bytes): nothing to keep, so not moved into the pool (a stream object holds data after the word) */
 /* the resource region (fm1-base device/res.c; fm1.toml resources; tools/gen_res.py): the 909 cymbals' samples, the
- * wavetable engine's tables and the large type faces, 31 sectors from the ones the pool freed (0xAB000..0xC9FFF) */
-#define APP_RES_BASE 0xAB000u
+ * wavetable engine's tables, 216 Flora presets, 24 kits, and large type faces, 31 sectors (0xB3000..0xD1FFF) */
+#define APP_RES_BASE 0xB3000u
 #define APP_RES_SECTORS 31u
 #define APP_STORE_POOL_EMPTY(obj, p, n) \
     ((n) == 4u && ((obj) - OBJ_PROJ0) % PROJ_NOBJ >= 2u && (p)[0] == 2u && !(p)[1] && !(p)[2] && !(p)[3])

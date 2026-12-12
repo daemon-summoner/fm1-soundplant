@@ -2270,6 +2270,7 @@ int synth_held_trk(const synth_t *s, int trk)    /* (the simulator's heldT) trac
     return n;
 }
 #endif
+#define CHOKE 255u                                /* pend_note sentinel: 8 ms panic choke (synth_choke_all) */
 void synth_all_off(synth_t *s, int trk)
 {
     for (int i = 0; i < NVOICE; i++) {
@@ -2285,6 +2286,24 @@ void synth_all_off(synth_t *s, int trk)
             s->t[i].mono_n = 0;
             s->t[i].mono_voice = -1;
         }
+}
+void synth_choke_all(synth_t *s)
+{
+    synth_all_off(s, -1);
+    for (int i = 0; i < NVOICE; i++) {
+        voice_t *v = &s->v[i];
+        if (!v_sounding(v))
+            continue;
+        if (v->steal_phase == 1) {
+            v->steal_phase = 0;
+            v->sg_step = 0.0f;
+        }
+        v->held = 0;
+        if (v->amp.stage != ENV_OFF)
+            v->amp.stage = ENV_RELEASE;
+        v->pend_note = CHOKE;
+        v->env_in[3] = -1;
+    }
 }
 void synth_bend(synth_t *s, int trk, int cents)
 {
@@ -3086,6 +3105,8 @@ static void voice_chunk(synth_t *s, voice_t *v)
                 sec *= 1.0f + v->kan_e * (float)c->drift * (0.25f / 127.0f);
             *co[i] = (i & 3) == 0 ? env_rate(sec) : (i & 3) == 2 ? x : env_coef(sec);
         }
+        if (v->pend_note == CHOKE)
+            c->amp_rc = env_coef(0.008f);
     }
 
     /* Filter */

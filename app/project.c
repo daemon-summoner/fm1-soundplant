@@ -452,7 +452,7 @@ void project_random_sounds(uint32_t seed)
 #define CPU_396 4u                                     /* rsv[3]: the CPU at 396 MHz from the next start (Setup's CPU:
                                                         * app_cpu_396 below; 360 by default) */
 #define RSV3_MOTION_STILL 32u                          /* rsv[3]: pages.c MOTION_STILL */
-#define DEV_BITS3 (1u | 2u | CPU_396 | RSV3_MOTION_STILL)   /* rsv[3]: pages.c CC_IN_ENDLESS, MOD_VIEW_OFF, CPU_396, MOTION_STILL
+#define DEV_BITS3 (1u | 2u | CPU_396 | RSV3_MOTION_STILL | 128u)   /* rsv[3]: pages.c CC_IN_ENDLESS, MOD_VIEW_OFF, CPU_396, MOTION_STILL, OTHER_CH_OFF
                                                         * (8, 16: free; LACE MODES had them for an evening: cleared at a load) */
 static struct { uint8_t theme, bits, bits3, lights, clock, notes, usb, glide; } dev;   /* (glide: rsv[9], KNOB GLIDE's bars) */
 void project_device_get(void)
@@ -1925,6 +1925,7 @@ int presets_load(void)
             if (!f || user_preset_from(&u, io_buf + 4u + i * lo, f))
                 up_empty(&u);
             memcpy(user_name[j], u.name, NAME_LEN);
+            user_name[j][NAME_LEN - 1] = 0;
             user_engine[j] = u.engine;
         }
     }
@@ -2060,7 +2061,18 @@ void project_apply(void)
         engine_set_all(t);
     for (k = 0; k < NMS; k++)
         engine_master(k, proj.master[k]);
+    if (pats.glitch.bus_flavor >= NMBUS)
+        pats.glitch.bus_flavor = MB_BOUTIQUE;
+    if (!pats.glitch.bus_custom) {
+        master_bus_defaults(pats.glitch.bus_flavor, &pats.glitch.bus_tone, &pats.glitch.bus_drive,
+                            &pats.glitch.bus_width, &pats.glitch.bus_dust);
+        pats.glitch.bus_custom = 1;
+    }
     engine_master_bus(pats.glitch.bus_flavor, pats.glitch.bus_ab);
+    engine_master_bus_param(MBP_TONE, pats.glitch.bus_tone);
+    engine_master_bus_param(MBP_DRIVE, pats.glitch.bus_drive);
+    engine_master_bus_param(MBP_WIDTH, pats.glitch.bus_width);
+    engine_master_bus_param(MBP_DUST, pats.glitch.bus_dust);
     proj.rsv[3] &= (uint8_t)~(3u << 3);                   /* (LACE MODES's bits, an evening's experiment) */
     seq.bpm = (float)proj.tempo_x10 * 0.1f;               /* at once (a save right after reads it back) */
     engine_tempo(proj.tempo_x10);

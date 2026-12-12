@@ -1,0 +1,31 @@
+# the sample knob skips empty slots on Flora Sample mode; SCRAMBLE picks only samples that are there
+wait 300
+spin ALGO 2
+expect trk 3
+tap EDIT
+# Flora source 5 = FL_SAMPLE; TP_E2 (KNOB 2) is the sample slot
+param 3 1 5
+samples build/gen/user_bank.bin
+param 3 2 11
+spin K2 1
+expect par3.2 16
+spin K2 -1
+expect par3.2 11
+param 3 2 17
+spin K2 5
+expect par3.2 18
+spin K2 -1
+expect par3.2 17
+param 3 2 25
+spin K2 -1
+expect par3.2 18
+# SEL + PLAY panic: stops ringing voices cleanly
+play 3 60 on
+wait 40
+play 3 60 off
+press SEL
+press PLAY
+release PLAY
+release SEL
+wait 80
+expect voices 0

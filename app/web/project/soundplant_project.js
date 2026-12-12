@@ -37,7 +37,7 @@ export const NPROJ = 3, NDRUM = 11, NAME_LEN = 12, NENGINE = 3, NTS = 9, NBS = 1
 export const COND_AB = 100, COND_NAB = 35, COND_FILL = COND_AB + COND_NAB, COND_LAST = COND_FILL + 4, COND_NFILL = COND_LAST + 4;
 export const COND_MAX = COND_NFILL, LEN_MAX = 160, NSC = 16;
 export const RISE_NAMES = ["off", "1 bar", "2 bars", "4 bars"], TAIL_NAMES = ["cut", "1 beat", "1 bar", "2 bars"];
-export const BUS_FLAVOR_NAMES = ["clean", "tape", "punch", "lo-fi"];
+export const BUS_FLAVOR_NAMES = ["clean", "boutique", "analog glue", "club punch", "tape warmth", "lofi vinyl", "sp grit", "dream silk"];
 export const FILL_AUTO_NAMES = ["off", "4 bars", "8 bars", "16 bars"];
 export const CHORD_MODE_NAMES = ["off", "split", "chord", "arp"];
 export const CHORD_COMPLEX_NAMES = ["triad", "7th", "9th", "open", "drop-2"];

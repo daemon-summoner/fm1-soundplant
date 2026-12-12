@@ -136,18 +136,18 @@ console.log("installer: SoundPlant's sounds into the sample bank");
     same(now[2].adpcm, L.keptOf(FACTORY)[0].adpcm) && u.said.at(-1) === "SoundPlant is installed, with its sounds.");
 }
 {
-  const img = oldBank([["big", 130000, 32000], ["small", 20000, 16000]]);   // 71 + 11 KB: + the set's 100 does not fit in the 162 KB bank
+  const img = oldBank([["big", 45000, 32000], ["small", 14000, 16000]]);    // 24 + 7.5 KB: + the set's 102 does not fit in the 130 KB bank
   const dev = new Fake(img), was = L.keptOf(img);
   const { u } = await run(dev, "room");
   const now = L.keptOf(dev.image());
   check("2. no room: asked, \"Make room\" offered, naming the sample", u.asked.length === 1 &&
     u.asked[0].choices.join() === "room,skip,cancel" && /<b>big<\/b>/.test(u.asked[0].body) && !/<b>small<\/b>/.test(u.asked[0].body));
   check("   made room: big at 22 kHz, small kept byte for byte, the factory set after them",
-    now[0].name === "big" && now[0].rate === 22050 && Math.abs(now[0].n - 130000 * 22050 / 32000) < 4 &&
+    now[0].name === "big" && now[0].rate === 22050 && Math.abs(now[0].n - 45000 * 22050 / 32000) < 4 &&
     now[1].name === "small" && same(now[1].adpcm, was[1].adpcm) && now.slice(2).length === L.NFENT);
 }
 {
-  const img = oldBank([["huge", 252000, 11025]]);                         // 131 KB at 11 kHz already: + the set's 100 does not fit
+  const img = oldBank([["huge", 200000, 11025]]);                         // 106 KB at 11 kHz already: + the set's 102 does not fit
   const dev = new Fake(img);
   const { u, st } = await run(dev, "skip");
   check("3. no room at all: asked (install without them, or cancel), nothing sent",
@@ -168,7 +168,7 @@ console.log("installer: SoundPlant's sounds into the sample bank");
   const sent = dev.sent;
   const { u } = await run(dev, "cancel");
   check("5. the set already there: nothing asked, nothing sent again", sent === 1 && dev.sent === 1 && u.asked.length === 0);
-  const full = new Fake(oldBank([["big", 200000, 32000], ["small", 20000, 16000]]));
+  const full = new Fake(oldBank([["big", 140000, 32000], ["small", 20000, 16000]]));
   const { st } = await run(full, "cancel");
   check("   \"Cancel\": before returns false (the install stops), nothing sent", st === false && full.sent === 0);
 }
@@ -235,7 +235,7 @@ const wrote = (dev) => Object.entries(WRITES).map(([c, nm]) => [nm, dev.cmds.fil
   };
   // a SoundPlant's flash: the bank in its windows (dsp/sample.h SMP_REG*: the third only until 0.18), read through them as
   // samples.c SMP_READ does, refused past the bank
-  const NEW = [[0xCA000, 0x12000], [0xE5000, 0x17000]], OLD = [...NEW, [0x93000, 0x4000]];
+  const NEW = [[0xD2000, 0xA000], [0xE5000, 0x17000]], OLD = [[0xCA000, 0x12000], [0xE5000, 0x17000], [0x93000, 0x4000]];
   class Flash extends Fake {
     constructor(img, regs) {
       super(null);
@@ -254,7 +254,7 @@ const wrote = (dev) => Object.entries(WRITES).map(([c, nm]) => [nm, dev.cmds.fil
   }
   const lib = (from, to) => { const src = LIB.replace(from, to); if (src === LIB) throw new Error(`the library's line moved: ${from}`); return src; };
   const three = "const REGIONS = [[0xCA000, 0x12000], [0xE5000, 0x17000], [0x93000, 0x4000]];";
-  const two = "const REGIONS = [[0xCA000, 0x12000], [0xE5000, 0x17000]];";
+  const two = "const REGIONS = [[0xD2000, 0xA000], [0xE5000, 0x17000]];";
   const as18 = (src) => new Function(src + "\nreturn { userBank };")().userBank;
   const v3 = as18(lib(two, three));
   const v2 = as18(lib(two, three).replace("const BLK = 128, BLK_V2 = 64;", "const BLK = 64, BLK_V2 = 64;").replace("BANK_VER = 3;", "BANK_VER = 2;"));
@@ -282,20 +282,20 @@ const wrote = (dev) => Object.entries(WRITES).map(([c, nm]) => [nm, dev.cmds.fil
   }
 }
 {
-  // 0.18's bank: three windows (180 KB), its header made for them; the user's sample and the set, 172 KB in all
-  const src = LIB.replace("const REGIONS = [[0xCA000, 0x12000], [0xE5000, 0x17000]];",
+  // Pre-2.0 bank (180 KB) too full for 2.0's 132 KB: wide (60000 @ 32 kHz -> 32 KB + 102 KB factory = 134 KB)
+  const src = LIB.replace("const REGIONS = [[0xD2000, 0xA000], [0xE5000, 0x17000]];",
                           "const REGIONS = [[0xCA000, 0x12000], [0xE5000, 0x17000], [0x93000, 0x4000]];");
   if (src === LIB) throw new Error("0.18's bank: the library's REGIONS line moved");
   const L18 = new Function(src + "\nreturn { userBank };")();
-  const img = L18.userBank([{ name: "wide", s: Int16Array.from({ length: 135000 }, rnd), root: 60, loop: null, bars: 0,
+  const img = L18.userBank([{ name: "wide", s: Int16Array.from({ length: 60000 }, rnd), root: 60, loop: null, bars: 0,
     rate: 32000 }, ...L.keptOf(FACTORY)]);
   const dev = new Fake(img);
   const { u } = await run(dev, "room");
   const now = L.keptOf(dev.image()), h = L.parseHeader(dev.bank.subarray(0, L.BANK_HDR));
-  check(`6. 0.18's bank too full for 0.19's (${Math.round(img.length / 1024)} KB): asked, "Make room" offered, naming it`,
+  check(`6. old bank too full for 2.1's (${Math.round(img.length / 1024)} KB): asked, "Make room" offered, naming it`,
     img.length > L.BANK_SIZE && u.asked.length === 1 && u.asked[0].choices.join() === "room,skip,cancel" &&
-    /0\.19/.test(u.asked[0].body) && /<b>wide<\/b>/.test(u.asked[0].body));
-  check("   made room: wide at 22 kHz, the set after it, the bank made for 164 KB",
+    /2\.1/.test(u.asked[0].body) && /<b>wide<\/b>/.test(u.asked[0].body));
+  check("   made room: wide at 22 kHz, the set after it, the bank made for 132 KB",
     dev.sent === 1 && now[0].name === "wide" && now[0].rate === 22050 && now.slice(1).length === L.NFENT &&
     now.slice(1).every(L.isFactory) && new DataView(dev.bank.buffer).getUint32(16, true) === L.BANK_SIZE &&
     h.dataLen <= L.BANK_SIZE - L.BANK_HDR);
@@ -314,7 +314,7 @@ const wrote = (dev) => Object.entries(WRITES).map(([c, nm]) => [nm, dev.cmds.fil
   check("7. slice points: the set added beside them, the points kept (and a sample without none)", u.asked.length === 0 &&
     now[0].name === "chop" && JSON.stringify(now[0].cuts) === "[0,20000,40000]" && now[1].cuts === null &&
     same(now[0].adpcm, L.keptOf(img)[0].adpcm) && now.slice(2).length === L.NFENT);
-  const img2 = L.userBank([pts(130000, 32000, [0, 20000, 40000], "bigchop"), pts(20000, 16000, [0, 65536 - 20000], "smallchop")]);
+  const img2 = L.userBank([pts(45000, 32000, [0, 20000, 40000], "bigchop"), pts(14000, 16000, [0, 65536 - 20000], "smallchop")]);
   const dev2 = new Fake(img2);
   await run(dev2, "room");
   const now2 = L.keptOf(dev2.image());

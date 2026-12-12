@@ -25,6 +25,7 @@ enum { AUX_BRAIN = NTRK, AUX_PUNCH, AUX_FX1, AUX_FX2, AUX_WEAVE, NALLTRK };   /*
 #define SONG_BARS 64                  /* the most bars a song slot plays */
 #define NLANE 96                      /* parameter lock lanes (the whole project) */
 #define NDRUM 11                      /* drumline keys: the black keys (a model instance each) */
+#define KIT_NOTE0 36                  /* a kit's sounds over MIDI, in and out: sound i on note 36 + i (C1 up) */
 #define PPS 24                        /* ticks a step (a sixteenth at scale 1): nudge and lengths count in these */
 
 /* step components: the OP-XY's 14, in the cheat sheet's order, then SoundPlant's flam (append only: saved with the
@@ -428,9 +429,14 @@ typedef struct {
     uint8_t latch;                    /* 1 = glitch keys latch */
     uint8_t gate_pat;                 /* 0..7 trance-gate rhythmic pattern */
     uint8_t stair_mode;               /* 0 = scale steps, 1 = semitones, 2 = fifths */
-    uint8_t bus_flavor;               /* fx.h MB_* Boutique Master Bus flavor (0..3) */
+    uint8_t bus_flavor;               /* fx.h MB_* Boutique Master Bus preset (0..NMBUS-1) */
     uint8_t bus_ab;                   /* 1 = B (active), 0 = A (clean bypass) */
-    uint8_t rsv[8];
+    uint8_t bus_tone;                 /* 0..127 editable warmth/air tilt (64 = preset default) */
+    uint8_t bus_drive;                /* 0..127 editable analog tube/tape/record saturation */
+    uint8_t bus_width;                /* 0..127 editable mono-safe stereo spread */
+    uint8_t bus_dust;                 /* 0..127 editable signal-gated vinyl dust specks & texture */
+    uint8_t bus_custom;               /* 0 = legacy save (load preset defaults), 1 = user-editable values active */
+    uint8_t rsv[3];
 } glitch_cfg_t;                       /* 16 bytes */
 
 void chord_cfg_init(chord_cfg_t *c);

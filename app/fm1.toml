@@ -15,8 +15,10 @@ usb_audio_first = true         # the audio streaming interface listed first (mac
 usb_audio_out = false
 usb_audio_channels = 10        # the master on 1 and 2, tracks 1..8 on 3..10 (each at its level, before its pan: engine.c TRK_TAP); 44.1 kHz
 usb_host = false               # the USB port as a MIDI host (Setup's USB PORT; 0.10 to 0.18): off since 0.19, its 3.8 KB of flash for the engines
-app_end = 0x97000              # the app area to 0x97000 (fm1-base's bigger slot): 16 KB more, what was PLAT_XDATA0, the sample bank's
-                               # third window until 0.19 (the bank 164 KB since: dsp/sample.h); the projects, presets and resources stay
+app_end = 0x9F000              # the app area to 0x9F000 (+32 KB over 0x97000 -> 630,716 B app slot, ~35 KB free flash):
+                               # shifts the 80 KB project pool to 0x9F000..0xB2FFF, the 124 KB res.bin to 0xB3000..0xD1FFF,
+                               # and trims the user sample bank from 164 KB to 132 KB (0xD2000..0xDBFFF + PLAT_XDATA1)
+app_clear_end = 0xB3000        # erase [0x9F000, 0xB3000) when installing over a smaller app slot so the pooled store starts clean
 mirror = false                 # the screen and the panel on a computer over USB: off since 0.19, its RAM (~7.8 KB) for tulle's grains
                                # and the strings' ensemble. A development build with it, without Bluetooth (room enough):
                                # FM1B_MIRROR=1 ./build.sh --no-ble (build/soundplant-usb.fwsc)
@@ -59,14 +61,14 @@ resources = "{gen}/res.bin"
 resources_what = "the 909 cymbals, the wavetables and the large type"   # (the installer's words: "Writing the 909 cymbals ...")
 resources_what_ja = "909 のシンバル、ウェーブテーブル、大きな文字"
 # the site
-tagline = "LOOM-8 fork • 9-genre beat machine & bard RPG"
+tagline = "All-in-one FM-1 super-synth, beat lab & bard RPG"
 repo = "https://github.com/daemon-summoner/fm1-soundplant"
 licence = "GPL-3.0-only"        # (the acid engine, dsp/bass303.c: the firmware as a whole; most files MPL-2.0: LICENSING.md)
 credits = "Built on fm1-base and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments). Knit's unison (the supersaw): after NuSaw (MIT). Tartan: Chordism (schwung-chordism, MIT). Cane and voile: Mutable Instruments Braids by Emilie Gillet (MIT). Acid: X0X's 303, from Open303 by Robin Schmidt (MIT), with jc303's Devilfish ranges by midilab and dm-Rat's RAT drive by Dave Mollen (GPL-3.0). Reverb: the plate after 9W9 by athousanddetails (with permission), the PlayStation modes PSXVerb (MIT). The 909 kick, snare and clap: renders of 9W9 by athousanddetails (with permission); the 909 models: 9W9's circuits (GPL-3.0); the hat and the 909 cymbals: ER-99's samples by Matthew Cieplak, through 9W9 (GPL-3.0). The x drums: after MACHINEDRUM by Omodaka9375 (MIT); sophie: Sophie by Matt Estela (MIT); clang: digisophie (MIT). Bluetooth: Optimist's stack by Henri David (MPL-2.0), with Android's SBC encoder (Apache-2.0), micro-ecc by Kenneth MacKay (BSD-2-Clause) and the radio's set-up after JieLi's AC79 SDK (Apache-2.0). The singing bowl: hollandm on Freesound (CC0). Fonts: Barlow, Terminus (SIL OFL 1.1)."
 
 # firmware.json, for firmware hubs (fm1-base docs/FIRMWARE-JSON.md)
 author = "daemon-summoner"
-description = "SoundPlant 2.0 is a powerhouse LOOM-8 fork turning the M-VAVE FM-1 into an 8-track algorithmic beat machine, unified Flora super-synth (216 presets, 25 drum kits), and 6-stage roguelike 8-Bard RPG. Load 9 genre templates (House, DnB, LoFi, Trap, Synthwave, IDM, Atmo, Hyperpop, Chiptune) full or groove-only, lock tracks, fire fills/breaks/sound-swaps live, and commit straight to a 256-step sequencer. Includes 4-mode Gen Suite, Chord Studio, 24-key Glitch Lab, Gullfoss-style 4-band Boutique master bus + Polish, 10-ch USB audio, BLE audio/MIDI, and custom samples/wavetables."
+description = "SoundPlant 2.1 is the ultimate all-in-one FM-1 studio for sound designers, beatmakers, performers, and songwriters. Play a deep super-synth with arps, Chord Studio, and 4-mode generators, or run a full 8-track beat lab where every melodic track gets its own unified Flora synth (216 presets, 25 kits). Build beats from scratch, load 9-genre algorithmic templates (full or groove-only) with live lock/fill/swap/break keys, perform with 24-key Glitch Lab, 256-step sequencer, 8-preset Auto-Silk & LoFi Vinyl master, 10-ch USB/BLE, and a 6-stage Roguelike 8-Bard RPG. Proudly forked from LOOM-8."
 tags = ["groovebox", "drum-machine", "sequencer", "synth", "generative", "game", "chords", "sampler", "midi"]
 install = "https://daemon-summoner.github.io/fm1-soundplant/install/"
 site = "https://daemon-summoner.github.io/fm1-soundplant/"

@@ -41,7 +41,7 @@ static void say_as(const char *a, const char *b, uint32_t flags)
     {
         static const char DONE[] =
             "SAVED\0CLEARED\0COPIED\0PASTED\0ROTATED\0DUPLICATED\0RECORDED\0"
-            "LOCKS CLEARED\0NEW PROJECT\0LOADED\0SCRAMBLED\0"
+            "LOCKS CLEARED\0STEP CLEARED\0STEPS CLEARED\0NEW PROJECT\0LOADED\0SCRAMBLED\0"
             "RESET\0INSERTED\0DELETED\0PRESET SAVED\0ALL NOTES OFF\0REMOVED\0WOVEN\0";
         const char *m = ui.msg[0];
         ui.msg_kind = AL_INFO;
@@ -1081,8 +1081,13 @@ static void rec_down(void)                       /* REC pressed while playing: m
 }
 static void rec_up(void)
 {
-    if (ui.rec_held && !ui.rec_latched)
-        rec_end();
+    if (ui.rec_held && !ui.rec_latched) {
+        if (plat_ms() - ui.btn_t[B_REC] < REC_TAP_MS) {   /* a tap: recording stays on until REC again */
+            ui.rec_latched = 1;
+            say("RECORDING", "press REC to stop");
+        } else
+            rec_end();
+    }
     ui.rec_held = 0;
 }
 /* REC held: the knobs are the record settings (turning one means the release does nothing else) */
@@ -1428,6 +1433,27 @@ static void step_clear_locks_held(void)
     say("LOCKS CLEARED", 0);
     mark_dirty();
 }
+static void step_clear_held(void)                /* a held step's list, CLEAR STEP: every held step's notes and locks */
+{
+    int trk = sel_trk(), pt = cur_pat(trk), n = 0;
+    undo_keep();
+    for (int i = 0; i < 16; i++)
+        if (ui.held >> i & 1u) {
+            const int s = step_shown(i);
+            step_t *st = pat_stw(&pats, tpat(trk), s);
+            if (is_drum(trk))
+                for (int k = 1; k <= NDRUM; k++)
+                    if (kit_has(st, k))
+                        hit_sound_off(trk, pt, s, k - 1);
+            memset(st, 0, sizeof *st);
+            st->vel = 100;
+            step_clear_locks(pats.lane, trk, pt, s);
+            n++;
+        }
+    ui.held_used = 1;
+    say(n > 1 ? "STEPS CLEARED" : "STEP CLEARED", 0);
+    mark_dirty();
+}
 /* step record: the cursor starts after the pattern's last written step (step 1 if it is empty or full) */
 static void step_rec_start(void)
 {
@@ -1670,6 +1696,10 @@ static void scene_go(int n, int when)
     engine_scene(n, playing() ? when : SCENE_NOW);
     proj.scene = (uint8_t)n;
 }
+static int scene_when(void)                      /* SWITCH SCENES AT: next bar, or T1's pattern's end (PRESETS too) */
+{
+    return proj.rsv[2] & SCENES_AT_END ? SCENE_END : SCENE_BAR;
+}
 static int scene_aim(void) { return seq.cue < NSCENE ? seq.cue : cur_scene(); }   /* the knob steps from the cue */
 static int scene_next(int d)                     /* PRESETS (HOME held anywhere, Arrange alone): the next scene in use
                                                   * from the cue, round; it makes none (a white key does: #28) */
@@ -1693,7 +1723,7 @@ static void scene_key(int k, int w, int when)    /* a white key on Arrange; agai
         when = SCENE_NOW;
     else if (playing() && w != cur_scene()) {
         num_s((uint32_t)w + 1u, s_cat(t, "S"));
-        sp_msg(t, when == SCENE_END ? "at the end" : "next bar", 0);
+        sp_msg(t, when == SCENE_END ? "at T1 end" : "next bar", 0);
     }
     scene_go(w, when);
 }
@@ -1736,12 +1766,15 @@ static void track_select(int t)
     ui.mod_learn = 0;
     if (t == AUX_MOD) {                          /* the MOD track: its page (Arrange, Song and GLO's stay) */
         int b = PAGE_BTN[page_group(ui.page)].btn;
-        if (b != B_HOME && b != B_GLO)
+        if (b != B_HOME && b != B_GLO && ui.page != P_MOD) {
+            ui.mod_from = ui.page;
             ui.page = P_MOD;
-    } else if (was_mod && ui.page == P_MOD)
-        ui.page = P_STEPS;
-    else {                                       /* a track with fewer pages: back to the button's first */
-        int g = page_group(ui.page);
+        }
+    } else {                                     /* a track with fewer pages: back to the button's first */
+        int g;
+        if (was_mod && ui.page == P_MOD)         /* off the MOD track: the page it was reached from */
+            ui.page = ui.mod_from > P_SONG && ui.mod_from != P_MOD ? ui.mod_from : P_STEPS;
+        g = page_group(ui.page);
         if (grp_index(ui.page) < 0)
             ui.page = (uint8_t)grp_page(g, 0);
     }
@@ -2042,7 +2075,7 @@ static void key_down(int k)
                     return;
                 }
             }
-            scene_key(k, ui.scene_pg * 16 + w, proj.rsv[2] & SCENES_AT_END ? SCENE_END : SCENE_BAR);
+            scene_key(k, ui.scene_pg * 16 + w, scene_when());
         } else if (b >= 0 && b < NSEQT) {
             ui.kmode[k] = KM_MUTE;
             ui.knote[k] = (uint8_t)b;
@@ -2499,7 +2532,9 @@ static int save_project(int slot);
 static void save_user_preset(int slot);
 static void page_button(int b)
 {
-    if (mod_sel() && (b == B_SEQ || b == B_EDIT)) {   /* the MOD track: its one page (no sound to edit) */
+    if (mod_sel() && (b == B_SEQ || b == B_EDIT)) {   /* the MOD track: its one page (no sound to edit); leaving it
+                                                       * with ALGORITHM, the button's page */
+        ui.mod_from = b == B_EDIT ? P_ENGINE : P_STEPS;
         ui.page = P_MOD;
         ui.touched = -1;
         ui.held = 0;
@@ -3424,9 +3459,32 @@ static void knob_clear(int k)
     say(n ? "CLEARED" : "NOTHING TO CLEAR", tp_info_par(p, proj.trk[trk].par)->name);
 }
 /* a track's parameter turned by e: its value then (the centre catch on a centred one) */
+/* a sample knob turned by e: a step a slot, past the empty ones, staying on the last one there */
+static __attribute__((noinline)) int smp_turn(int v, int32_t e)
+{
+    const int d = e > 0 ? 1 : -1, m = smp_slots();
+    for (int32_t s = e > 0 ? e : -e; s > 0; s--) {
+        int n = v + d;
+        while (n >= 0 && n < m && !smp_get(n))
+            n += d;
+        if (n < 0 || n >= m)
+            break;
+        v = n;
+    }
+    return v;
+}
+static int smp_there(int v)                      /* a random sample: v if it is there, else the next one there */
+{
+    if (smp_get(v))
+        return v;
+    const int n = smp_turn(v, 1);
+    return n != v ? n : smp_turn(v, -1);
+}
 static int tp_turn(int trk, int p, int k, int32_t e)
 {
     const int raw = proj.trk[trk].par[p], v = (p == TP_TILT && raw == 0) ? 64 : raw, nv = v + (int)e;
+    if (tp_info_par(p, proj.trk[trk].par)->kind == PK_SAMPLE)
+        return smp_turn(v, e);
     return tp_centred(trk, p) ? centre_catch(k, v, nv, 64) : nv;
 }
 /* HOME held, a knob turned: that knob back to its default, said ("melodic", "off"): a track's parameter tp_info's (a
@@ -3883,25 +3941,25 @@ static const beat_tpl_t BEAT_TPL[9] = {
     {172, GR_SWING, 3, MB_PUNCH, 0, {
         {7, 8, 0}, {33, 37, 29}, {17, 16, 19}, {49, 28, 20}, {64, 58, 60}, {6, 66, 67}, {71, 68, 66}}},
     /* 2: LOFI — Lofi Dust (k=4) */
-    {82, GR_LAZY, 4, MB_TAPE, 42, {
+    {82, GR_LAZY, 4, MB_LOFI, 42, {
         {10, 0, 3}, {38, 31, 39}, {21, 54, 25}, {51, 40, 41}, {63, 44, 65}, {52, 53, 37}, {61, 31, 57}}},
     /* 3: TRAP — Trap 808 (k=5) */
     {140, GR_SWING, 5, MB_PUNCH, 8, {
         {1, 2, 0}, {48, 41, 34}, {21, 14, 45}, {53, 49, 56}, {58, 59, 65}, {26, 40, 7}, {71, 48, 58}}},
     /* 4: SYNTHWAVE — Synthwave (k=6) */
-    {112, GR_SWING, 6, MB_GLUE, 0, {
+    {112, GR_SWING, 6, MB_TAPE, 0, {
         {4, 3, 0}, {30, 62, 57}, {47, 46, 40}, {16, 26, 15}, {57, 62, 25}, {69, 27, 37}, {69, 71, 30}}},
     /* 5: IDM — Glitch IDM (k=7) */
-    {128, GR_SWING, 7, MB_GLUE, 12, {
+    {128, GR_SWING, 7, MB_GRIT, 12, {
         {8, 9, 6}, {42, 51, 36}, {50, 49, 52}, {67, 19, 17}, {63, 60, 61}, {68, 24, 45}, {66, 69, 70}}},
     /* 6: ATMO — Atmo Perc (k=8) */
-    {94, GR_SWING, 8, MB_TAPE, 0, {
+    {94, GR_SWING, 8, MB_SILK, 0, {
         {0, 10, 7}, {61, 59, 36}, {53, 49, 45}, {19, 21, 25}, {60, 65, 63}, {51, 42, 44}, {71, 57, 58}}},
     /* 7: HYPERPOP — Hyperpop (k=9) */
     {158, GR_SWING, 9, MB_PUNCH, 0, {
         {11, 2, 6}, {32, 29, 42}, {18, 15, 14}, {50, 55, 56}, {61, 35, 57}, {17, 22, 67}, {70, 68, 71}}},
     /* 8: CHIPTUNE — 8-Bit Chip (k=10) */
-    {144, GR_SWING, 10, MB_CLEAN, 0, {
+    {144, GR_SWING, 10, MB_GLUE, 0, {
         {12, 13, 0}, {35, 56, 42}, {55, 22, 47}, {23, 24, 22}, {18, 56, 35}, {70, 69, 50}, {69, 70, 71}}},
 };
 
@@ -3938,7 +3996,14 @@ static void beat_apply_sounds(int st, uint32_t seed, const uint8_t ftypes[NTRK])
     set_groove_type(tp->groove);
     pats.glitch.bus_flavor = tp->bus;
     pats.glitch.bus_ab = 1;
+    master_bus_defaults(tp->bus, &pats.glitch.bus_tone, &pats.glitch.bus_drive,
+                        &pats.glitch.bus_width, &pats.glitch.bus_dust);
+    pats.glitch.bus_custom = 1;
     engine_master_bus(tp->bus, 1);
+    engine_master_bus_param(MBP_TONE, pats.glitch.bus_tone);
+    engine_master_bus_param(MBP_DRIVE, pats.glitch.bus_drive);
+    engine_master_bus_param(MBP_WIDTH, pats.glitch.bus_width);
+    engine_master_bus_param(MBP_DUST, pats.glitch.bus_dust);
     if (proj.master[MS_POLISH] < 52) {
         proj.master[MS_POLISH] = 52;
         engine_master(MS_POLISH, 52);
@@ -4044,7 +4109,7 @@ UI_FN void presets(int32_t e)
     }
     switch (ui.page) {
     case P_ARRANGE:
-        scene_go(scene_next(d), SCENE_BAR);
+        scene_go(scene_next(d), scene_when());
         break;
     case P_SONG:
         song_knob(0, d);
@@ -4110,7 +4175,14 @@ UI_FN void presets(int32_t e)
     case P_MASTER: case P_MASTER3:
         pats.glitch.bus_flavor = (uint8_t)((pats.glitch.bus_flavor + d + NMBUS) % NMBUS);
         pats.glitch.bus_ab = 1;
+        master_bus_defaults(pats.glitch.bus_flavor, &pats.glitch.bus_tone, &pats.glitch.bus_drive,
+                            &pats.glitch.bus_width, &pats.glitch.bus_dust);
+        pats.glitch.bus_custom = 1;
         engine_master_bus(pats.glitch.bus_flavor, pats.glitch.bus_ab);
+        engine_master_bus_param(MBP_TONE, pats.glitch.bus_tone);
+        engine_master_bus_param(MBP_DRIVE, pats.glitch.bus_drive);
+        engine_master_bus_param(MBP_WIDTH, pats.glitch.bus_width);
+        engine_master_bus_param(MBP_DUST, pats.glitch.bus_dust);
         mark_dirty();
         say("BUS", MBUS_NAME[pats.glitch.bus_flavor]);
         break;
@@ -4174,6 +4246,7 @@ static void ask_end(int yes)
 /* each button's list (GLO's Setup its own) opens on the row used last: the row itself, found again by what it is
  * (rows come and go: PASTE after a COPY), until the FM-1 is switched off */
 static struct { const char *name; uint8_t kind, id, ok; } lst_mem[NPAGE_BTN + 1];
+static uint8_t held_act;                          /* a held step's list: the action run last (not a REMOVE row); 0: none yet */
 static const char *list_sec;                    /* the reader: the section it named last (said again on entering
                                                  * another) */
 static int list_key(void)                         /* -1: not kept (a held step's list, a Bluetooth list) */
@@ -4226,6 +4299,10 @@ static void list_open(void)
         for (int r = 0; r < lst.n && a < 0; r++)
             if (lst.row[r].kind == lst_mem[k].kind && lst.row[r].id == lst_mem[k].id &&
                 (lst.row[r].name == lst_mem[k].name || s_eq(lst.row[r].name, lst_mem[k].name)))
+                a = r;
+    if (k < 0 && !lst.bt && held_act)            /* a held step's list: the action used last (CLEAR STEP, ...) */
+        for (int r = 0; r < lst.n && a < 0; r++)
+            if (lst.row[r].kind == LK_ACTION && lst.row[r].id == held_act)
                 a = r;
     for (int r = 0; r < lst.n && a < 0; r++)
         if (lst.row[r].id == A_EFFECT && lst.row[r].kind == LK_ACTION && lst.row[r].val[0] == 'i')
@@ -4288,6 +4365,10 @@ static const lset_t LSET[] = {
     {&pats.glitch.stair_mode, A_GL_STAIR, LS_ROT | LS_DIRTY, 3},
     {&pats.glitch.bus_flavor, A_BUS_FLAVOR, LS_ROT | LS_DIRTY, NMBUS},
     {&pats.glitch.bus_ab, A_BUS_AB, LS_BOOL | LS_DIRTY, 0},
+    {&pats.glitch.bus_tone, A_BUS_TONE, LS_CLAMP | LS_DIRTY, 127},
+    {&pats.glitch.bus_drive, A_BUS_DRIVE, LS_CLAMP | LS_DIRTY, 127},
+    {&pats.glitch.bus_width, A_BUS_WIDTH, LS_CLAMP | LS_DIRTY, 127},
+    {&pats.glitch.bus_dust, A_BUS_DUST, LS_CLAMP | LS_DIRTY, 127},
     {&pats.chord.latch, A_CH_LATCH, LS_BOOL | LS_DIRTY, 0},
     {&ui.ctrl_all, A_CTRL_ALL, LS_BOOL, 0},
     {&proj.rsv[2], A_LOOP_FREE, LS_BIT | LS_DIRTY, LOOP_FREE},
@@ -4299,6 +4380,7 @@ static const lset_t LSET[] = {
     {&proj.rsv[2], A_CC_OUT, LS_BIT | LS_INV | LS_DIRTY, CC_OUT_OFF},
     {&proj.rsv[2], A_SCENES_OUT, LS_BIT | LS_DIRTY, SCENES_OUT},
     {&proj.rsv[3], A_CC_IN, LS_BIT | LS_DIRTY, CC_IN_ENDLESS},
+    {&proj.rsv[3], A_OTHER_CH, LS_BIT | LS_DIRTY, OTHER_CH_OFF},
     {&proj.rsv[3], A_MOTION, LS_BIT | LS_DIRTY, MOTION_STILL},
     {&proj.rsv[3], A_MOD_VIEW, LS_BIT | LS_INV | LS_DIRTY, MOD_VIEW_OFF},
 };
@@ -4317,7 +4399,23 @@ static int list_set(int id, int d)
         }
         *r->p = (uint8_t)v;
         switch (id) {
-        case A_BUS_FLAVOR: case A_BUS_AB: engine_master_bus(pats.glitch.bus_flavor, pats.glitch.bus_ab); break;
+        case A_BUS_FLAVOR:
+            master_bus_defaults(pats.glitch.bus_flavor, &pats.glitch.bus_tone, &pats.glitch.bus_drive,
+                                &pats.glitch.bus_width, &pats.glitch.bus_dust);
+            pats.glitch.bus_custom = 1;
+            engine_master_bus(pats.glitch.bus_flavor, pats.glitch.bus_ab);
+            engine_master_bus_param(MBP_TONE, pats.glitch.bus_tone);
+            engine_master_bus_param(MBP_DRIVE, pats.glitch.bus_drive);
+            engine_master_bus_param(MBP_WIDTH, pats.glitch.bus_width);
+            engine_master_bus_param(MBP_DUST, pats.glitch.bus_dust);
+            break;
+        case A_BUS_AB:
+            engine_master_bus(pats.glitch.bus_flavor, pats.glitch.bus_ab);
+            break;
+        case A_BUS_TONE: case A_BUS_DRIVE: case A_BUS_WIDTH: case A_BUS_DUST:
+            pats.glitch.bus_custom = 1;
+            engine_master_bus_param(id - A_BUS_TONE, v);
+            break;
         case A_CH_LATCH:
             if (!pats.chord.latch)
                 engine_chord_all_off();
@@ -5163,6 +5261,8 @@ UI_FN void act_scramble(void)                   /* a random sound: the engine st
             const tp_info_t *in = tp_info_par(q, par);
             r = r * 1664525u + 1013904223u;
             par[q] = (uint8_t)(in->lo + (int)((r >> 8) % (uint32_t)(in->hi - in->lo + 1)));
+            if (in->kind == PK_SAMPLE)
+                par[q] = (uint8_t)smp_there(par[q]);
         }
         engine_set_all(trk);
         mark_dirty();
@@ -5186,6 +5286,8 @@ UI_FN void act_scramble(void)                   /* a random sound: the engine st
         if (P[i] == TP_A || P[i] == TP_S)
             v = in->lo + (v - in->lo) / 2 + (P[i] == TP_S ? span / 3 : 0);
         par[P[i]] = (uint8_t)clampi(v, in->lo, in->hi);
+        if (in->kind == PK_SAMPLE)
+            par[P[i]] = (uint8_t)smp_there(par[P[i]]);
     }
     memset(proj.trk[trk].name, 0, NAME_LEN);
     engine_set_all(trk);
@@ -5820,6 +5922,7 @@ static void action_run(int a)
     case A_SL_ADD: case A_SL_REMOVE: sl_edit(a == A_SL_ADD ? CE_ADD : CE_REMOVE, 0); break;
     case A_SL_START: case A_SL_SAMPLE: sl_edit(a == A_SL_START ? CE_START : CE_CLEAR, 4 << ui.sl_start); break;
     case A_CLEAR_STEP_LOCKS: step_clear_locks_held(); break;
+    case A_CLEAR_STEP: step_clear_held(); break;
     case A_PASTE_BAR: case A_PASTE_STEP: case A_PASTE_LOCKS: act_paste(a == A_PASTE_LOCKS); break;
     case A_WEAVE: act_keep_weave(); break;
     case A_GEN_BAKE: {
@@ -6139,7 +6242,7 @@ static void action_run(int a)
     case A_FX_SEND: case A_PUMP_BY: case A_PUMP_REL: case A_PUMP_ACC: case A_LEVEL: case A_POLISH: case A_SCENE_AT: case A_AUTOSAVE:
     case A_MIDI_OUT: case A_MIDI_CH: case A_LOOP_FREE: case A_CC_OUT: case A_SCENES_OUT: case A_MIDI_CC: case A_USB_HOST:
     case A_KIT_FILTER:
-    case A_CC_IN: case A_MOTION: case A_GLIDE: case A_MOD_VIEW: case A_CPU: case A_SLOT_X1: case A_SLOT_X2: case A_SLOT_X3: case A_SLOT_X4:
+    case A_CC_IN: case A_OTHER_CH: case A_MOTION: case A_GLIDE: case A_MOD_VIEW: case A_CPU: case A_SLOT_X1: case A_SLOT_X2: case A_SLOT_X3: case A_SLOT_X4:
     case A_K1LEVEL: case A_KSWTO: case A_LOOP_LEAD: case A_RISE: case A_TAIL: case A_TEMPO:
     case A_ME_TGT1: case A_ME_SUS1: case A_ME_LOOP1: case A_ME_TGT2: case A_ME_SUS2: case A_ME_LOOP2: case A_SUBWAVE:
         return;   /* (ALGORITHM sets them; SEL
@@ -6243,6 +6346,8 @@ static void list_sel(void)
         lst.open = 0;                                /* (a setting or a knob: ALGORITHM changed it; SEL is back) */
         return;
     }
+    if (lst.row[lst.sel].kind == LK_ACTION && list_key() < 0 && !lst.bt && lst.row[lst.sel].id != A_REMOVE_NOTE)
+        held_act = lst.row[lst.sel].id;
     if (lst.row[lst.sel].kind == LK_ACTION || lst.row[lst.sel].kind == LK_PICK)
         action_run(lst.row[lst.sel].id);
 }
@@ -6299,6 +6404,12 @@ static int input(void)
             if ((i == B_REC || i == B_PLAY) && home_held() && !ui.ask) {
                 do_undo(i == B_PLAY);
                 ui.btn_used |= m | 1u << B_HOME;
+                continue;
+            }
+            if (i == B_PLAY && (ui.btn >> B_SEL & 1u) && !ui.ask) {   /* SEL held + PLAY: every sound stops at once */
+                engine_panic();
+                say("ALL NOTES OFF", 0);
+                ui.btn_used |= m | 1u << B_SEL;
                 continue;
             }
 
@@ -6434,7 +6545,7 @@ static int input(void)
     }
     if ((e = ev[EN_PRESET]) != 0) {
         if (home_held())
-            scene_go(scene_next(e > 0 ? 1 : -1), SCENE_BAR);
+            scene_go(scene_next(e > 0 ? 1 : -1), scene_when());
         else
             presets(e);
     }
@@ -7375,7 +7486,8 @@ void ui_frame(void)
         if (ui.bar * 16 >= tp_len(tpat(sel_trk())))
             ui.bar = 0;
     }
-    eng_midi_trk = (uint8_t)inst_trk();          /* channels 12-16's track, for midi_track() in the interrupt */
+    eng_midi_trk = proj.rsv[3] & OTHER_CH_OFF ? 0xFFu : (uint8_t)inst_trk();   /* channels 12-16's track (none: OTHER
+                                                 * CHANNELS ignore), for the interrupt's midi_in */
     cc_in_drain();                               /* MIDI in: the CC map, the scenes (midicc.c) */
     sl_tick();                                   /* (a Program Change may have taken the Slices page away) */
     if (seq.rec && playing() && steps_page(ui.page) && is_seqt(sel_trk()) && !ui.held &&

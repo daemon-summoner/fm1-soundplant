@@ -2238,8 +2238,8 @@ int main(void)
                 active_differ = 0;
             }
         }
-        check("all 5 bus flavors finite, bounded <= 1.05, low DC, audible", flavors_ok);
-        check("all 4 active bus flavors measurably shape audio vs MB_CLEAN", active_differ);
+        check("all 8 bus flavors finite, bounded <= 1.05, low DC, audible", flavors_ok);
+        check("all 7 active bus flavors measurably shape audio vs MB_CLEAN", active_differ);
         snprintf(name, sizeof name, "MB_BOUTIQUE mono-sub tightens 60 Hz side (%.2f -> %.2f)",
                  (double)clean_sub_side, (double)bout_sub_side);
         check(name, bout_sub_side < clean_sub_side * 0.5f);
@@ -2297,6 +2297,72 @@ int main(void)
                     hot_ok = 0;
         }
         check("hot flavor & A/B toggling mid-stream stays finite and <= 1.05", hot_ok);
+
+        /* Editable master bus trims + LoFi Vinyl high roll-off and signal-gated dust */
+        {
+            static float lf_d0[BLK * 64], lf_d1[BLK * 64], lf_hi[BLK * 32], cl_hi[BLK * 32];
+            float hi_lf = 0.0f, hi_cl = 0.0f, dust_diff = 0.0f, tail_max = 0.0f;
+            MS_INIT();
+            master_set_bus(ms, MB_CLEAN, 1);
+            for (b = 0; b < 32; b++) {
+                for (i = 0; i < BLK; i++) {
+                    float s = 0.25f * fm_sin_turns((float)(b * BLK + i) * (10000.0f / SR));
+                    pl[i] = pr[i] = 0.0f; ml[i] = mr[i] = s;
+                }
+                master_process(ms, pl, pr, ml, mr, cl_hi + b * BLK, or2, BLK);
+            }
+            MS_INIT();
+            master_set_bus(ms, MB_LOFI, 1);
+            master_set_bus_param(ms, MBP_DUST, 0);
+            for (b = 0; b < 32; b++) {
+                for (i = 0; i < BLK; i++) {
+                    float s = 0.25f * fm_sin_turns((float)(b * BLK + i) * (10000.0f / SR));
+                    pl[i] = pr[i] = 0.0f; ml[i] = mr[i] = s;
+                }
+                master_process(ms, pl, pr, ml, mr, lf_hi + b * BLK, or2, BLK);
+            }
+            for (i = BLK * 16; i < BLK * 32; i++) {
+                hi_cl += cl_hi[i] * cl_hi[i];
+                hi_lf += lf_hi[i] * lf_hi[i];
+            }
+            check("MB_LOFI rolls off 10 kHz glare smoothly vs MB_CLEAN", hi_lf < hi_cl * 0.72f);
+
+            /* Dust=0 vs Dust=100 on live signal, then fades to true silence when audio stops */
+            MS_INIT();
+            master_set_bus(ms, MB_LOFI, 1);
+            master_set_bus_param(ms, MBP_DUST, 0);
+            for (b = 0; b < 64; b++) {
+                for (i = 0; i < BLK; i++) {
+                    float s = 0.20f * fm_sin_turns((float)(b * BLK + i) * (220.0f / SR));
+                    pl[i] = pr[i] = 0.0f; ml[i] = mr[i] = s;
+                }
+                master_process(ms, pl, pr, ml, mr, lf_d0 + b * BLK, or2, BLK);
+            }
+            MS_INIT();
+            master_set_bus(ms, MB_LOFI, 1);
+            master_set_bus_param(ms, MBP_DUST, 100);
+            for (b = 0; b < 64; b++) {
+                for (i = 0; i < BLK; i++) {
+                    float s = 0.20f * fm_sin_turns((float)(b * BLK + i) * (220.0f / SR));
+                    pl[i] = pr[i] = 0.0f; ml[i] = mr[i] = s;
+                }
+                master_process(ms, pl, pr, ml, mr, lf_d1 + b * BLK, or2, BLK);
+            }
+            for (i = BLK * 16; i < BLK * 64; i++) {
+                float df = lf_d1[i] - lf_d0[i];
+                dust_diff += df * df;
+            }
+            /* Feed 3 s of silence: signal-gated vinyl dust must fade back to dead silence */
+            for (b = 0; b < 600; b++) {
+                memset(pl, 0, sizeof pl); memset(pr, 0, sizeof pr);
+                memset(ml, 0, sizeof ml); memset(mr, 0, sizeof mr);
+                master_process(ms, pl, pr, ml, mr, ol2, or2, BLK);
+            }
+            for (i = 0; i < BLK; i++)
+                tail_max = fm_maxf(tail_max, fm_maxf(fm_fabsf(ol2[i]), fm_fabsf(or2[i])));
+            check("MB_LOFI editable dust adds audible vinyl texture on live audio", dust_diff > 1e-6f);
+            check("MB_LOFI vinyl dust gates down cleanly to silence when idle", tail_max < 1e-5f);
+        }
     }
     level_match();
     track_inserts();

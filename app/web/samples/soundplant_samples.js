@@ -12,7 +12,7 @@ import { livePorts, pairs, usualName, askAll } from "../../../base/web/fm1ports.
 export const RATES = [11025, 16000, 22050, 32000];
 export const AUTO = [22050, 16000, 11025];
 export const BLK = 128, BLK_V2 = 64;          // a checkpoint every BLK samples: version 3 banks (0.8); 64 in version 2
-export const REGIONS = [[0xCA000, 0x12000], [0xE5000, 0x17000]];   // (until 0.19 also [0x93000, 0x4000]: the app's since)
+export const REGIONS = [[0xD2000, 0xA000], [0xE5000, 0x17000]];   // 40 KB + 92 KB = 132 KB (app_end = 0x9F000)
 const XDATA = [1], REC_MARK = 0xF06;
 export const BANK_SIZE = REGIONS.reduce((a, r) => a + r[1], 0);
 export const BANK_HDR = 2048, BANK_MAX_DATA = BANK_SIZE - BANK_HDR, BANK_N = 32, BANK_VER = 3;
@@ -749,8 +749,8 @@ export async function sendBank(link, img, onPart) {
 // more; their level kept), the highest of AUTO that makes it fit. -> {items, cap (0: nothing changed), changed: the
 // names resampled, need: bytes} or null when even 11025 Hz is not enough (then some must go, or some of the factory set)
 const itemBytes = (it) => sampleBytes(it.adpcm ? it.n : it.s ? it.s.length : 0, it.cuts ? it.cuts.length : 0);
-export function atRateKept(it, rate) {               // a kept item at a lower rate: a new item, encoded at build
-  const x = Float64Array.from(imaDecode(it.adpcm, it.n));
+export function atRateKept(it, rate) {               // a kept item (or one already made smaller) at a lower rate: a new
+  const x = Float64Array.from(it.adpcm ? imaDecode(it.adpcm, it.n) : it.s);   // item, encoded at build
   const y = resample(x, it.rate, rate), s = new Int16Array(y.length);
   for (let i = 0; i < y.length; i++) s[i] = Math.max(-32768, Math.min(32767, Math.round(y[i])));
   const loop = it.loop ? [Math.trunc(it.loop[0] * rate / it.rate), Math.min(s.length, Math.trunc(it.loop[1] * rate / it.rate))] : null;

@@ -49,8 +49,10 @@ COLD = {
     "dsp/drumline.c": ["start", "control", "knob", "drumline_filter", "drumline_hit", "reso_set", "drumline_init",
                        "x_glide", "x_layer", "dm_knob_name",
                        # (the x models' and sophie's set-up at a hit, a choke: once a hit)
-                       "x_start", "sophie_start", "drumline_choke",
-                       "drumline_release", "drumline_amute", "drumline_sounding", "drumline_voices", "dec_k", "slot_leave"],
+                       "x_start", "sophie_start", "clang_start", "drumline_choke",
+                       "drumline_release", "drumline_amute", "drumline_sounding", "drumline_voices", "dec_k", "slot_leave",
+                       "slot_claim", "sc_claim", "xsvf_set", "alloc", "own_live", "fade_out", "volume_lin", "lp_c",
+                       "key_secs", "holds", "smp_slots"],
     "dsp/fx.c": ["fx_derive", "eq_coefs", "fx_filter", "master_set", "master_init", "comp_coefs",
                  "fx_set", "fx_init", "fx_delay_halves", "slot_set", "master_room", "biq_shelf",
                  "fx_clear", "master_clear", "coef_ms", "master_pump_ms", "fx_pick_slot",
@@ -60,12 +62,15 @@ COLD = {
                  "master_regrow", "master_need", "slot_mode", "master_tempo", "master_gr_db",
                  "master_pump_db", "master_clip_depth", "master_key", "master_group_on",
                  "master_filters_block", "mf_plan", "mf_coefs", "mf_tan",
-                 "bus_coefs", "master_set_bus", "biq_peak", "biq_shelf1"],
+                 "bus_coefs", "master_set_bus", "master_set_bus_param", "master_bus_defaults", "biq_peak", "biq_shelf1"],
     "dsp/sample.c": ["smp_user_scan", "fact_init", "smp_bank_crc", "smp_name",
                      "smp_entry", "smp_user_bytes", "smp_user_attach", "cuts_ok",
-                     "cuts_edit"],   # (the samples page's, the boot's)
+                     "cuts_edit", "smp_play", "smp_from", "cuts_valid", "smp_get", "smp_cut_at",
+                     "smp_check", "smp_wt", "smp_reg_of", "smp_crc32", "smp_crc32_more",
+                     "smp_user_drop", "cut_put"],   # (the samples page's, the boot's, note-on)
     "dsp/digisophie.c": ["ds_voice_init"],
-    "dsp/d909.c": ["d909_start", "d9_biquad_set", "d9_shape_prep", "d9_env_exp", "d909_res_ok", "pot_exp", "drive_of"],
+    "dsp/d909.c": ["d909_start", "d9_biquad_set", "d9_shape_prep", "d9_env_exp", "d909_res_ok", "pot_exp", "drive_of",
+                   "d9s_find", "d9_len", "pot_list", "d9s_rd32", "d9_ceil", "pot_lin"],
     "dsp/bench.c": [],
     "dsp/synth.c": ["tp_text_i", "tp_text_par", "tp_info_par", "tp_text", "slot_picture", "slot_info", "tp_slot_of",
                     "synth_note_off", "synth_duck_trigger", "synth_all_off",
@@ -81,6 +86,9 @@ COLD = {
                     "synth_voice_cost", "synth_glfo_restart", "synth_glfo_now", "synth_order", "synth_idle",
                     "synth_slot_nb", "synth_split", "synth_kit_scratch", "synth_slots_ring",
                     "synth_bus_reset", "synth_sounding", "synth_voices_used", "synth_slice_at", "slc_newest",
+                    # (block-rate / UI / preset helpers: never per audio sample)
+                    "synth_prepare", "dknob_of", "units_track", "fl_slice_bounds", "env_seconds",
+                    "slot_ef", "prs_blob", "lfo_lock", "lfo_ext",
                     # (the mod envelopes' set-up, once a block a track, and their targets' questions)
                     "me_coef", "menv_target_ok", "menv_target_par", "menv_targets", "menv_def",
                     "menv_defaults",
@@ -99,51 +107,9 @@ COLD = {
                   "efx_lfo_hz", "efx_fit", "efx_clear_step", "efx_delay_len", "efx_delay_blocks",
                   "dl_reset", "efx_send_run", "efx_op_coef", "efx_insert", "efx_slot_want", "rv_clear",
                   "spu_derive", "ins_nums", "big_run"],
-    "seq/pattern.c": ["pattern_init", "patterns_init", "lane_alloc", "lane_clear", "lane_count", "lane_pool_set",
-                      "lane_pool_free", "step_clear_locks", "pattern_clear_locks", "step_set_notes",
-                      "step_toggle_note", "kit_set", "kit_toggle", "kit_add", "pattern_woven", "weave_step",
-                      "notes_cross", "step_hit",
-                      "step_has_lock", "step_vel", "kit_first", "lane_pool_get", "lane_find",
-                      "modpats_init", "mod_lanes", "mod_lane_find", "mod_lane_add",
-                      "mod_lane_retarget", "step_tune", "step_tune_own", "cond_ab", "euclid",
-                      # (the step pages: taken, freed, copied, counted; a write, never a read)
-                      "pat_stw", "pat_page_new", "pat_free", "pat_copy", "pat_pages_free", "pages_used"],   # (the UI's edits, a recording's lanes, a step's weave; the pages', a pool's)
-    "seq/seq.c": ["fire_notes", "key_in", "seq_init", "bar_end", "do_start", "emit_drum", "rec_key_off",
-                  "rec_key_on", "restart", "track_reset", "seq_rec_pos", "deg_to_note", "seq_cue_pattern",
-                  "arp_stop", "keys_all_off", "seq_bar_go", "scene_read", "jump_set", "arp_fire", "kit_group",
-                  "apply_locks", "kit_emit", "step_note", "brain_note", "next_pos", "roll_fire", "step_roll_fire",
-                  "kit_lanes", "chord_at", "groove_vel", "fill_hit", "rand_wrap", "midi_on", "fill_collect",
-                  "brain_chord_of_root", "fire_off", "add_off", "sounding_off", "grid_index", "loop_release",
-                  "brain_set_near_notes", "lane_masks_make", "kit_rec_fresh", "tracks_go", "brain_shift", "arp_off",
-                  "bar_len_update", "chord_word", "brain_set_chord", "brain_set_root_notes",
-                  # (the LEDs', the pages', PLAY's, the recording's)
-                  "punch_of_key", "seq_brain_root", "seq_start_at", "seq_cue_left", "seq_rec",
-                  # (a step's, a sixteenth's, a ratchet's, a stop's, an external clock's tick: inlined into
-                  # seq_advance they were its 13 KB)
-                  "fire_step", "six_tick", "fire_sub", "step_arp_end", "stop_now", "ext_ticks",
-                  "kit_step", "rand_notes", "fire_fills",
-                  # (and seq_advance's bookkeeping once a block, most of it a look and out: the keys' queue, the
-                  # throws, the players' and FOLLOW's settings, a track's grid, its bend, the locks' ramps)
-                  "keys_play", "punch_update", "players_follow_par", "brain_follow_par", "resync", "bend_tick",
-                  "locks_tick",
-                  # (the MOD track's, a sixteenth's at most: its steps, a scene's lanes, a knob let go)
-                  "mod_tick", "mod_step", "mod_read", "mod_let_go", "mod_hands", "mod_now", "mod_under", "mod_active",
-                  "seq_mod_hand",
-                  # (UI/control/event-rate entry points and helpers)
-                  "punch_key_of", "scale_step", "scale_mask", "note_to_deg", "scale_snap", "seq_tempo",
-                  "seq_step_q8", "seq_bar_step", "punch_group_of", "seq_punch_mask", "seq_mod_value",
-                  "seq_keys_live", "seq_start", "seq_stop", "seq_continue", "seq_ext_clock", "seq_cue_scene",
-                  "seq_set_scene", "seq_morph_target", "seq_morph", "seq_key", "key_queue", "seq_key_midi",
-                  "seq_key_all_off", "seq_midi_notes_off", "seq_brain_key", "seq_punch_key",
-                  "seq_maestro_record", "seq_rec_knob", "seq_step_rec", "seq_step_add_notes", "mod_plan",
-                  # (flash for the mod envelopes: a step's, a note's, a key's, a stop's, as the rest)
-                  "rand_pool", "step_strum", "strum_learn", "maestro_play", "brain_key_in", "rec_count_in", "do_stop",
-                  "ext_tempo", "fill_slices", "resolve_set", "tonal", "weave_at", "step_off",
-                  # (the generators' and the glitch lab's button-press work, and the Perform Desk's picture of the next
-                  # bar: the UI's calls, never the audio's)
-                  "seq_chord_gen_prog", "seq_gen_style_seed", "seq_gen_reroll_track", "gen_config_track", "seq_gen_bake_pat", "seq_glitch_bake", "seq_gen_preview",
-                  "seq_gen_grow_song", "seq_gen_chord_name", "seq_gen_hist_push", "seq_gen_hist_step",
-                  "seq_gen_hist_restore"],
+    # Sequencer & pattern storage run on step/UI events (~8-16 Hz), never per audio sample: build entire unit for size.
+    "seq/pattern.c": "*",
+    "seq/seq.c": "*",
 }
 # the two FX slots' and the master's per-sample code, closed under calls (~18 KB; the 24 KB RAMTEXT region holds
 # .ram_text's ~3 KB and the second core's loop besides)
@@ -344,12 +310,16 @@ def main(src, dst, unit=None):
         Path(dst).write_text(ir)
         return 0
     funcs, glob = ir_bodies(ir)
+    whole_cold = False
     if unit:
-        names, hot = set(COLD[unit]), set()
-        missing = names - set(funcs)
-        if missing:                   # renamed or gone: the list is out of date
-            raise SystemExit(f"size_fns: {unit} defines no {sorted(missing)}")
-        names |= cold_helpers(funcs, glob, names)
+        if COLD[unit] == "*":
+            names, hot, whole_cold = set(funcs), set(), True
+        else:
+            names, hot = set(COLD[unit]), set()
+            missing = names - set(funcs)
+            if missing:                   # renamed or gone: the list is out of date
+                raise SystemExit(f"size_fns: {unit} defines no {sorted(missing)}")
+            names |= cold_helpers(funcs, glob, names)
     else:
         hot = reachable(funcs, glob)
         names = {fn for rel in SIZE_FILES for fn in definitions((SRC / rel).read_text())}
@@ -377,7 +347,7 @@ def main(src, dst, unit=None):
         ir = share_math(ir, pick)
     for g, new in made.items():
         a = groups[g] if "optsize" in groups[g].split() else "optsize " + groups[g]
-        if unit and "noinline" not in a.split():
+        if unit and not whole_cold and "noinline" not in a.split():
             a = "noinline " + a           # (inlined, a cold function would take its hot caller's code with it)
         ir += f"\nattributes #{new} = {{ minsize {a} }}\n"
     Path(dst).write_text(ir)

@@ -10,6 +10,8 @@ case $0 in */*) cd -- "${0%/*}";; esac      # (the repository: this script's fol
 : "${JIELI_TOOLCHAIN:=$HOME/.jieli/toolchain}" "${AC79_SDK:=$HOME/fw-AC79_AIoT_SDK}"
 # No machine outliner: pi32v2-llvm outlines call sequences without saving rets, so an outlined helper returns into
 # itself (the FM-1 crashed in pat_loop at start).
+# No -flto: ld.lld under the open toolchain drops mcpu=r3 / -pi32v2-large-program=true during LTO codegen, and LLVM
+# GlobalOpt narrows .noinit bootguard.magic to a 1-byte boolean so stale RAM sends the FM-1 straight into UBOOT.
 : "${FM1B_OPEN_CFLAGS=-fdata-sections -fmerge-all-constants -fno-unroll-loops -faddrsig}"
 # ld.lld (the open toolchain, fm1.toml): strings that end another share its bytes (-O2), and functions of the same code
 # are kept once (--icf=safe: never one whose address is taken, -faddrsig's tables). 3.7 KB of flash (2026-12-04)

@@ -170,6 +170,8 @@ static void key_midi(int ch, int note, int on, int vel)
     int trk = sel_trk(), t = engine_ch_tracks(ch) >> trk & 1 ? trk : -1;
     int srec = ui.rec_armed && !playing(), cmode = ui.chordmode && ui.page == P_STEPS && !is_drum(trk);
     uint8_t *m = &md[note & 127];
+    if (is_drum(trk))                              /* a kit: sound i on note 36 + i (C1 up), the key i + 1 */
+        note = note - KIT_NOTE0 + 1;
     if (!on) {                                     /* a release: let go from whatever counted it */
         if ((*m & MD_SREC) && srec)
             step_rec_key_up();
@@ -204,6 +206,32 @@ static void key_midi(int ch, int note, int on, int vel)
     }
 }
 
+/* CC 113-116 on any channel: KNOB 1-4 of the page shown (a controller's knobs follow the FM-1's). A knob on a
+ * parameter takes the value as that parameter's CC would; one on anything else (a SEL list, a lock or step, an
+ * effect's slot) takes the change as a turn: endless as it comes, absolute against the CC's last value (its first
+ * value only sets where it is). Never accelerated, never echoed out (cc_hand stays 0) */
+#define CC_PAGE_K1 113
+static uint8_t cc_page_last[4] = {0xFF, 0xFF, 0xFF, 0xFF};
+static void cc_page_knob(int k, int v)
+{
+    int tg, p = knob_target(k, &tg), d;
+    touch(k);
+    if (p >= 0) {
+        if (tg == MODT_MST)
+            cc_master(p, v);
+        else
+            cc_par(tg, p, v);
+        cc_page_last[k] = (uint8_t)v;
+        return;
+    }
+    d = cc_rel ? cc_delta(v) : cc_page_last[k] == 0xFF ? 0 : v - cc_page_last[k];
+    if (!cc_rel)
+        cc_page_last[k] = (uint8_t)v;
+    if (!d)
+        return;
+    ui.enc_t[EN_K1 + k] = plat_ms() - 1000u;   /* (a turn long after the last: accel leaves it as it is) */
+    knob_do(k, d);
+}
 static void cc_in(uint32_t pkt)
 {
     int st = (int)(pkt >> 8 & 0xFFu), ch = st & 15, ty = st & 0xF0, d1 = (int)(pkt >> 16 & 0x7Fu),
@@ -226,6 +254,12 @@ static void cc_in(uint32_t pkt)
     if (ty != 0xB0)
         return;
     cc_rel = (proj.rsv[3] & CC_IN_ENDLESS) != 0;   /* (a turn of nothing: cc_par, cc_master, cc_kit_send) */
+    if (d1 >= CC_PAGE_K1 && d1 < CC_PAGE_K1 + 4) {   /* (not on a channel ignored: OTHER CHANNELS) */
+        if (!m && ch > CH_MASTER && eng_midi_trk >= NTRK)
+            return;
+        cc_page_knob(d1 - CC_PAGE_K1, v);
+        return;
+    }
     if (m) {
         for (int t = 0; t < NTRK; t++)
             if (m >> t & 1)

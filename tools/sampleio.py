@@ -38,9 +38,8 @@ RATE_MIN, RATE_MAX = 4000, 48000
 BLK = 128                       # samples a checkpoint: a bank's since version 3 (0.8); 64 in version 2
 BLK_V2 = 64
 # the bank's windows (dsp/sample.h SMP_REG*), in the order it fills them: flash offset, size
-REGIONS = [(0xCA000, 0x12000),  # the data area after the resource region, up to the calibration (72 KB)
-           (0xE5000, 0x17000)]  # fm1-base's PLAT_XDATA1 (92 KB); until 0.19 also PLAT_XDATA0 (0x93000, 16 KB),
-                                # the app's since (fm1.toml app_end)
+REGIONS = [(0xD2000, 0xA000),   # the data area after the resource region, up to the calibration (40 KB)
+           (0xE5000, 0x17000)]  # fm1-base's PLAT_XDATA1 (92 KB); total 132 KB (app_end = 0x9F000)
 XDATA = (1,)                    # the windows where no sector may carry an update record's mark
 REC_MARK = 0xF06                # "AT" there, in a sector: an update record (base/bsp/loader/ldr_core.c)
 BANK_SIZE = sum(n for _, n in REGIONS)

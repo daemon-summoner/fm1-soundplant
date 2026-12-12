@@ -697,7 +697,7 @@ sys.stdout.write(sio.user_bank([(p["name"], p["s"], p["root"], None, p["bars"], 
     const big = (n) => zeros(n, 22050, { name: "set", flags: L.E_FACTORY });
     const fitsList = (l) => { try { L.userBank(l); return true; } catch (e) { if (e instanceof L.TooLong) return false; throw e; } };
     let nBig = 0;
-    for (let n = 380000; n > 300000; n -= 64) if (fitsList([zeros(5000, 22050, { cuts: [0, 20000] }), big(n)])) { nBig = n; break; }
+    for (let n = 380000; n > 100000; n -= 64) if (fitsList([zeros(5000, 22050, { cuts: [0, 20000] }), big(n)])) { nBig = n; break; }
     nBig += 600;                                   // (just too much for the edge at 22050, enough once it is 16000)
     let tried = 0, made = 0, held = 0, wrong = 0;
     for (let n0 = 5000; n0 < 5040; n0++) {
