@@ -301,8 +301,8 @@ __STATUS__
   <article class="fcard">
     <img src="img/screen-garden.png" width="240" height="240" alt="Garden Perform Desk: eight pixel-art track bards fighting on Coral Coast at sunset above the four global macro knobs">
     <div>
-      <h3>Garden Perform Desk &amp; 8-Bard Band RPG</h3>
-      <p>Every active track fields a dynamic pixel-art bard across 6 worlds with relics, Party REPEL waves, and mechanical slot-machine chest rolls — plus 4 live performance macros: <b>ENERGY</b>, <b>EVOLVE</b>, <b>CHORDS</b> conductor, and <b>BLOOM</b>.</p>
+      <h3>Garden Perform Desk &amp; Roguelike Incremental RPG</h3>
+      <p>Every active track fields a dynamic pixel-art bard in a 6-stage roguelike incremental RPG with relics, Party REPEL waves, and mechanical slot-machine chest rolls — plus 4 live performance macros: <b>ENERGY</b>, <b>EVOLVE</b>, <b>CHORDS</b> conductor, and <b>BLOOM</b>.</p>
     </div>
   </article>
   <article class="fcard">

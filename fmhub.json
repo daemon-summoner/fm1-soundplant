@@ -1,5 +1,5 @@
 {
-  "what": "Ultimate FM-1 studio: playable super-synth (216 presets, arps, Chord Studio), 8-track beat lab where every track runs Flora (25 kits), 9-genre algorithmic beat machine, Glitch Lab, 6-stage RPG, 8-preset Auto-Silk/LoFi master & 10-ch USB/BLE. Jam, design, perform, produce. Proudly forked from LOOM-8.",
+  "what": "Ultimate FM-1 studio: super-synth (216 presets, arps, Chord Studio), 8-track Flora beat lab (25 kits), 9-genre algorithmic beat machine, Glitch Lab, roguelike incremental RPG, 8-preset Auto-Silk/LoFi master & 10-ch USB/BLE. Jam, design, perform, produce. Proudly forked from LOOM-8.",
   "author": "daemon-summoner",
   "kinds": ["groove", "synth", "drums", "chords"],
   "image": "docs/img/fmhub-card.png",

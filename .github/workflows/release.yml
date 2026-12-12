@@ -135,3 +135,74 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: gh release edit "$GITHUB_REF_NAME" --draft=false
+
+  publish-sites:
+    needs: verify
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: build/attested
+
+      - name: Preflight multi-site release manifests and assets
+        run: |
+          set -euo pipefail
+          python3 tools/publish_release.py preflight \
+            --version "${GITHUB_REF_NAME#v}" \
+            --assets-dir build/attested/build/release-assets
+
+      - name: Publish release to mutant.cloud (OIDC -> mutant.cloud, fm1buddy, RSS/JSON)
+        id: mutant
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          out=$(python3 tools/publish_release.py mutant-publish --tag "$GITHUB_REF_NAME")
+          echo "$out"
+          echo "result=$(echo "$out" | jq -c .)" >> "$GITHUB_OUTPUT"
+
+      - name: Sync altstrument release entry (auto-PR when CATALOG_PR_TOKEN is set)
+        id: altstrument
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CATALOG_PR_TOKEN: ${{ secrets.CATALOG_PR_TOKEN }}
+        run: |
+          set -euo pipefail
+          rel_date=$(date -u +%Y-%m-%d)
+          summary=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json body --jq '.body | split("\n") | map(select(length > 0 and (startswith("#") | not))) | .[0] // ""')
+          if [ -z "$summary" ]; then
+            summary="SoundPlant ${GITHUB_REF_NAME#v} full release."
+          fi
+          flags=(--version "$GITHUB_REF_NAME" --date "$rel_date" --notes "$summary" --sync-meta --write-out build/soundplant-altstrument.yaml)
+          if [ -n "${CATALOG_PR_TOKEN:-}" ]; then
+            flags+=(--open-pr)
+          fi
+          out=$(python3 tools/publish_release.py altstrument-sync "${flags[@]}")
+          echo "$out"
+          echo "result=$(echo "$out" | jq -c .)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload altstrument YAML artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: altstrument-yaml
+          path: build/soundplant-altstrument.yaml
+          if-no-files-found: warn
+
+      - name: Write multi-site distribution summary
+        if: always()
+        env:
+          MUTANT_RES: ${{ steps.mutant.outputs.result || '{"ok":false,"error":"mutant-publish did not complete"}' }}
+          ALT_RES: ${{ steps.altstrument.outputs.result || '{"status":"skipped"}' }}
+        run: |
+          set -euo pipefail
+          payload=$(jq -n --argjson m "$MUTANT_RES" --argjson a "$ALT_RES" '{mutant_cloud: $m, altstrument: $a}')
+          python3 tools/publish_release.py step-summary \
+            --version "$GITHUB_REF_NAME" \
+            --results-json "$payload" >> "$GITHUB_STEP_SUMMARY"

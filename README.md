@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/img/hero-20.png" width="880" alt="SoundPlant 2.1 — Powerhouse fork with 9-Genre Algorithmic Beat Machine, Unified Flora Super-Synth (216 presets, 25 kits), 8-Preset Editable Auto-Silk Master Bus, and 6-Stage Roguelike 8-Bard Band RPG for the M-VAVE FM-1.">
+  <img src="docs/img/hero-20.png" width="880" alt="SoundPlant 2.1 — Powerhouse fork with 9-Genre Algorithmic Beat Machine, Unified Flora Super-Synth (216 presets, 25 kits), 8-Preset Editable Auto-Silk Master Bus, and 6-Stage Roguelike Incremental RPG for the M-VAVE FM-1.">
 </p>
 
 <div align="center">
@@ -16,8 +16,8 @@ SoundPlant is a fork of LOOM-8 by Charles Vestal (https://github.com/charlesvest
 </p>
 
 <p align="center">
-  <b>SoundPlant 2.1 — Turn the $50 M-VAVE FM-1 into a 9-genre Algorithmic Beat Machine, Unified Super-Synth, and Incremental 8-Bard RPG.</b><br>
-  Eight tracks powered by one unified <b>Flora</b> super-synth (<b>216 factory Flora presets</b>, <b>25 built-in drum kits</b>, shared 16-voice pool), a one-tap <b>9-Genre Algorithmic Beat Machine</b> (load Full Templates or Groove-Only, lock tracks, fire live Fills, Sound Swaps &amp; Breaks), a 4-mode <b>Generative Suite</b>, <b>Chord Studio</b>, 24-key <b>Glitch Lab</b>, an <b>8-preset editable Auto-Silk Master Bus</b> (incl. <b>LoFi Vinyl</b> with signal-gated record dust, <b>Tape Warmth</b>, <b>SP Grit</b> &amp; <b>Dream Silk</b>), a <b>Garden Perform Desk</b> running a <b>6-stage Roguelike 8-Bard Band RPG</b>, and a sequencer of up to 256 steps with locks, conditions, weave, throws, 10-channel USB audio, and Bluetooth / TRS MIDI.
+  <b>SoundPlant 2.1 — Turn the $50 M-VAVE FM-1 into a 9-genre Algorithmic Beat Machine, Unified Super-Synth, and Roguelike Incremental RPG.</b><br>
+  Eight tracks powered by one unified <b>Flora</b> super-synth (<b>216 factory Flora presets</b>, <b>25 built-in drum kits</b>, shared 16-voice pool), a one-tap <b>9-Genre Algorithmic Beat Machine</b> (load Full Templates or Groove-Only, lock tracks, fire live Fills, Sound Swaps &amp; Breaks), a 4-mode <b>Generative Suite</b>, <b>Chord Studio</b>, 24-key <b>Glitch Lab</b>, an <b>8-preset editable Auto-Silk Master Bus</b> (incl. <b>LoFi Vinyl</b> with signal-gated record dust, <b>Tape Warmth</b>, <b>SP Grit</b> &amp; <b>Dream Silk</b>), a <b>Garden Perform Desk</b> running a <b>6-stage Roguelike Incremental RPG</b> with 8 track bards, and a sequencer of up to 256 steps with locks, conditions, weave, throws, 10-channel USB audio, and Bluetooth / TRS MIDI.
 </p>
 
 ---
@@ -31,7 +31,7 @@ SoundPlant is a fork of LOOM-8 by Charles Vestal (https://github.com/charlesvest
     </td>
     <td valign="middle">
       <b>Real 44.1 kHz firmware, captured straight from the FM-1 engine.</b><br><br>
-      Roll a complete track in <b>9 curated genres</b> from the <b>Garden Beat Machine</b>, perform live mutes, track locks, drum fills, sound swaps and drops straight from the keyboard, watch your 8 tracks battle stage-by-stage through a <b>6-world Roguelike Bard RPG</b> with bosses and <b>3× slot-machine relic rolls</b>, then dive into <b>Flora's</b> bespoke synth worlds or commit everything into editable steps.<br><br>
+      Roll a complete track in <b>9 curated genres</b> from the <b>Garden Beat Machine</b>, perform live mutes, track locks, drum fills, sound swaps and drops straight from the keyboard, watch your 8 tracks battle stage-by-stage through a <b>6-world Roguelike Incremental RPG</b> with bosses and <b>3× slot-machine relic rolls</b>, then dive into <b>Flora's</b> bespoke synth worlds or commit everything into editable steps.<br><br>
       <ul>
         <li><b>No hardware needed:</b> <a href="https://daemon-summoner.github.io/fm1-soundplant/emu/">Launch the Live Browser Emulator</a> — with <b>Big Screen / Studio Split mode</b> and a <b>Laptop Hold/Latch Dock</b> for every chorded gesture.</li>
         <li><b>Have an FM-1?</b> <a href="https://daemon-summoner.github.io/fm1-soundplant/install/">Install v2.1 via Web MIDI</a> in 60 seconds, load the upgraded <b>Demo: Night Club</b>, or read the <a href="docs/MANUAL.md">Manual</a>.</li>
@@ -50,7 +50,7 @@ SoundPlant is a fork of LOOM-8 by Charles Vestal (https://github.com/charlesvest
 
 ## What makes SoundPlant different
 
-SoundPlant 2.1 keeps everything great about **LOOM-8** — eight tracks, 256-step patterns, step tricks, parameter locks, Players, Weave, Throws, Conductor, Scenes, Song Mode, MIDI sustain pedal (`CC 64`), `CC 113–116` page knobs, `OTHER CHANNELS` MIDI filter, latched `REC`, `SEL+PLAY` panic choke, and 10-channel USB / Bluetooth / TRS MIDI — and supercharges it into a **two-in-one powerhouse**: a deep **9-genre Algorithmic Beat Machine & Unified Super-Synth** on top of a **6-stage Roguelike 8-Bard Band RPG**.
+SoundPlant 2.1 keeps everything great about **LOOM-8** — eight tracks, 256-step patterns, step tricks, parameter locks, Players, Weave, Throws, Conductor, Scenes, Song Mode, MIDI sustain pedal (`CC 64`), `CC 113–116` page knobs, `OTHER CHANNELS` MIDI filter, latched `REC`, `SEL+PLAY` panic choke, and 10-channel USB / Bluetooth / TRS MIDI — and supercharges it into a **two-in-one powerhouse**: a deep **9-genre Algorithmic Beat Machine & Unified Super-Synth** on top of a **6-stage Roguelike Incremental RPG**.
 
 ### Compared with LOOM-8
 
@@ -89,7 +89,7 @@ SoundPlant 2.1 keeps everything great about **LOOM-8** — eight tracks, 256-ste
   <tr>
     <td valign="top"><b>Visuals &amp; RPG</b></td>
     <td valign="top">Standard groovebox pages.</td>
-    <td valign="top">Anti-aliased vector UI across every page + a <b>6-Stage Roguelike 8-Bard Band RPG</b> with stage bosses, Portal Warp transitions, 1–3× mechanical slot-machine relic rolls, Party REPEL waves, and infinite Loop 2+ scaling.</td>
+    <td valign="top">Anti-aliased vector UI across every page + a <b>6-Stage Roguelike Incremental RPG</b> with 8 track bards, stage bosses, Portal Warp transitions, 1–3× mechanical slot-machine relic rolls, Party REPEL waves, and infinite Loop 2+ scaling.</td>
   </tr>
   <tr>
     <td valign="top"><b>In the browser</b></td>
@@ -100,12 +100,12 @@ SoundPlant 2.1 keeps everything great about **LOOM-8** — eight tracks, 256-ste
 
 ### Compared with the rest of the Firmware Hub
 
-The [Firmware Hub](https://thefirmwarehub.com/) hosts hundreds of FM-1 firmwares — specialized 909/303 boxes (X0X), arrangers (Polly), chord toys (CoralFlower), loopers (SLOOP), and standalone generative engines (PERF-1, Makohai). **SoundPlant 2.1** brings the full studio groovebox, instant beat maker, and playable incremental RPG together in one cohesive instrument:
+The [Firmware Hub](https://thefirmwarehub.com/) hosts hundreds of FM-1 firmwares — specialized 909/303 boxes (X0X), arrangers (Polly), chord toys (CoralFlower), loopers (SLOOP), and standalone generative engines (PERF-1, Makohai). **SoundPlant 2.1** brings the full studio groovebox, instant beat maker, and playable roguelike incremental RPG together in one cohesive instrument:
 
 - **Instant beat maker that grows into a full DAW-grade sequencer.** Load any of **9 genre templates** (or roll **Groove-Only** over your own sounds), jam live with one-tap track re-rolls, track locks, fills, sound swaps, and breaks — then hit **COMMIT STEPS** or **GROW SONG** to turn the jam into real 256-step patterns with parameter locks, tricks, weave, and Song Mode.
 - **216 Flora presets + 25 drum kits in your pocket.** Every melodic track runs the same deep 6-world super-synth (two generators, sub, wavefolder, 7 filter models including 303 diode & formant, 23 LFO targets), backed by 25 built-in 909/x/Sophie/Clang drum kits.
 - **Mix-ready sound right out of the headphone jack.** The **8-preset editable Auto-Silk Master Bus** (from pristine **Boutique** and **Club Punch** to warm **LoFi Vinyl** with signal-gated record dust, **Tape Warmth**, **SP Grit**, and **Dream Silk**) and dynamic **Polish** automatically tame hi-hat/snare harshness and carve low-mid mud while keeping bass punchy and highs silky across all 9 genres.
-- **A real roguelike RPG powered by your music.** Your eight tracks march stage-by-stage (`1-1` through `6-3 Boss → LOOP 2!`) through 6 architectural worlds, unlocking stackable visual relics via 1–3× mechanical slot-machine rolls and scaling infinitely — rendered in pure-integer scanline bands with zero measurable audio hit.
+- **A real roguelike incremental RPG powered by your music.** Your eight tracks march stage-by-stage (`1-1` through `6-3 Boss → LOOP 2!`) through 6 architectural worlds, unlocking stackable visual relics via 1–3× mechanical slot-machine rolls and scaling infinitely — rendered in pure-integer scanline bands with zero measurable audio hit.
 - **Measured on real FM-1 hardware.** Full 6-track arrangements (like the upgraded **Demo: Night Club** and live 9-genre Beat Machine sessions) cruise at **38–63% average CPU** with **0 missed blocks** and **0 crashes**.
 
 <table>
@@ -126,7 +126,7 @@ The [Firmware Hub](https://thefirmwarehub.com/) hosts hundreds of FM-1 firmwares
     </td>
     <td valign="top" width="50%">
       <img src="docs/img/readme-card-garden.svg" width="390" alt="Garden Beat Machine & RPG Deck"><br>
-      <b>9-Genre Beat Machine + 6-Stage Roguelike Bard RPG.</b> Every unmuted track sends a pixel-art bard into a stage-by-stage roguelike run (<code>1-1</code> → <code>6-3 Boss</code> → <code>LOOP 2!</code>) with Portal Warps, Party REPEL waves, and 1–3× mechanical slot-machine relic rolls — paired with 4 global macros (<b>ENERGY</b>, <b>POCKET</b>, <b>CHORDS</b>, <b>BLOOM</b>) and one-touch Beat Machine performance keys.
+      <b>9-Genre Beat Machine + 6-Stage Roguelike Incremental RPG.</b> Every unmuted track sends a pixel-art bard into a stage-by-stage roguelike incremental run (<code>1-1</code> → <code>6-3 Boss</code> → <code>LOOP 2!</code>) with Portal Warps, Party REPEL waves, and 1–3× mechanical slot-machine relic rolls — paired with 4 global macros (<b>ENERGY</b>, <b>POCKET</b>, <b>CHORDS</b>, <b>BLOOM</b>) and one-touch Beat Machine performance keys.
     </td>
   </tr>
   <tr>
@@ -179,7 +179,7 @@ Real captures from the running FM-1 firmware in SoundPlant's default cyan-to-pur
   <tr>
     <td align="center" valign="top" width="25%">
       <img src="docs/img/screen-garden.png" width="195" alt="SoundPlant Garden Perform Desk: eight pixel-art track bards fighting on Coral Coast at sunset above the four global macro knobs"><br>
-      <sub><b>Garden Perform Desk</b><br>8-Bard Band RPG &amp; macros</sub>
+      <sub><b>Garden Perform Desk</b><br>Roguelike Incremental RPG &amp; macros</sub>
     </td>
     <td align="center" valign="top" width="25%">
       <img src="docs/img/screen-garden-history.png" width="195" alt="Garden Time Machine rewound to H3/4"><br>
@@ -232,9 +232,9 @@ Real captures from the running FM-1 firmware in SoundPlant's default cyan-to-pur
   </tr>
 </table>
 
-### The Garden Beat Machine & Roguelike Band RPG
+### The Garden Beat Machine & Roguelike Incremental RPG
 
-The Garden page doubles as a **one-handed 9-Genre Beat Machine** and the **SoundPlant Band RPG** — a stage-by-stage incremental roguelike driven directly by your live music.
+The Garden page doubles as a **one-handed 9-Genre Beat Machine** and the **SoundPlant Band RPG** — a stage-by-stage roguelike incremental RPG driven directly by your live music.
 
 | Control on Garden | What it does |
 | --- | --- |

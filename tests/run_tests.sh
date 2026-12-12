@@ -52,6 +52,8 @@ run controls-art "$PY" tests/host/controls_art_test.py
 run drive-tool "$PY" tests/host/drive_test.py
 # The Firmware Hub manifest (fmhub.json), app/fm1.toml and firmware.json contract
 run fmhub "$PY" tests/host/fmhub_test.py
+# Multi-site release pipeline (preflight, mutant.cloud OIDC publish, altstrument YAML sync, release.yml wiring)
+run release-pipeline "$PY" tests/host/release_pipeline_test.py
 # every loop over the lanes looked at with a track's slice points in one (pattern.h LANE_CUTS)
 run lane-loops "$PY" tests/host/lane_loops_test.py
 # a bank with slice points of its own (tests/scenarios/customslice.xy): "cut" (five uneven slices) and "plain" (none)

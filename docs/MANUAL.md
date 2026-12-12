@@ -4,7 +4,7 @@ SoundPlant turns your M-VAVE FM-1 into an OP-XY-inspired generative pocket groov
 
 SoundPlant has three engines. **Flora** is the synth on every melodic track. It has six sound sources (analog and 303, wavetable, 2-op FM, chord, modal, and sample with slice and grain), a second generator, a sub oscillator, a wavefolder and seven filter models. **Kit** is an 11-key drumline, and **MIDI** plays outside gear. Write patterns of up to 256 steps and give each step its own tricks and knob settings. Let the conductor lead the band through a chord progression, throw in effects and glitches as it plays, and weave two patterns into a third. Then mix it all and arrange your scenes into a song.
 
-Next to the sequencer, SoundPlant 2.0 is a **9-Genre Algorithmic Beat Machine** and **6-stage Roguelike 8-Bard RPG**. Every track has a generator (seed, turing, euclid or contour) with a timbre motion of its own, the Chord Studio plays whole chord progressions from the keys, and the Garden combines a live Beat Machine deck (ENERGY, POCKET, CHORDS and BLOOM knobs + instant mute/roll/lock/fill/swap/break keys) with a pixel-art Band RPG. It can load 9 genre templates (Full Template or Groove-Only), roll variations, grow a four-scene song, and keep your last eight generations so you can rewind anytime.
+Next to the sequencer, SoundPlant 2.1 is a **9-Genre Algorithmic Beat Machine** and **6-stage Roguelike Incremental RPG**. Every track has a generator (seed, turing, euclid or contour) with a timbre motion of its own, the Chord Studio plays whole chord progressions from the keys, and the Garden combines a live Beat Machine deck (ENERGY, POCKET, CHORDS and BLOOM knobs + instant mute/roll/lock/fill/swap/break keys) with a pixel-art roguelike incremental RPG. It can load 9 genre templates (Full Template or Groove-Only), roll variations, grow a four-scene song, and keep your last eight generations so you can rewind anytime.
 
 SoundPlant is made for instant inspiration and deep control. Generate a full evolving scene or a four-scene song in one press, perform it live from the Garden, go back to an earlier generation when lightning strikes, freeze your favorites into editable patterns, and polish them with locks, Weave, Throws, the Glitch Lab and the two send effects.
 
@@ -1207,7 +1207,7 @@ can't start, the header says why: NEEDS 2 SCENES (no other scene exists yet), PL
 
 ### The Garden Perform Desk & Generative Suite
 
-Turn **SELECT** twice from Arrange (under **HOME**) to open the Garden. It combines a **9-Genre Algorithmic Beat Machine** with the **SoundPlant Band RPG**, a stage-by-stage pixel-art musical roguelike driven live by every note you play. A single track's generator lives on its own Gen pages, described under [Generators](#generators).
+Turn **SELECT** twice from Arrange (under **HOME**) to open the Garden. It combines a **9-Genre Algorithmic Beat Machine** with the **SoundPlant Band RPG**, a stage-by-stage pixel-art musical roguelike incremental RPG driven live by every note you play. A single track's generator lives on its own Gen pages, described under [Generators](#generators).
 
 <img src="img/screen-garden.png" width="210" alt="The Garden: eight pixel-art track bards fighting on Coral Coast at sunset above the four knobs ENERGY, POCKET, CHORDS and BLOOM"> <img src="img/screen-garden-history.png" width="210" alt="The Garden rewound to the third of four saved generations: H3/4 at the top right">
 
