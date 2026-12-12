@@ -8,6 +8,11 @@ on:
   push:
     tags: ['v[0-9]*']
   workflow_dispatch:
+    inputs:
+      republish_tag:
+        description: Optional published tag (e.g. v2.1.1) to run publish-sites only without rebuilding
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -18,6 +23,7 @@ concurrency:
 
 jobs:
   prepare:
+    if: github.event_name != 'workflow_dispatch' || inputs.republish_tag == ''
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -138,24 +144,41 @@ jobs:
 
   publish-sites:
     needs: verify
-    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+    if: >-
+      always() && (
+        (startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') && needs.verify.result == 'success') ||
+        (github.event_name == 'workflow_dispatch' && inputs.republish_tag != '')
+      )
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       id-token: write
+    env:
+      RELEASE_TAG: ${{ inputs.republish_tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/download-artifact@v4
+      - name: Download release assets from build artifact
+        if: inputs.republish_tag == ''
+        uses: actions/download-artifact@v4
         with:
           name: packages
           path: build/attested
+
+      - name: Download release assets from published GitHub Release
+        if: inputs.republish_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/attested/build/release-assets
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir build/attested/build/release-assets
 
       - name: Preflight multi-site release manifests and assets
         run: |
           set -euo pipefail
           python3 tools/publish_release.py preflight \
-            --version "${GITHUB_REF_NAME#v}" \
+            --version "${RELEASE_TAG#v}" \
             --assets-dir build/attested/build/release-assets
 
       - name: Publish release to mutant.cloud (OIDC -> mutant.cloud, fm1buddy, RSS/JSON)
@@ -164,7 +187,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          out=$(python3 tools/publish_release.py mutant-publish --tag "$GITHUB_REF_NAME")
+          out=$(python3 tools/publish_release.py mutant-publish --tag "$RELEASE_TAG")
           echo "$out"
           echo "result=$(echo "$out" | jq -c .)" >> "$GITHUB_OUTPUT"
 
@@ -176,11 +199,11 @@ jobs:
         run: |
           set -euo pipefail
           rel_date=$(date -u +%Y-%m-%d)
-          summary=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json body --jq '.body | split("\n") | map(select(length > 0 and (startswith("#") | not))) | .[0] // ""')
+          summary=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json body --jq '.body | split("\n") | map(select(length > 0 and (startswith("#") | not))) | .[0] // ""')
           if [ -z "$summary" ]; then
-            summary="SoundPlant ${GITHUB_REF_NAME#v} full release."
+            summary="SoundPlant ${RELEASE_TAG#v} full release."
           fi
-          flags=(--version "$GITHUB_REF_NAME" --date "$rel_date" --notes "$summary" --sync-meta --write-out build/soundplant-altstrument.yaml)
+          flags=(--version "$RELEASE_TAG" --date "$rel_date" --notes "$summary" --sync-meta --write-out build/soundplant-altstrument.yaml)
           if [ -n "${CATALOG_PR_TOKEN:-}" ]; then
             flags+=(--open-pr)
           fi
@@ -204,5 +227,5 @@ jobs:
           set -euo pipefail
           payload=$(jq -n --argjson m "$MUTANT_RES" --argjson a "$ALT_RES" '{mutant_cloud: $m, altstrument: $a}')
           python3 tools/publish_release.py step-summary \
-            --version "$GITHUB_REF_NAME" \
+            --version "$RELEASE_TAG" \
             --results-json "$payload" >> "$GITHUB_STEP_SUMMARY"

@@ -126,14 +126,15 @@ def test_mutant_cloud_publish() -> None:
         and calls[0][2]["Authorization"] == "bearer req-tok",
     )
     check(
-        "mutant-publish POSTs tag with OIDC Bearer and X-GitHub-Token",
+        "mutant-publish POSTs tag with OIDC Bearer, X-GitHub-Token, and User-Agent",
         calls[1][0] == "POST"
         and calls[1][2]["Authorization"] == "Bearer oidc-jwt-123"
         and calls[1][2]["X-GitHub-Token"] == "ghs_testtoken"
+        and calls[1][2].get("User-Agent") == "soundplant-release-pipeline"
         and json.loads(calls[1][3].decode()) == {"tag": "v2.1.0"},
     )
 
-    # HTTP error from mutant.cloud fails loudly with server error detail.
+    # HTTP error from mutant.cloud fails loudly with server error detail (JSON or raw WAF text).
     def fail_http(method, url, headers, body, timeout):
         if method == "GET":
             return 200, json.dumps({"value": "oidc-jwt-123"}).encode()
@@ -153,6 +154,26 @@ def test_mutant_cloud_publish() -> None:
     except pr.PublishError as exc:
         threw_403 = "403" in str(exc) and "listing is locked" in str(exc)
     check("mutant-publish propagates HTTP 403 error message", threw_403)
+
+    def fail_waf_http(method, url, headers, body, timeout):
+        if method == "GET":
+            return 200, json.dumps({"value": "oidc-jwt-123"}).encode()
+        return 403, b"error code: 1010\n"
+
+    threw_waf = False
+    try:
+        pr.publish_mutant_cloud(
+            "v2.1.0",
+            env={
+                "ACTIONS_ID_TOKEN_REQUEST_URL": "https://oidc.example/token",
+                "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "req-tok",
+                "GITHUB_TOKEN": "ghs_testtoken",
+            },
+            http_fn=fail_waf_http,
+        )
+    except pr.PublishError as exc:
+        threw_waf = "403" in str(exc) and "error code: 1010" in str(exc)
+    check("mutant-publish surfaces raw non-JSON HTTP 403 text instead of None", threw_waf)
 
 
 def test_altstrument_sync() -> None:

@@ -135,7 +135,8 @@ def default_http(
     body: bytes | None = None,
     timeout: float = 20.0,
 ) -> tuple[int, bytes]:
-    req = urllib.request.Request(url, data=body, method=method, headers=dict(headers))
+    hdrs = {"User-Agent": "soundplant-release-pipeline", **dict(headers)}
+    req = urllib.request.Request(url, data=body, method=method, headers=hdrs)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             return int(resp.status), resp.read()
@@ -295,20 +296,23 @@ def publish_mutant_cloud(
             "X-GitHub-Token": gh_token,
             "Content-Type": "application/json",
             "Accept": "application/json",
+            "User-Agent": "soundplant-release-pipeline",
         },
         body_bytes,
         30.0,
     )
     text = p_raw.decode("utf-8", "replace")
-    try:
-        parsed = json.loads(text) if text.strip() else {}
-    except ValueError as exc:
-        raise PublishError(f"mutant.cloud returned non-JSON (HTTP {p_status}): {text[:240]}") from exc
+    parsed: Any = None
+    if text.strip():
+        try:
+            parsed = json.loads(text)
+        except ValueError:
+            parsed = None
     if p_status >= 300:
-        err_msg = parsed.get("error") if isinstance(parsed, dict) else text[:240]
+        err_msg = (parsed.get("error") if isinstance(parsed, dict) else None) or text.strip()[:240]
         raise PublishError(f"mutant.cloud publish failed (HTTP {p_status}): {err_msg}")
     if not isinstance(parsed, dict) or not parsed.get("ok"):
-        raise PublishError(f"mutant.cloud publish returned unexpected response: {parsed}")
+        raise PublishError(f"mutant.cloud publish returned unexpected response: {parsed if parsed is not None else text[:240]}")
     return parsed
 
 
